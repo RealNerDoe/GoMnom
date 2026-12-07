@@ -1,0 +1,51 @@
+# Rollen und Rechte
+
+Jedes Mitglied eines Haushalts hat eine von drei Rollen: Owner, Admin oder Mitglied. Die Rollen legen fest, wer die Einstellungen des Haushalts ändern, die Woche steuern und Personen verwalten darf; der Alltag steht allen offen. Definiert in [internal/household/household.go](../../internal/household/household.go), durchgesetzt in `internal/service`.
+
+## Überblick
+
+|                                                                                                                                                                     | Owner                         | Admin                           | Mitglied       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------: | :-----------------------------: | :------------: |
+| **Alltag:** abstimmen, Wochenplan und Einkaufsliste nutzen, abhaken, als gekocht markieren, bewerten                                                                | ✓                             | ✓                               | ✓              |
+| **Eigene Daten:** Abwesenheiten, Allergien, Vorlieben, Benachrichtigungen, Kalender-Feed                                                                            | ✓                             | ✓                               | ✓              |
+| **Küche:** Rezepte anlegen, bearbeiten und löschen, URL-Import, eigene Zutaten, Preise, Nährwerte, Vorrat                                                           | ✓                             | ✓                               | ✓              |
+| **Haushaltseinstellungen:** Allgemein, Ernährungsziel, Empfehlungen, Benachrichtigungen, KI                                                                         | ✓                             | ✓                               | nur lesen      |
+| **Woche steuern:** Vorschläge hinzufügen oder entfernen, Abstimmung abbrechen, Gewinner überschreiben, Woche überspringen, Zyklus neu starten, Wochenplan umstellen | ✓                             | ✓                               | –              |
+| **KI-Vorschläge:** übernehmen oder verwerfen                                                                                                                        | ✓                             | ✓                               | –              |
+| **Startrezepte** und **Export der Haushaltsdaten**                                                                                                                  | ✓                             | ✓                               | –              |
+| **Integrationen:** Service-Accounts und Tokens                                                                                                                      | ✓                             | ✓                               | –              |
+| **Aktivitätsprotokoll**                                                                                                                                             | ✓                             | ✓                               | –              |
+| **Einladen**                                                                                                                                                        | alle Rollen                   | nur als Mitglied                | –              |
+| **Rollen ändern, Mitglieder entfernen**                                                                                                                             | alle                          | nur Mitglieder, nur zu Mitglied | –              |
+| **E-Mail-Adressen der anderen sehen**                                                                                                                               | ✓                             | ✓                               | nur die eigene |
+| **Besitz übertragen, Haushalt löschen**                                                                                                                             | ✓                             | –                               | –              |
+| **Haushalt verlassen**                                                                                                                                              | wenn ein anderer Owner bleibt | ✓                               | ✓              |
+
+Intern entsprechen die Rollen diesen Rechten:
+
+| Recht                                                                                  | Owner | Admin | Mitglied |
+| -------------------------------------------------------------------------------------- | :---: | :---: | :------: |
+| `household:read`                                                                       | ✓     | ✓     | ✓        |
+| `household:update` (Einstellungen, Woche steuern, KI-Vorschläge, Export, Startrezepte) | ✓     | ✓     | –        |
+| `members:manage`                                                                       | ✓     | ✓     | –        |
+| `audit:read`                                                                           | ✓     | ✓     | –        |
+| `tokens:manage`                                                                        | ✓     | ✓     | –        |
+| `household:transfer`                                                                   | ✓     | –     | –        |
+| `household:delete`                                                                     | ✓     | –     | –        |
+
+## Wichtige Regeln
+
+- **Allergien** sind Gesundheitsdaten. Nur das Mitglied selbst ändert seine Allergien, nie ein Owner oder Admin. Andere sehen nie, wessen Allergie ein Rezept ausschließt.
+- **Admins können niemanden über „Mitglied“ hinaus befördern** und andere Admins oder Owner weder ändern noch entfernen; das kann nur ein Owner.
+- **Der letzte Owner** kann weder austreten noch herabgestuft werden; vorher muss er den Besitz übertragen. Zwei Owner pro Haushalt vermeiden diesen Engpass.
+- **Die Küche gehört allen:** Jedes Mitglied darf Rezepte bearbeiten und löschen. Löschen blendet ein Rezept aus; seine Versionen bleiben für frühere Pläne erhalten.
+- **Service-Accounts** (Tokens für Agenten und Integrationen) haben keine Rolle, sondern Rechte wie `recipes:write` oder `calendar:read`. Sie können nie abstimmen, Mitglieder verwalten oder Konten ändern. Siehe [Integrationen und API-Tokens](README.md#integrationen-und-api-tokens).
+- **Betreiber** mit Zugriff auf den Container arbeiten mit der CLI (`gomnom user …`, `gomnom household …`) außerhalb aller Rollen. Siehe [CLI](README.md#cli).
+
+## Typische Aufteilungen
+
+- **Familie:** beide Erwachsenen Owner, Kinder Mitglied.
+- **WG oder größere Gruppe:** eine Person Owner, wer mitplant Admin, alle anderen Mitglied.
+- **Beim Einrichten helfen:** Haushalt anlegen, die verantwortliche Person als Owner einladen und danach austreten; so behält man keinen Zugriff auf ihre Daten. Im Notfall hilft die Betreiber-CLI ohne Mitgliedschaft (`gomnom user set-password`, `gomnom user disable`, `gomnom household delete`).
+
+[Index](README.md) · [English](../en/roles.md)

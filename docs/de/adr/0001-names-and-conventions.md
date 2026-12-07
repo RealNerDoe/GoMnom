@@ -9,17 +9,17 @@ Frühe Planungsdokumente nutzten mehrere Arbeitsnamen. Werkzeuge, Konfiguration 
 
 ## Entscheidung
 
-| Element | Wert |
-|---|---|
-| Projektname | GoMnom |
-| Go-Modul | `github.com/RealNerDoe/GoMnom` (Schreibweise wie das Repository) |
-| Binary und Befehlsverzeichnis | `gomnom`, `cmd/gomnom/` |
-| Konfigurationspräfix | `GOMNOM_` |
-| Datenbankdatei | `/data/gomnom.db` im Container |
-| Images | `ghcr.io/realnerdoe/gomnom`, `nerdoe/gomnom` (Docker Hub) |
-| Session-Cookie (später) | `__Host-gomnom_session` |
-| Präfix für Agent-Tokens (später) | `gmn_` (macht geleakte Tokens für Secret-Scanner erkennbar) |
-| Problem-Type-URIs | `urn:gomnom:problem:<slug>` |
+| Element                          | Wert                                                             |
+| -------------------------------- | ---------------------------------------------------------------- |
+| Projektname                      | GoMnom                                                           |
+| Go-Modul                         | `github.com/RealNerDoe/GoMnom` (Schreibweise wie das Repository) |
+| Binary und Befehlsverzeichnis    | `gomnom`, `cmd/gomnom/`                                          |
+| Konfigurationspräfix             | `GOMNOM_`                                                        |
+| Datenbankdatei                   | `/data/gomnom.db` im Container                                   |
+| Images                           | `ghcr.io/realnerdoe/gomnom`, `nerdoe/gomnom` (Docker Hub)        |
+| Session-Cookie (später)          | `__Host-gomnom_session`                                          |
+| Präfix für Agent-Tokens (später) | `gmn_` (macht geleakte Tokens für Secret-Scanner erkennbar)      |
+| Problem-Type-URIs                | `urn:gomnom:problem:<slug>`                                      |
 
 Code, Kommentare, Bezeichner und Commit-Messages sind englisch; Commits folgen Conventional Commits. Texte für Nutzer gibt es auf Deutsch und Englisch. Dokumentation: eine englische README im Root sowie `docs/en` und `docs/de` mit identischer Struktur.
 
