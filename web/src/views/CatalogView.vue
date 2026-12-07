@@ -475,7 +475,8 @@ function toggleIn<T>(list: T[], v: T): void {
             >1 {{ t(`units.${p.unit}`) }} = {{ formatAmount(p.amount, locale, p.contentUnit) }} {{ t(`units.${p.contentUnit}`) }}</span>
           </div>
 
-          <div class="layout-split">
+          <!-- Prices first, nutrition below: the nutrient fields spread over the full width. -->
+          <div class="detail-stack">
             <div>
               <h3>{{ t('catalog.prices') }}</h3>
               <form

@@ -18,7 +18,7 @@ test('shopping list syncs live, works offline and is cleared on logout', async (
   const itemsA = a.getByTestId('shopping-item')
   const itemsB = b.getByTestId('shopping-item')
   await expect(itemsA.first()).toBeVisible()
-  await expect(b.getByText(/^Live$/)).toBeVisible()
+  await expect(b.getByTestId('shopping-live')).toHaveText(/^Live:/)
 
   // A checks the first item: B sees it within a few seconds (SSE).
   const firstName = (await itemsA.first().locator('.name').textContent())!.trim()

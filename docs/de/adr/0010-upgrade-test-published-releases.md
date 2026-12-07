@@ -1,6 +1,6 @@
 # ADR 0010: Upgrade-Test nur gegen veröffentlichte Releases
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-07
 
 ## Kontext

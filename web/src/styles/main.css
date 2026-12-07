@@ -301,6 +301,16 @@ hr {
   min-width: 0;
 }
 
+/* Narrow screens show a select with groups; wide ones the sidebar. */
+.manage-nav {
+  display: none;
+}
+
+.manage-select select {
+  width: 100%;
+  font-weight: 650;
+}
+
 @media (min-width: 52rem) {
   .manage {
     grid-template-columns: 12rem minmax(0, 1fr);
@@ -308,7 +318,12 @@ hr {
     gap: 1.5rem;
   }
 
+  .manage-compact {
+    display: none;
+  }
+
   .manage-nav {
+    display: flex;
     position: sticky;
     top: 7rem;
     flex-direction: column;
@@ -546,6 +561,8 @@ main:focus {
 
 .layout-split {
   display: grid;
+  /* minmax(0, …): wide content must not widen the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -917,6 +934,12 @@ button.ghost.danger:hover {
   font-size: 0.95rem;
 }
 
+/* A hint right above a card or a form keeps the same distance as two cards. */
+.alert + .card,
+.alert + form {
+  margin-top: 1rem;
+}
+
 .alert.error {
   background: var(--danger-soft);
   color: var(--danger);
@@ -949,6 +972,7 @@ button.ghost.danger:hover {
 
 .list-row {
   display: flex;
+  flex-wrap: wrap; /* on narrow screens the actions move to their own line */
   align-items: center;
   gap: 0.85rem;
   padding: 0.8rem 0;
@@ -971,7 +995,7 @@ button.ghost.danger:hover {
 }
 
 .list-main {
-  flex: 1;
+  flex: 1 1 10rem; /* below this the row wraps instead of squeezing the text */
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -994,9 +1018,11 @@ button.ghost.danger:hover {
 
 .list-end {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .list-end select {
@@ -1007,7 +1033,9 @@ button.ghost.danger:hover {
 
 .facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* Labels take at most half the width and wrap beyond it, so values such
+     as "unbekannt" keep their whole word in narrow cards. */
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 0.35rem 1rem;
   margin: 0;
   font-size: 0.93rem;
@@ -1020,7 +1048,7 @@ button.ghost.danger:hover {
 .facts dd {
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1215,6 +1243,11 @@ input.mono {
   gap: 0.75rem;
 }
 
+/* A card after a form with a save bar keeps clear of the button. */
+form:has(> .savebar) + .card {
+  margin-top: 2rem;
+}
+
 .filters .grow,
 .savebar .grow {
   flex: 1 1 16rem;
@@ -1284,18 +1317,15 @@ input.compact {
   margin-top: 0.35rem;
 }
 
+/* Ingredients and allergens side by side while each gets at least 17rem
+   (the content area is narrower than the window next to the sidebar),
+   otherwise one below the other. */
 .recipe-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   align-items: start;
   gap: 1rem;
   margin: 1rem 0;
-}
-
-@media (max-width: 760px) {
-  .recipe-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .stepper {
@@ -1320,7 +1350,9 @@ input.compact {
 
 .ingredients li {
   display: grid;
-  grid-template-columns: 7rem 1fr;
+  /* minmax(0, …): long names and notes wrap instead of leaving the card. */
+  grid-template-columns: 7rem minmax(0, 1fr);
+  overflow-wrap: break-word;
   gap: 0.75rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid var(--border);
@@ -1542,6 +1574,11 @@ button.icon {
   padding: 0.4rem 0;
 }
 
+.detail-stack {
+  display: grid;
+  gap: 1.5rem;
+}
+
 .nutrient-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
@@ -1590,11 +1627,22 @@ a.button.secondary {
   margin-top: 0;
 }
 
-.recipe .layout-split {
+.recipe .layout-split,
+.recipe-stack {
   margin-bottom: 1rem;
 }
 
+.recipe-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.recipe-stack > .card {
+  margin-top: 0;
+}
+
 .ingredients .hint {
+  display: inline-block; /* wraps as a whole after the name, e.g. "(optional)" */
   margin-left: 0.25rem;
 }
 
@@ -1883,6 +1931,10 @@ a.button.secondary {
   margin: 0.5rem 0 1rem;
 }
 
+.cook-nav {
+  margin-top: 1rem; /* clear of the step and its appliance badge */
+}
+
 .cook-nav button,
 .cook-nav .button {
   min-width: 8rem;
@@ -1903,6 +1955,17 @@ details.card summary {
 
 .day-rule .list-title {
   min-width: 7rem;
+}
+
+.day-devices {
+  align-items: center;
+}
+
+/* Phones: the label on its own line, the appliances together below it. */
+@media (max-width: 40rem) {
+  .day-devices > .hint {
+    flex-basis: 100%;
+  }
 }
 
 .plan-days > .card {
@@ -1999,8 +2062,35 @@ ul.alert.plain-list {
   width: 7rem;
 }
 
+.pantry-check-what strong .badge {
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+/* Wide screens: all rows share one column grid (name, label, amount,
+   save, enough, none), so the fields line up from row to row. */
 @media (min-width: 52rem) {
+  .pantry-check-list {
+    grid-template-columns: minmax(10rem, 1fr) auto 7rem auto auto auto;
+    column-gap: 0.5rem;
+  }
+
   .pantry-check-list li {
-    grid-template-columns: minmax(10rem, 1fr) auto auto auto;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .pantry-check-form,
+  .pantry-check-list .actions {
+    display: contents;
+  }
+
+  .pantry-check-form label {
+    justify-self: end;
+    padding-right: 0.25rem;
+  }
+
+  .pantry-check-form input {
+    width: 100%;
   }
 }

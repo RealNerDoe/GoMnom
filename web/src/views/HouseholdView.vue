@@ -362,12 +362,20 @@ async function save(): Promise<void> {
                 @change="setDayRule(day, 'max', ($event.target as HTMLInputElement).value)"
               >
             </label>
-            <span class="chips">
+            <span
+              v-if="profile.devices.length"
+              class="chips day-devices"
+              role="group"
+              :aria-label="`${t(`weekdays.${day}`)}: ${t('dayRules.unavailable')}`"
+            >
+              <span
+                class="hint"
+                aria-hidden="true"
+              >{{ t('dayRules.unavailable') }}:</span>
               <label
                 v-for="dev in profile.devices"
                 :key="dev"
                 class="chip"
-                :title="t('dayRules.unavailable')"
               >
                 <input
                   type="checkbox"
@@ -375,7 +383,7 @@ async function save(): Promise<void> {
                   :checked="profile.days?.[day]?.unavailableDevices?.includes(dev) ?? false"
                   @change="setDayRule(day, 'device', dev)"
                 >
-                <span>✕ {{ t(`devices.${dev}`) }}</span>
+                <span>{{ t(`devices.${dev}`) }}</span>
               </label>
             </span>
           </li>

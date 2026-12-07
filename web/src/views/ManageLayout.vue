@@ -7,12 +7,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
 const session = useSessionStore()
 const route = useRoute()
+const router = useRouter()
 const manager = computed(() => session.current !== null && session.current.role !== 'member')
 
 interface Entry {
@@ -53,10 +54,46 @@ const groups = computed<{ title: string; entries: Entry[] }[]>(() => [
 function active(e: Entry): boolean {
   return route.path === e.to || (!e.exact && route.path.startsWith(`${e.to}/`))
 }
+
+/** The page shown, for the compact select on narrow screens. */
+const current = computed(() => groups.value.flatMap((g) => g.entries).find(active)?.to ?? '')
+
+function go(to: string): void {
+  if (to && to !== route.path) void router.push(to)
+}
 </script>
 
 <template>
   <div class="manage">
+    <!-- Narrow screens: one select with the groups instead of a block of links. -->
+    <nav
+      class="manage-compact"
+      :aria-label="t('nav.manage')"
+    >
+      <label class="manage-select">
+        <span class="visually-hidden">{{ t('nav.manageSection') }}</span>
+        <select
+          :value="current"
+          name="manage-section"
+          data-testid="manage-select"
+          @change="go(($event.target as HTMLSelectElement).value)"
+        >
+          <optgroup
+            v-for="g in groups"
+            :key="g.title"
+            :label="g.title"
+          >
+            <option
+              v-for="e in g.entries"
+              :key="e.to"
+              :value="e.to"
+            >
+              {{ e.label }}
+            </option>
+          </optgroup>
+        </select>
+      </label>
+    </nav>
     <nav
       class="manage-nav"
       :aria-label="t('nav.manage')"

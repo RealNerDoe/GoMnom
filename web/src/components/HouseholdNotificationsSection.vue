@@ -148,21 +148,33 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
+/* All rows share one column grid (subgrid), so the check boxes line up
+   across rows and the audience selects get the same width, right-aligned. */
 .event-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  column-gap: 1.25rem;
 }
 .event-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto minmax(9rem, auto);
-  gap: 0.5rem 1rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 0.5rem;
   align-items: center;
   padding: 0.55rem 0;
   border-top: 1px solid var(--border);
 }
 .event-row:first-child {
   border-top: 0;
+}
+.event-name {
+  padding-right: 1rem; /* keeps the check boxes clear of long event names */
+}
+.event-row select {
+  width: 100%;
 }
 .event-check {
   display: inline-flex;
@@ -175,12 +187,18 @@ async function save(): Promise<void> {
   height: 1.1rem;
   accent-color: var(--accent);
 }
+/* Phones: the name, then the two check boxes, then the select in full width
+   ("Owner und Admins" does not fit beside the check boxes). */
 @media (max-width: 40rem) {
-  .event-row {
-    grid-template-columns: auto auto minmax(0, 1fr);
+  .event-list {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .event-name,
+  .event-row select {
+    grid-column: 1 / -1;
   }
   .event-name {
-    grid-column: 1 / -1;
+    padding-right: 0;
     font-weight: 600;
   }
 }

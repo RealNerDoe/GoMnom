@@ -43,7 +43,7 @@ printf '%s\n' "$pw" | docker compose exec -T gomnom /gomnom user create-owner \
 
 - App: <http://localhost:8080>. `localhost` gilt als sicherer Kontext, Passkeys und Web Push funktionieren also ohne HTTPS.
 - Mails: <http://localhost:8025> (Mailpit) zeigt Bestätigungs- und Einladungsmails.
-- Startrezepte hinzufügen, den Zeitplan setzen (Zahnrad neben dem Haushalt → *Einstellungen*) und ein zweites Mitglied einladen (*Mitglieder → Jemanden einladen*); den Link aus Mailpit in einem privaten Fenster öffnen.
+- Startrezepte hinzufügen, den Zeitplan setzen (Zahnrad neben dem Haushalt → *Allgemein*) und ein zweites Mitglied einladen (*Mitglieder → Jemanden einladen*); den Link aus Mailpit in einem privaten Fenster öffnen.
 
 ## Aktualisieren und aufräumen
 

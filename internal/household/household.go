@@ -49,11 +49,13 @@ const (
 	PermManageTokens  Permission = "tokens:manage"
 	PermDelete        Permission = "household:delete"
 	PermTransfer      Permission = "household:transfer"
+	PermDeleteRecipes Permission = "recipes:delete"   // ADR 0011: not for members
+	PermExport        Permission = "household:export" // ADR 0011: separate from settings
 )
 
 var grants = map[Role][]Permission{
-	RoleOwner:  {PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens, PermDelete, PermTransfer},
-	RoleAdmin:  {PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens},
+	RoleOwner:  {PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens, PermDeleteRecipes, PermExport, PermDelete, PermTransfer},
+	RoleAdmin:  {PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens, PermDeleteRecipes, PermExport},
 	RoleMember: {PermRead},
 }
 

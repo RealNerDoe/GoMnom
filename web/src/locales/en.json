@@ -28,6 +28,7 @@
     "ai": "AI",
     "ratings": "Ratings",
     "manage": "Manage household",
+    "manageSection": "Choose a section",
     "kitchen": "Kitchen",
     "householdGroup": "Household",
     "settings": "General"
@@ -788,12 +789,12 @@
   },
   "dayRules": {
     "title": "Days",
-    "hint": "Wishes and limits for the meal plan.",
+    "hint": "Wishes and limits for the meal plan. An empty “At most active” field means no limit. Checked appliances are not available on that day; GoMnom plans dishes that need them on another day. Leftovers of those dishes can still be eaten on that day.",
     "maxActive": "At most active (min)",
     "unavailable": "Not available",
     "leftoverCap": "Leftovers at most (days)",
     "leftoverHint": "Default 2 days; rice always 1 day.",
-    "none": "no limit"
+    "none": "–"
   },
   "shopping": {
     "title": "Shopping list",
@@ -815,8 +816,8 @@
     "copy": "Copy as text",
     "copied": "The list is on the clipboard.",
     "toPantry": "Pantry",
-    "live": "Live",
-    "polling": "Refreshes every 30 s",
+    "live": "Live: changes by others appear at once",
+    "polling": "No live connection: refreshes every 30 s",
     "liveHint": "Changes by others appear at once.",
     "pollingHint": "No live connection; the list is reloaded regularly.",
     "offline": "Offline. You see the last loaded state.",

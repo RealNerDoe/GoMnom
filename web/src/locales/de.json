@@ -28,6 +28,7 @@
     "ai": "KI",
     "ratings": "Bewertungen",
     "manage": "Haushaltsverwaltung",
+    "manageSection": "Bereich wählen",
     "kitchen": "Küche",
     "householdGroup": "Haushalt",
     "settings": "Allgemein"
@@ -120,11 +121,11 @@
     "subtitle": "Regeln, Küche und Wochenrhythmus von {name}.",
     "kitchen": "Ernährung und Küche",
     "danger": "Besitz und Löschen",
-    "transfer": "Ownership übergeben",
+    "transfer": "Besitz übergeben",
     "transferHint": "Das gewählte Mitglied wird Owner, du wirst Admin.",
     "transferTo": "Neuer Owner",
     "transferConfirm": "{name} zum Owner machen? Du wirst Admin.",
-    "transferred": "Ownership übergeben.",
+    "transferred": "Besitz übergeben.",
     "delete": "Haushalt löschen",
     "deleteHint": "Löscht den Haushalt mit Mitgliedern, Plänen und Verlauf. Das lässt sich nicht rückgängig machen.",
     "deletePrompt": "Gib zur Bestätigung den Namen des Haushalts ein: {name}",
@@ -788,12 +789,12 @@
   },
   "dayRules": {
     "title": "Tage",
-    "hint": "Wünsche und Grenzen für den Wochenplan.",
+    "hint": "Wünsche und Grenzen für den Wochenplan. Ein leeres Feld bei „Höchstens aktiv“ bedeutet keine Grenze. Angehakte Geräte stehen an dem Tag nicht zur Verfügung; Gerichte, die sie brauchen, plant GoMnom an einem anderen Tag ein. Reste aus diesen Gerichten sind an dem Tag trotzdem möglich.",
     "maxActive": "Höchstens aktiv (Min.)",
     "unavailable": "Nicht verfügbar",
     "leftoverCap": "Reste höchstens (Tage)",
     "leftoverHint": "Standard 2 Tage; Reis immer nur 1 Tag.",
-    "none": "keine Grenze"
+    "none": "–"
   },
   "shopping": {
     "title": "Einkaufsliste",
@@ -815,8 +816,8 @@
     "copy": "Als Text kopieren",
     "copied": "Die Liste ist in der Zwischenablage.",
     "toPantry": "Vorrat",
-    "live": "Live",
-    "polling": "Aktualisiert alle 30 s",
+    "live": "Live: Änderungen anderer erscheinen sofort",
+    "polling": "Ohne Live-Verbindung: aktualisiert alle 30 s",
     "liveHint": "Änderungen anderer erscheinen sofort.",
     "pollingHint": "Keine Live-Verbindung; die Liste wird regelmäßig neu geladen.",
     "offline": "Offline. Du siehst den zuletzt geladenen Stand.",
