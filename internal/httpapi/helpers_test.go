@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/RealNerDoe/GoMnom/internal/service"
 	"github.com/RealNerDoe/GoMnom/internal/storage"
 )
 
@@ -101,7 +103,8 @@ func TestCheckIfMatch(t *testing.T) {
 		{`"v7"`, nil},
 		{`"v6", "v7"`, nil},
 		{`*`, nil},
-		{`W/"v7"`, ErrPreconditionFailed},
+		{`W/"v7"`, nil}, // a compressing proxy weakened the ETag
+		{`W/"v6"`, ErrPreconditionFailed},
 		{`"v6"`, ErrPreconditionFailed},
 	}
 	for _, c := range cases {
@@ -111,6 +114,20 @@ func TestCheckIfMatch(t *testing.T) {
 		}
 		if err := CheckIfMatch(r, cur); !errors.Is(err, c.want) {
 			t.Errorf("If-Match %q: got %v, want %v", c.header, err, c.want)
+		}
+	}
+
+	// The service-level precondition reads weak tags the same way.
+	for header, want := range map[string]service.Precondition{
+		`"v7"`: {Version: 7}, `W/"v7"`: {Version: 7}, `*`: {Any: true}, "": {Missing: true}, `"x"`: {}, `W/"v0"`: {},
+	} {
+		r := httptest.NewRequest("PATCH", "/", nil)
+		if header != "" {
+			r.Header.Set("If-Match", header)
+		}
+		ctx := context.WithValue(context.Background(), ctxHTTPKey{}, httpPair{w: httptest.NewRecorder(), r: r})
+		if got := precondition(ctx); got != want {
+			t.Errorf("precondition(%q) = %+v, want %+v", header, got, want)
 		}
 	}
 

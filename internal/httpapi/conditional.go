@@ -21,9 +21,17 @@ var (
 	ErrPreconditionFailed   = errors.New("resource was modified")
 )
 
-// CheckIfMatch implements optimistic concurrency for updates (RFC 9110,
-// section 13.1.1, strong comparison). A missing header is an error because
-// every update of a versioned resource must state the version it is based on.
+// unweak drops the weak marker of an entity tag. Our ETags name a version
+// of the resource, not a byte representation, so W/"v7" is still version 7.
+// Reverse proxies that compress responses (nginx gzip and brotli, for
+// example) turn strong ETags into weak ones; clients then send the weak form
+// back in If-Match. Comparing strictly (RFC 9110, section 13.1.1) would make
+// every update behind such a proxy fail as a conflict.
+func unweak(tag string) string { return strings.TrimPrefix(tag, "W/") }
+
+// CheckIfMatch implements optimistic concurrency for updates. A missing
+// header is an error because every update of a versioned resource must state
+// the version it is based on. Weak tags count as their version (see unweak).
 func CheckIfMatch(r *http.Request, current string) error {
 	raw := strings.TrimSpace(strings.Join(r.Header.Values("If-Match"), ","))
 	if raw == "" {
@@ -33,11 +41,7 @@ func CheckIfMatch(r *http.Request, current string) error {
 		return nil
 	}
 	for _, tag := range strings.Split(raw, ",") {
-		tag = strings.TrimSpace(tag)
-		if strings.HasPrefix(tag, "W/") {
-			continue // weak tags never match strongly
-		}
-		if tag == current {
+		if unweak(strings.TrimSpace(tag)) == current {
 			return nil
 		}
 	}
