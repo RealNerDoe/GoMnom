@@ -165,7 +165,7 @@ func (s *apiServer) GetHousehold(ctx context.Context, req GetHouseholdRequestObj
 // version"; the current one is then looked up.
 func (s *apiServer) expectedVersion(ctx context.Context, userID, householdID string) (int64, error) {
 	_, r := httpFrom(ctx)
-	raw := strings.TrimSpace(r.Header.Get("If-Match"))
+	raw := unweak(strings.TrimSpace(r.Header.Get("If-Match"))) // weak tags: see unweak
 	if raw == "" {
 		return 0, preconditionError{ErrPreconditionRequired}
 	}
@@ -175,7 +175,7 @@ func (s *apiServer) expectedVersion(ctx context.Context, userID, householdID str
 	}
 	tag := strings.TrimPrefix(strings.Trim(raw, `"`), "v")
 	v, err := strconv.ParseInt(tag, 10, 64)
-	if err != nil || strings.HasPrefix(raw, "W/") || ETag(v) != raw {
+	if err != nil || ETag(v) != raw {
 		return 0, preconditionError{ErrPreconditionFailed}
 	}
 	return v, nil

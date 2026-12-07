@@ -343,11 +343,18 @@ func TestHouseholdVersioningAndValidation(t *testing.T) {
 	if rr := c.do("PATCH", path, map[string]string{"name": "Lost update"}, map[string]string{"If-Match": etag}); rr.Code != 412 {
 		t.Fatalf("concurrent update with old ETag must not overwrite: %d", rr.Code)
 	}
+	// Behind nginx with gzip or brotli the ETag arrives weakened; it still names version 2.
+	if rr := c.do("PATCH", path, map[string]string{"name": "Our flat"}, map[string]string{"If-Match": `W/"v2"`}); rr.Code != 200 || rr.Header().Get("ETag") != `"v3"` {
+		t.Fatalf("weak If-Match of the current version: %d %s", rr.Code, rr.Body)
+	}
+	if rr := c.do("PATCH", path, map[string]string{"name": "Lost update"}, map[string]string{"If-Match": `W/"v2"`}); rr.Code != 412 {
+		t.Fatalf("weak If-Match of an old version must not overwrite: %d", rr.Code)
+	}
 
 	prof := got.Profile
 	prof.SlotTemplate[1].Weekday = "tuesday" // overlaps the Monday batch
 	prof.Devices = append(prof.Devices, "teleporter")
-	rr = c.do("PATCH", path, map[string]any{"profile": prof}, map[string]string{"If-Match": `"v2"`})
+	rr = c.do("PATCH", path, map[string]any{"profile": prof}, map[string]string{"If-Match": `"v3"`})
 	if rr.Code != 422 {
 		t.Fatalf("invalid profile: %d %s", rr.Code, rr.Body)
 	}

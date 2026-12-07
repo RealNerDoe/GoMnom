@@ -29,7 +29,7 @@ func actorFrom(ctx context.Context) (service.Actor, error) {
 // or weak tag never matches.
 func precondition(ctx context.Context) service.Precondition {
 	_, r := httpFrom(ctx)
-	raw := strings.TrimSpace(r.Header.Get("If-Match"))
+	raw := unweak(strings.TrimSpace(r.Header.Get("If-Match")))
 	switch raw {
 	case "":
 		return service.Precondition{Missing: true}
