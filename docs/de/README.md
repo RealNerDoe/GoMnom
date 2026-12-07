@@ -293,3 +293,4 @@ docs/                Dokumentation (en/de), ADRs
 | [0007](adr/0007-delivery-phases.md) | Umsetzung in Phasen, Veröffentlichung der Images |
 | [0008](adr/0008-notification-channels.md) | Benachrichtigungskanäle: Web Push und E-Mail |
 | [0009](adr/0009-authentication.md) | Authentifizierung |
+| [0010](adr/0010-upgrade-test-published-releases.md) | Upgrade-Test nur gegen veröffentlichte Releases (vorgeschlagen) |
