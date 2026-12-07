@@ -154,7 +154,9 @@ func TestTrustedProxiesAndMetrics(t *testing.T) {
 }
 
 func TestUnknownKeysWarn(t *testing.T) {
-	env := noEnvFile(t, map[string]string{"GOMNOM_UI_ENABLE": "true", "OTHER": "x", "GOMNOM_LOG_LEVEL_FILE": ""})
+	// The Compose keys share the .env with the container and stay quiet.
+	env := noEnvFile(t, map[string]string{"GOMNOM_UI_ENABLE": "true", "OTHER": "x", "GOMNOM_LOG_LEVEL_FILE": "",
+		"GOMNOM_IMAGE": "nerdoe/gomnom:1", "GOMNOM_DOMAIN": "meals.example.org", "GOMNOM_HOST_PORT": "8095", "GOMNOM_UID": "1000", "GOMNOM_GID": "1000"})
 	res, err := Load(lookupMap(env), environOf(env))
 	if err != nil {
 		t.Fatal(err)

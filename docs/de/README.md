@@ -25,7 +25,7 @@ Fortschritt je Phase: [implementation-status.md](../implementation-status.md).
 
 ## Konfiguration
 
-Die Konfiguration kommt aus Umgebungsvariablen. Zusätzlich wird eine optionale Dotenv-Datei gelesen (`GOMNOM_ENV_FILE`, Standard `.env`); die echte Umgebung hat Vorrang. Jeder Schlüssel akzeptiert auch `<KEY>_FILE` mit dem Pfad zu einer Datei, die den Wert enthält (für Geheimnisse). Ungültige Werte verhindern den Start mit einer Meldung, die den Schlüssel nennt; unbekannte `GOMNOM_*`-Schlüssel werden als Warnung protokolliert.
+Die Konfiguration kommt aus Umgebungsvariablen. Zusätzlich wird eine optionale Dotenv-Datei gelesen (`GOMNOM_ENV_FILE`, Standard `.env`); die echte Umgebung hat Vorrang. Jeder Schlüssel akzeptiert auch `<KEY>_FILE` mit dem Pfad zu einer Datei, die den Wert enthält (für Geheimnisse). Ungültige Werte verhindern den Start mit einer Meldung, die den Schlüssel nennt; unbekannte `GOMNOM_*`-Schlüssel werden als Warnung protokolliert, außer denen, die Docker Compose aus derselben `.env` liest (`GOMNOM_IMAGE`, `GOMNOM_DOMAIN`, `GOMNOM_HOST_PORT`, `GOMNOM_UID`, `GOMNOM_GID`).
 
 Haushaltseinstellungen (Zeitpläne, Geräte, Ernährung, Benachrichtigungsziele) liegen in der Datenbank und werden in der PWA gepflegt, nicht hier.
 

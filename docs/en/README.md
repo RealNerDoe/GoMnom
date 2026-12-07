@@ -25,7 +25,7 @@ Phase-by-phase progress: [implementation-status.md](../implementation-status.md)
 
 ## Configuration
 
-Configuration comes from environment variables. An optional dotenv file (`GOMNOM_ENV_FILE`, default `.env`) is read as well; the real environment wins. Every key also accepts `<KEY>_FILE` with a path to a file containing the value, for secrets. Invalid values stop the start with a message naming the key; unknown `GOMNOM_*` keys are logged as warnings.
+Configuration comes from environment variables. An optional dotenv file (`GOMNOM_ENV_FILE`, default `.env`) is read as well; the real environment wins. Every key also accepts `<KEY>_FILE` with a path to a file containing the value, for secrets. Invalid values stop the start with a message naming the key; unknown `GOMNOM_*` keys are logged as warnings, except the ones Docker Compose reads from the same `.env` (`GOMNOM_IMAGE`, `GOMNOM_DOMAIN`, `GOMNOM_HOST_PORT`, `GOMNOM_UID`, `GOMNOM_GID`).
 
 Household settings (schedules, devices, diets, notification targets) are stored in the database and edited in the PWA, not here.
 
