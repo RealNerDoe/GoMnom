@@ -285,6 +285,12 @@ func Load(lookup LookupFunc, environ []string) (Result, error) {
 	return res, nil
 }
 
+// composeKeys are read by Docker Compose to fill in compose.yaml (image,
+// Caddy domain, host port, user). The shared .env also reaches the
+// container through env_file, so they are expected there and not warned
+// about; GoMnom itself does not use them.
+var composeKeys = map[string]bool{"IMAGE": true, "DOMAIN": true, "HOST_PORT": true, "UID": true, "GID": true}
+
 func unknownKeys(keys []string) []string {
 	seen := map[string]bool{}
 	var warnings []string
@@ -296,7 +302,7 @@ func unknownKeys(keys []string) []string {
 		name := strings.TrimPrefix(k, Prefix)
 		_, direct := known[name]
 		_, viaFile := known[strings.TrimSuffix(name, "_FILE")]
-		if !direct && !viaFile {
+		if !direct && !viaFile && !composeKeys[name] {
 			warnings = append(warnings, fmt.Sprintf("unknown configuration key %s is ignored", k))
 		}
 	}
