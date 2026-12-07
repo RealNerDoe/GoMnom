@@ -11,6 +11,7 @@ import NotificationsSection from '@/components/NotificationsSection.vue'
 import DataSection from '@/components/DataSection.vue'
 import SecuritySection from '@/components/SecuritySection.vue'
 import NavTabsSection from '@/components/NavTabsSection.vue'
+import ConnectedAppsSection from '@/components/ConnectedAppsSection.vue'
 import { useRoute } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 
@@ -274,4 +275,6 @@ function device(ua: string): string {
       </li>
     </ul>
   </section>
+
+  <ConnectedAppsSection scope="me" />
 </template>

@@ -1,0 +1,429 @@
+// SPDX-License-Identifier: MPL-2.0
+
+package httpapi
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/RealNerDoe/GoMnom/internal/auth"
+	"github.com/RealNerDoe/GoMnom/internal/config"
+	"github.com/RealNerDoe/GoMnom/internal/household"
+	"github.com/RealNerDoe/GoMnom/internal/service"
+	"github.com/RealNerDoe/GoMnom/internal/storage"
+)
+
+// newMCPEnv is an instance at http://localhost with the remote MCP
+// endpoint on.
+func newMCPEnv(t *testing.T) *env {
+	t.Helper()
+	db := testDB(t, true)
+	hasher := auth.NewHasher(auth.Argon2Params{MemoryKiB: 64, Iterations: 1, Parallelism: 1, SaltLen: 16, KeyLen: 32}, 4)
+	svc := service.New(db, hasher, service.DefaultOptions, nil, nil)
+	if err := svc.SyncCatalog(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	base, _ := url.Parse("http://localhost")
+	cfg := config.Config{UIEnabled: true, DefaultTimezone: time.UTC, PublicBaseURL: base, MCPHTTPEnabled: true}
+	if !cfg.MCPHTTP() {
+		t.Fatal("MCP endpoint should be on for a loopback base URL")
+	}
+	svc.ConfigureOAuth(cfg.MCPHTTP(), base, nil)
+	svc.ConfigureAI(config.AIModeExternalAgent, nil, nil)
+	h := NewHandler(Deps{Config: cfg, DB: db, Service: svc, Idempotency: storage.NewIdempotencyStore(db, nil)})
+	return &env{t: t, db: db, svc: svc, h: h}
+}
+
+func pkce() (verifier, challenge string) {
+	verifier = strings.Repeat("v", 20) + auth.NewToken("")
+	sum := sha256.Sum256([]byte(verifier))
+	return verifier, base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+func form(c *client, path string, v url.Values) *httptest.ResponseRecorder {
+	c.e.t.Helper()
+	return c.do("POST", path, v.Encode(), map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
+}
+
+type tokenAnswer struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	Scope        string `json:"scope"`
+	ExpiresIn    int    `json:"expires_in"`
+	Error        string `json:"error"`
+}
+
+func decodeToken(t *testing.T, rr *httptest.ResponseRecorder) tokenAnswer {
+	t.Helper()
+	var a tokenAnswer
+	if err := json.Unmarshal(rr.Body.Bytes(), &a); err != nil {
+		t.Fatalf("token answer %d: %s", rr.Code, rr.Body)
+	}
+	return a
+}
+
+// rpc sends one JSON-RPC message to /mcp.
+func rpc(c *client, method string, params any) *httptest.ResponseRecorder {
+	c.e.t.Helper()
+	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	return c.do("POST", "/mcp", string(body), map[string]string{"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"})
+}
+
+func toolText(t *testing.T, rr *httptest.ResponseRecorder) (string, bool) {
+	t.Helper()
+	var res struct {
+		Result struct {
+			Content []struct{ Text string } `json:"content"`
+			IsError bool                    `json:"isError"`
+		} `json:"result"`
+	}
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &res) != nil || len(res.Result.Content) == 0 {
+		t.Fatalf("tool call: %d %s", rr.Code, rr.Body)
+	}
+	return res.Result.Content[0].Text, res.Result.IsError
+}
+
+// connect runs the authorization code flow for person (a signed-in
+// client) and returns the tokens.
+func connect(t *testing.T, e *env, person *client, householdID string, scopes []string) (tokenAnswer, string) {
+	t.Helper()
+	app := e.client()
+	rr := app.do("POST", "/oauth/register", map[string]any{"client_name": "Test App", "redirect_uris": []string{"http://127.0.0.1:33418/callback"},
+		"token_endpoint_auth_method": "none", "grant_types": []string{"authorization_code", "refresh_token"}}, nil)
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	if rr.Code != 201 || json.Unmarshal(rr.Body.Bytes(), &reg) != nil || reg.ClientID == "" {
+		t.Fatalf("register: %d %s", rr.Code, rr.Body)
+	}
+	verifier, challenge := pkce()
+	redirect := "http://127.0.0.1:51234/callback" // another port than registered: allowed on loopback
+	q := url.Values{"client_id": {reg.ClientID}, "redirect_uri": {redirect}, "response_type": {"code"}, "state": {"xyz"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}, "scope": {strings.Join(scopes, " ")}, "resource": {"http://localhost/mcp"}}
+	rr = app.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil)
+	loc, _ := url.Parse(rr.Header().Get("Location"))
+	if rr.Code != 302 || loc == nil || loc.Path != "/connect" || loc.Query().Get("request") == "" {
+		t.Fatalf("authorize: %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	reqID := loc.Query().Get("request")
+	rr = person.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": householdID, "scopes": scopes}, nil)
+	var ok OAuthRedirect
+	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &ok) != nil {
+		t.Fatalf("approve: %d %s", rr.Code, rr.Body)
+	}
+	back, _ := url.Parse(ok.RedirectUrl)
+	if !strings.HasPrefix(ok.RedirectUrl, redirect+"?") || back.Query().Get("state") != "xyz" || back.Query().Get("iss") != "http://localhost" {
+		t.Fatalf("redirect: %s", ok.RedirectUrl)
+	}
+	code := back.Query().Get("code")
+	exchange := url.Values{"grant_type": {"authorization_code"}, "client_id": {reg.ClientID}, "code": {code}, "redirect_uri": {redirect},
+		"code_verifier": {verifier}, "resource": {"http://localhost/mcp"}}
+	tok := decodeToken(t, form(app, "/oauth/token", exchange))
+	if !strings.HasPrefix(tok.AccessToken, "gmo_") || !strings.HasPrefix(tok.RefreshToken, "gmr_") || tok.ExpiresIn != 3600 {
+		t.Fatalf("tokens: %+v", tok)
+	}
+	return tok, reg.ClientID
+}
+
+func TestMCPDiscoveryAndChallenge(t *testing.T) {
+	e := newMCPEnv(t)
+	c := e.client()
+	rr := c.do("GET", "/.well-known/oauth-protected-resource/mcp", nil, nil)
+	var prm map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &prm)
+	if rr.Code != 200 || prm["resource"] != "http://localhost/mcp" || rr.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("resource metadata: %d %s", rr.Code, rr.Body)
+	}
+	rr = c.do("GET", "/.well-known/oauth-authorization-server", nil, nil)
+	var asm map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &asm)
+	if rr.Code != 200 || asm["issuer"] != "http://localhost" || asm["token_endpoint"] != "http://localhost/oauth/token" ||
+		asm["client_id_metadata_document_supported"] != true {
+		t.Fatalf("server metadata: %d %s", rr.Code, rr.Body)
+	}
+	rr = rpc(c, "initialize", map[string]any{"protocolVersion": "2025-06-18"})
+	if rr.Code != 401 || !strings.Contains(rr.Header().Get("WWW-Authenticate"), `resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"`) {
+		t.Fatalf("challenge: %d %v", rr.Code, rr.Header())
+	}
+	if rr := c.do("GET", "/mcp", nil, nil); rr.Code != 405 {
+		t.Fatalf("GET /mcp: %d", rr.Code)
+	}
+	// Bad registrations and authorization requests.
+	if rr := c.do("POST", "/oauth/register", map[string]any{"redirect_uris": []string{"myapp://callback"}}, nil); rr.Code != 400 ||
+		!strings.Contains(rr.Body.String(), "invalid_redirect_uri") {
+		t.Fatalf("custom scheme registered: %d %s", rr.Code, rr.Body)
+	}
+	if rr := c.do("POST", "/oauth/register", map[string]any{"redirect_uris": []string{"http://evil.example/cb"}}, nil); rr.Code != 400 {
+		t.Fatalf("plain http registered: %d", rr.Code)
+	}
+	rr = c.do("POST", "/oauth/register", map[string]any{"client_name": "X", "redirect_uris": []string{"https://app.example/cb"}}, nil)
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &reg)
+	_, challenge := pkce()
+	q := url.Values{"client_id": {reg.ClientID}, "redirect_uri": {"https://evil.example/cb"}, "response_type": {"code"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}}
+	if rr := c.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil); rr.Code != 400 || rr.Header().Get("Location") != "" {
+		t.Fatalf("unregistered redirect: %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	q.Set("redirect_uri", "https://app.example/cb")
+	q.Set("code_challenge_method", "plain")
+	q.Set("state", "s1")
+	rr = c.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil)
+	if loc := rr.Header().Get("Location"); rr.Code != 302 || !strings.HasPrefix(loc, "https://app.example/cb?") ||
+		!strings.Contains(loc, "error=invalid_request") || !strings.Contains(loc, "state=s1") {
+		t.Fatalf("plain PKCE: %d %s", rr.Code, loc)
+	}
+	q.Set("code_challenge_method", "S256")
+	q.Set("resource", "https://other.example/mcp")
+	if rr := c.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil); !strings.Contains(rr.Header().Get("Location"), "error=invalid_target") {
+		t.Fatalf("foreign resource: %s", rr.Header().Get("Location"))
+	}
+}
+
+func TestMCPOAuthFlowActsAsThePerson(t *testing.T) {
+	e := newMCPEnv(t)
+	_, h := e.owner("anna@example.org")
+	ben := e.join(h.ID, "ben@example.org", household.RoleMember)
+	benC := e.signedIn("ben@example.org")
+	anna := e.signedIn("anna@example.org")
+
+	// The consent page offers a member only the recipe permissions.
+	app := e.client()
+	rr := app.do("POST", "/oauth/register", map[string]any{"client_name": "Chat", "redirect_uris": []string{"https://chat.example/cb"}}, nil)
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &reg)
+	_, challenge := pkce()
+	q := url.Values{"client_id": {reg.ClientID}, "redirect_uri": {"https://chat.example/cb"}, "response_type": {"code"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}}
+	loc, _ := url.Parse(app.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil).Header().Get("Location"))
+	reqID := loc.Query().Get("request")
+	if rr := e.client().do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil); rr.Code != 401 {
+		t.Fatalf("consent without sign-in: %d", rr.Code)
+	}
+	cr := decodeJSON[OAuthConsentRequest](t, benC.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil))
+	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 2 {
+		t.Fatalf("consent request: %+v", cr)
+	}
+	if rr := benC.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": h.ID, "scopes": []string{"jobs:claim"}}, nil); rr.Code != 403 {
+		t.Fatalf("member granting jobs: %d %s", rr.Code, rr.Body)
+	}
+	rr = benC.do("POST", "/api/v1/oauth/requests/"+reqID+"/deny", nil, nil)
+	if d := decodeJSON[OAuthRedirect](t, rr); !strings.Contains(d.RedirectUrl, "error=access_denied") {
+		t.Fatalf("deny: %+v", d)
+	}
+	if rr := benC.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil); rr.Code != 404 {
+		t.Fatalf("request after deny: %d", rr.Code)
+	}
+
+	tok, clientID := connect(t, e, benC, h.ID, []string{"recipes:read", "recipes:write"})
+	if tok.Scope != "recipes:read recipes:write" {
+		t.Fatalf("scope %q", tok.Scope)
+	}
+	mcp := e.bearer(tok.AccessToken)
+
+	rr = rpc(mcp, "initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "t"}})
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `"protocolVersion":"2025-06-18"`) {
+		t.Fatalf("initialize: %d %s", rr.Code, rr.Body)
+	}
+	if rr := mcp.do("POST", "/mcp", `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); rr.Code != 202 || rr.Body.Len() != 0 {
+		t.Fatalf("notification: %d %s", rr.Code, rr.Body)
+	}
+	rr = rpc(mcp, "tools/list", nil)
+	if !strings.Contains(rr.Body.String(), `"add_recipe"`) || strings.Contains(rr.Body.String(), `"claim_job"`) {
+		t.Fatalf("tools/list: %s", rr.Body)
+	}
+	text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "search_ingredients", "arguments": map[string]any{"query": "Zwiebel"}}))
+	if isErr || !strings.Contains(text, `"id":"onion"`) {
+		t.Fatalf("search_ingredients: %s", text)
+	}
+	recipe := map[string]any{"title": "Zwiebelkuchen aus dem Chat", "language": "de", "servings": 4, "activeMinutes": 30, "totalMinutes": 80,
+		"tags": []string{}, "devices": []string{"oven"}, "batchSuitable": false, "shelfLifeDays": 2,
+		"ingredients": []map[string]any{{"ingredientId": "onion", "name": "Zwiebeln", "amount": "4", "unit": "piece"}},
+		"steps":       []map[string]any{{"text": "Backen."}}}
+	text, isErr = toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "add_recipe", "arguments": map[string]any{"recipe": recipe}}))
+	var added struct{ ID string }
+	if isErr || json.Unmarshal([]byte(text), &added) != nil || added.ID == "" {
+		t.Fatalf("add_recipe: %s", text)
+	}
+	// The recipe is the member's, marked as added by an agent, and the
+	// audit names the person and the app.
+	r := decodeJSON[Recipe](t, anna.do("GET", "/api/v1/households/"+h.ID+"/recipes/"+added.ID, nil, nil))
+	if r.Origin != "agent" {
+		t.Fatalf("origin %q", r.Origin)
+	}
+	events, err := storage.ListAudit(context.Background(), e.db.R, h.ID, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created bool
+	for _, ev := range events {
+		if strings.HasPrefix(ev.Action, "recipe.") && ev.TargetID == added.ID {
+			created = ev.ActorUserID == ben.ID && ev.Details["via"] == "Test App"
+		}
+	}
+	if !created {
+		t.Fatalf("audit of the recipe: %+v", events)
+	}
+	// Job tools stay closed even if called by name.
+	if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "claim_job", "arguments": map[string]any{}})); !isErr || !strings.Contains(text, "403") {
+		t.Fatalf("claim without scope: %s", text)
+	}
+
+	// The access token is bound to /mcp: the REST API refuses it.
+	if rr := mcp.do("GET", "/api/v1/service-accounts/me", nil, nil); rr.Code != 401 {
+		t.Fatalf("OAuth token on REST: %d", rr.Code)
+	}
+	// Foreign origins are refused (DNS rebinding).
+	if rr := mcp.do("POST", "/mcp", `{"jsonrpc":"2.0","id":1,"method":"ping"}`, map[string]string{"Origin": "https://evil.example"}); rr.Code != 403 {
+		t.Fatalf("foreign origin: %d", rr.Code)
+	}
+
+	// Refresh rotates; reusing the old refresh token ends the connection.
+	refresh := url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "refresh_token": {tok.RefreshToken}}
+	tok2 := decodeToken(t, form(e.client(), "/oauth/token", refresh))
+	if tok2.AccessToken == "" || tok2.RefreshToken == tok.RefreshToken {
+		t.Fatalf("refresh: %+v", tok2)
+	}
+	if rr := form(e.client(), "/oauth/token", refresh); rr.Code != 400 || decodeToken(t, rr).Error != "invalid_grant" {
+		t.Fatalf("refresh reuse: %d %s", rr.Code, rr.Body)
+	}
+	if rr := rpc(e.bearer(tok2.AccessToken), "ping", nil); rr.Code != 401 {
+		t.Fatalf("token after reuse detection: %d", rr.Code)
+	}
+}
+
+func TestMCPConnectedAppsAndJobs(t *testing.T) {
+	e := newMCPEnv(t)
+	_, h := e.owner("anna@example.org")
+	anna := e.signedIn("anna@example.org")
+	ben := e.join(h.ID, "ben@example.org", household.RoleAdmin)
+	benC := e.signedIn("ben@example.org")
+
+	tok, _ := connect(t, e, benC, h.ID, []string{"jobs:claim", "jobs:complete", "recipes:read"})
+	mcp := e.bearer(tok.AccessToken)
+	if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "claim_job", "arguments": map[string]any{}})); isErr || text != "No job is waiting." {
+		t.Fatalf("claim as admin: %s", text)
+	}
+
+	// Owners see the household's connections; members their own.
+	apps := decodeJSON[ConnectedAppList](t, anna.do("GET", "/api/v1/households/"+h.ID+"/connected-apps", nil, nil))
+	if len(apps.Items) != 1 || apps.Items[0].UserName != "ben" || apps.Items[0].ClientName != "Test App" || apps.Items[0].LastUsedAt == nil {
+		t.Fatalf("household apps: %+v", apps)
+	}
+	if mine := decodeJSON[ConnectedAppList](t, anna.do("GET", "/api/v1/me/connected-apps", nil, nil)); len(mine.Items) != 0 {
+		t.Fatalf("anna's own apps: %+v", mine)
+	}
+	if rr := anna.do("DELETE", "/api/v1/me/connected-apps/"+apps.Items[0].Id, nil, nil); rr.Code != 404 {
+		t.Fatalf("revoking someone else's app as own: %d", rr.Code)
+	}
+
+	// Demoted to member: the job tools stop working at once.
+	if err := storage.UpdateMembership(context.Background(), e.db.W, storage.Membership{HouseholdID: h.ID, UserID: ben.ID, Role: "member"}); err != nil {
+		t.Fatal(err)
+	}
+	if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "claim_job", "arguments": map[string]any{}})); !isErr || !strings.Contains(text, "403") {
+		t.Fatalf("claim after demotion: %s", text)
+	}
+
+	// The owner disconnects the app; its token is dead.
+	if rr := anna.do("DELETE", "/api/v1/households/"+h.ID+"/connected-apps/"+apps.Items[0].Id, nil, nil); rr.Code != 204 {
+		t.Fatalf("revoke: %d %s", rr.Code, rr.Body)
+	}
+	if rr := rpc(mcp, "ping", nil); rr.Code != 401 {
+		t.Fatalf("after revoke: %d", rr.Code)
+	}
+
+	// Service account tokens work at /mcp too (Claude Code by URL).
+	code, acc := createServiceAccount(t, anna, h.ID, map[string]any{"name": "Claude", "scopes": []string{"recipes:read"}})
+	if code != 201 {
+		t.Fatalf("service account: %d", code)
+	}
+	if text, isErr := toolText(t, rpc(e.bearer(acc.Token), "tools/call", map[string]any{"name": "search_recipes", "arguments": map[string]any{}})); isErr {
+		t.Fatalf("service account at /mcp: %s", text)
+	}
+
+	// Leaving the household ends the connection, too.
+	tok, _ = connect(t, e, benC, h.ID, []string{"recipes:read"})
+	if err := storage.DeleteMembership(context.Background(), e.db.W, h.ID, ben.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rr := rpc(e.bearer(tok.AccessToken), "ping", nil); rr.Code != 401 {
+		t.Fatalf("after leaving: %d", rr.Code)
+	}
+}
+
+func TestMCPCodeReplayRevokes(t *testing.T) {
+	e := newMCPEnv(t)
+	_, h := e.owner("anna@example.org")
+	anna := e.signedIn("anna@example.org")
+	app := e.client()
+	rr := app.do("POST", "/oauth/register", map[string]any{"redirect_uris": []string{"http://localhost:9999/cb"}}, nil)
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &reg)
+	verifier, challenge := pkce()
+	q := url.Values{"client_id": {reg.ClientID}, "redirect_uri": {"http://localhost:9999/cb"}, "response_type": {"code"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}}
+	loc, _ := url.Parse(app.do("GET", "/oauth/authorize?"+q.Encode(), nil, nil).Header().Get("Location"))
+	ok := decodeJSON[OAuthRedirect](t, anna.do("POST", "/api/v1/oauth/requests/"+loc.Query().Get("request")+"/approve",
+		map[string]any{"householdId": h.ID, "scopes": []string{"recipes:read"}}, nil))
+	back, _ := url.Parse(ok.RedirectUrl)
+	ex := url.Values{"grant_type": {"authorization_code"}, "client_id": {reg.ClientID}, "code": {back.Query().Get("code")},
+		"redirect_uri": {"http://localhost:9999/cb"}, "code_verifier": {"wrong" + verifier}}
+	if rr := form(app, "/oauth/token", ex); decodeToken(t, rr).Error != "invalid_grant" {
+		t.Fatalf("wrong verifier: %s", rr.Body)
+	}
+	ex.Set("code_verifier", verifier)
+	if rr := form(app, "/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {"other"}, "code": {ex.Get("code")},
+		"redirect_uri": {ex.Get("redirect_uri")}, "code_verifier": {verifier}}); decodeToken(t, rr).Error != "invalid_grant" {
+		t.Fatalf("other client: %s", rr.Body)
+	}
+	tok := decodeToken(t, form(app, "/oauth/token", ex))
+	if tok.AccessToken == "" {
+		t.Fatalf("exchange: %+v", tok)
+	}
+	if rr := form(app, "/oauth/token", ex); decodeToken(t, rr).Error != "invalid_grant" {
+		t.Fatalf("code replay: %s", rr.Body)
+	}
+	if rr := rpc(e.bearer(tok.AccessToken), "ping", nil); rr.Code != 401 {
+		t.Fatalf("token after code replay: %d", rr.Code)
+	}
+	// Revocation endpoint: always 200, ends the grant for a refresh token.
+	if rr := form(app, "/oauth/revoke", url.Values{"token": {"gmr_unknown"}, "client_id": {reg.ClientID}}); rr.Code != 200 {
+		t.Fatalf("revoke unknown: %d", rr.Code)
+	}
+}
+
+func TestMCPDisabled(t *testing.T) {
+	e := newEnv(t) // no public base URL: off
+	if rr := e.client().do("POST", "/mcp", `{}`, nil); rr.Code != 404 {
+		t.Fatalf("/mcp off: %d", rr.Code)
+	}
+	if rr := e.client().do("GET", "/.well-known/oauth-authorization-server", nil, nil); rr.Code != 404 {
+		t.Fatalf("metadata off: %d", rr.Code)
+	}
+	for _, c := range []config.Config{
+		{MCPHTTPEnabled: true, UIEnabled: true, PublicBaseURL: &url.URL{Scheme: "http", Host: "192.168.1.10:8080"}},
+		{MCPHTTPEnabled: false, UIEnabled: true, PublicBaseURL: &url.URL{Scheme: "https", Host: "meals.example.org"}},
+		{MCPHTTPEnabled: true, UIEnabled: false, PublicBaseURL: &url.URL{Scheme: "https", Host: "meals.example.org"}},
+	} {
+		if c.MCPHTTP() {
+			t.Errorf("MCP on for %+v", c)
+		}
+	}
+	if !(config.Config{MCPHTTPEnabled: true, UIEnabled: true, PublicBaseURL: &url.URL{Scheme: "https", Host: "meals.example.org"}}).MCPHTTP() {
+		t.Error("MCP off for https")
+	}
+}

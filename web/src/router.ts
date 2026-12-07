@@ -62,6 +62,8 @@ export const router = createRouter({
     },
     { path: '/account', name: 'account', component: () => import('./views/AccountView.vue') },
     { path: '/allergies', name: 'allergies', component: () => import('./views/AllergiesView.vue') },
+    // Consent page of the remote MCP endpoint (ADR 0013); /oauth/authorize sends people here.
+    { path: '/connect', name: 'connect', component: () => import('./views/ConnectView.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFoundView.vue'), meta: { public: true } },
   ],
 })

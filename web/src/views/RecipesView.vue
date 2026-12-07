@@ -111,7 +111,12 @@ async function importFromUrl(): Promise<void> {
     importUrl.value = ''
     await router.push({ name: 'recipe', params: { id: res.recipe.id }, query: res.warnings.length ? { imported: '1', warnings: res.warnings } : { imported: '1' } })
   } catch (e) {
-    importError.value = e instanceof ApiError && e.status === 409 ? (e.problem?.detail ?? errorText(e)) : errorText(e)
+    if (e instanceof ApiError && e.status === 429) {
+      // Per-household limit (GOMNOM_URL_IMPORT_BURST / _INTERVAL).
+      importError.value = t('recipes.import.rateLimited', { seconds: Math.max(1, Math.ceil(e.retryAfter ?? 10)) })
+    } else {
+      importError.value = e instanceof ApiError && e.status === 409 ? (e.problem?.detail ?? errorText(e)) : errorText(e)
+    }
   } finally {
     importBusy.value = false
   }

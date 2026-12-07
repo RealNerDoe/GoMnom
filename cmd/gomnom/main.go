@@ -177,6 +177,7 @@ func cmdRun(logOut io.Writer) error {
 	svc.ConfigureOIDC(cfg.OIDC, nil)
 	svc.ConfigureURLImport(cfg.URLImport, nil)
 	svc.ConfigureHosting(cfg.SignupEnabled, service.Quotas(cfg.Quotas))
+	svc.ConfigureOAuth(cfg.MCPHTTP(), cfg.PublicBaseURL, nil)
 	if err := svc.SyncCatalog(ctx); err != nil {
 		return fmt.Errorf("ingredient catalog: %w", err)
 	}
@@ -224,6 +225,7 @@ func cmdRun(logOut io.Writer) error {
 		slog.String("version", buildinfo.Version),
 		slog.String("listen", cfg.ListenAddr),
 		slog.Bool("ui", cfg.UIEnabled),
+		slog.Bool("mcp_http", cfg.MCPHTTP()),
 		slog.String("metrics", cfg.MetricsListenAddr),
 		slog.Int("schema", storage.LatestVersion()))
 

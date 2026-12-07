@@ -19,6 +19,8 @@ GoMnom runs the weekly cycle of a household: recipe suggestions, a shared vote w
 | Topic                                                                               | English                                                | Deutsch                                      |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------- |
 | Architecture, configuration, features, CLI, API, development                        | [docs/en/README.md](docs/en/README.md)                 | [docs/de/README.md](docs/de/README.md)       |
+| Getting started: a tour of the app, with screenshots                                | [getting started](docs/en/getting-started.md)          | [Erste Schritte](docs/de/getting-started.md) |
+| Connect AI apps: ChatGPT, Claude, Claude Code (MCP)                                 | [AI apps](docs/en/ai-apps.md)                          | [KI-Apps](docs/de/ai-apps.md)                |
 | Quick start (local, with a mail catcher)                                            | [quickstart](docs/en/quickstart.md)                    | [Schnellstart](docs/de/quickstart.md)        |
 | Operations: Compose, reverse proxy (Caddy, nginx/Plesk), secrets, backups, upgrades | [operations](docs/en/operations.md)                    | [Betrieb](docs/de/operations.md)             |
 | Roles and permissions                                                               | [roles](docs/en/roles.md)                              | [Rollen](docs/de/roles.md)                   |

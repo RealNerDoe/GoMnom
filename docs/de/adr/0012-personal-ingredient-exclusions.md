@@ -13,14 +13,15 @@ Kategorien einzeln zu ergänzen (zuerst Steinobst, dann die nächste) hieße, de
 
 - Jedes Mitglied kann **einzelne Katalogzutaten** als harte Regel ausschließen, neben seinen Allergenen und auf derselben Seite (*Allergien und Unverträglichkeiten* im Benutzermenü). Beispiel: Kirsche, Pfirsich, Aprikose und Pflaume bei einer Steinobst-Allergie.
 - Die Ausschlüsse verhalten sich wie Allergene:
-  - Sie werden **pro Mitgliedschaft** gespeichert, also pro Haushalt, wie die Allergene.
+  - Sie gehören zum **Konto** und gelten in jedem Haushalt des Mitglieds. Das gilt jetzt auch für die Allergene, die bisher pro Mitgliedschaft gespeichert waren: Eine Person hat einen Satz harter Regeln, egal wo sie isst.
   - Sie sind **privat**: Nur das Mitglied selbst sieht und ändert sie, sonst niemand, auch nicht Owner und Admins. Andere sehen nur, dass ein Rezept ausgeschlossen ist, nie wegen wem.
   - Sie sind **harte Regeln** für die Bestandsauswahl, die KI-Generierung und übernommene KI-Ergebnisse: Ein Rezept mit einer ausgeschlossenen Zutat wird nie vorgeschlagen. Wie bei Allergenen bleibt ein Rezept mit Zeilen ohne Katalogzutat außen vor, solange ein Mitglied Ausschlüsse hat, weil es sich nicht prüfen lässt.
   - Die KI erhält die Vereinigung der ausgeschlossenen Zutaten-IDs aller Mitglieder, ohne Namen.
   - Sie gehören zum Datenexport des Mitglieds und werden mit dem Konto gelöscht.
-- Höchstens 50 ausgeschlossene Zutaten pro Mitglied und Haushalt. Auch eigene Zutaten des Haushalts lassen sich ausschließen.
+- Höchstens 50 ausgeschlossene Zutaten pro Mitglied. Ausschließen lassen sich mitgelieferte Zutaten und eigene Zutaten der Haushalte des Mitglieds; eine eigene Zutat wirkt nur in ihrem Haushalt.
 - Die 14 EU-Allergene bleiben, wie sie sind. Weitere Allergen-Kategorien kommen nicht hinzu.
-- Speicherung: Eine neue Migration ergänzt die Liste an den Mitgliedschaften (angewendete Migrationen ändern sich nie, ADR 0002); bestehende Daten bleiben gültig.
+- Speicherung: Migration 0019 ergänzt Allergene und ausgeschlossene Zutaten am Konto und führt die Allergene jeder Person aus allen ihren Haushalten dort zusammen, es geht also nichts verloren (angewendete Migrationen ändern sich nie, ADR 0002). Die alte Spalte an der Mitgliedschaft wird nicht mehr gelesen.
+- API: `GET`/`PUT /api/v1/me/diet`; Allergene über den Mitglieder-Endpunkt zu setzen funktioniert weiter und ändert ebenfalls das Konto.
 
 ## Konsequenzen
 

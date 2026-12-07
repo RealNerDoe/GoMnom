@@ -48,30 +48,36 @@ type ClaimedJob struct {
 
 // agentHousehold checks that the caller is a service account with the
 // scope and returns its household.
-func (s *Service) agentHousehold(a Actor, scope string) (string, error) {
+func (s *Service) agentHousehold(ctx context.Context, a Actor, scope string) (string, error) {
 	switch {
 	case a.Token == nil && a.UserID == "":
 		return "", ErrUnauthenticated
 	case a.Token == nil:
-		return "", ErrForbidden // the agent API is for service accounts
+		return "", ErrForbidden // the agent API is for service accounts and connected apps
 	case !slices.Contains(a.Token.Account.Scopes, scope):
 		return "", ErrInsufficientScope
 	case !s.aiOn():
 		return "", ErrAIDisabled
 	}
+	if a.Token.OnBehalfOf != "" {
+		// Connected apps take jobs only while their person may manage agents.
+		if _, err := s.membership(ctx, s.db.R, a.Token.Account.HouseholdID, a.Token.OnBehalfOf, household.PermManageTokens); err != nil {
+			return "", err
+		}
+	}
 	return a.Token.Account.HouseholdID, nil
 }
 
 // CheckAgent fails unless the caller may take jobs.
-func (s *Service) CheckAgent(a Actor) error {
-	_, err := s.agentHousehold(a, ScopeJobsClaim)
+func (s *Service) CheckAgent(ctx context.Context, a Actor) error {
+	_, err := s.agentHousehold(ctx, a, ScopeJobsClaim)
 	return err
 }
 
 // ClaimJob leases the oldest open job of the agent's household.
 // ErrNotFound when there is none.
 func (s *Service) ClaimJob(ctx context.Context, a Actor, kinds []string) (ClaimedJob, error) {
-	hh, err := s.agentHousehold(a, ScopeJobsClaim)
+	hh, err := s.agentHousehold(ctx, a, ScopeJobsClaim)
 	if err != nil {
 		return ClaimedJob{}, err
 	}
@@ -92,7 +98,7 @@ func (s *Service) ClaimJob(ctx context.Context, a Actor, kinds []string) (Claime
 
 // AgentJob returns a job of the agent's household.
 func (s *Service) AgentJob(ctx context.Context, a Actor, id string) (storage.AIJob, error) {
-	hh, err := s.agentHousehold(a, ScopeJobsClaim)
+	hh, err := s.agentHousehold(ctx, a, ScopeJobsClaim)
 	if err != nil {
 		return storage.AIJob{}, err
 	}
@@ -110,7 +116,7 @@ func holds(j storage.AIJob, token string) bool {
 
 // HeartbeatJob extends the lease.
 func (s *Service) HeartbeatJob(ctx context.Context, a Actor, id, token string) (storage.AIJob, error) {
-	hh, err := s.agentHousehold(a, ScopeJobsClaim)
+	hh, err := s.agentHousehold(ctx, a, ScopeJobsClaim)
 	if err != nil {
 		return storage.AIJob{}, err
 	}
@@ -137,7 +143,7 @@ func (s *Service) HeartbeatJob(ctx context.Context, a Actor, id, token string) (
 // returns the stored job; a late one is discarded and logged. A rejected
 // result returns *JobRejectedError and may be corrected.
 func (s *Service) CompleteJob(ctx context.Context, a Actor, id, token string, result json.RawMessage) (storage.AIJob, error) {
-	hh, err := s.agentHousehold(a, ScopeJobsComplete)
+	hh, err := s.agentHousehold(ctx, a, ScopeJobsComplete)
 	if err != nil {
 		return storage.AIJob{}, err
 	}
@@ -258,7 +264,7 @@ func (s *Service) endAttempt(j *storage.AIJob) {
 
 // FailJob gives a job back with a reason.
 func (s *Service) FailJob(ctx context.Context, a Actor, id, token, reason string) (storage.AIJob, error) {
-	hh, err := s.agentHousehold(a, ScopeJobsComplete)
+	hh, err := s.agentHousehold(ctx, a, ScopeJobsComplete)
 	if err != nil {
 		return storage.AIJob{}, err
 	}
@@ -419,8 +425,8 @@ func (s *Service) acceptGenerate(ctx context.Context, tx *sql.Tx, j storage.AIJo
 	if err != nil {
 		return nil, nil, err
 	}
-	// Current allergens, not the snapshot: a member may have added one.
-	allergens, err := householdAllergens(ctx, tx, c.HouseholdID)
+	// Current rules, not the snapshot: a member may have added one.
+	rules, err := householdRules(ctx, tx, c.HouseholdID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -458,7 +464,7 @@ func (s *Service) acceptGenerate(ctx context.Context, tx *sql.Tx, j storage.AIJo
 		if class == "batch" && !content.BatchSuitable {
 			e.Fields = append(e.Fields, FieldError{field, "a batch recipe must be batchSuitable"})
 		}
-		for _, reason := range ineligibility(*content, recipe.Derive(*content, lookup), h.Profile, allergens) {
+		for _, reason := range ineligibility(*content, recipe.Derive(*content, lookup), h.Profile, rules) {
 			e.Fields = append(e.Fields, FieldError{field, reason})
 		}
 	}

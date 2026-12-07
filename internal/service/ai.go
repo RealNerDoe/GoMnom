@@ -238,10 +238,12 @@ type CatalogEntry struct {
 type GenerateConstraints struct {
 	DietTags          []string `json:"dietTags"`
 	ExcludedAllergens []string `json:"excludedAllergens"` // aggregated over members, without names
-	Devices           []string `json:"devices"`
-	Servings          int      `json:"servings"`
-	ActiveMinutesMax  int      `json:"activeMinutesMax,omitempty"`
-	TotalMinutesMax   int      `json:"totalMinutesMax,omitempty"`
+	// ExcludedIngredients are catalog IDs members exclude (ADR 0012), merged, without names.
+	ExcludedIngredients []string `json:"excludedIngredients"`
+	Devices             []string `json:"devices"`
+	Servings            int      `json:"servings"`
+	ActiveMinutesMax    int      `json:"activeMinutesMax,omitempty"`
+	TotalMinutesMax     int      `json:"totalMinutesMax,omitempty"`
 	// MacroTarget is a soft goal, only set when the household turned it on.
 	MacroTarget *MacroTarget `json:"macroTarget,omitempty"`
 }
@@ -467,12 +469,13 @@ func (s *Service) generateInput(ctx context.Context, q storage.Querier, c storag
 	if in.Language, err = storage.HouseholdLanguage(ctx, q, c.HouseholdID); err != nil {
 		return in, err
 	}
-	allergens, err := householdAllergens(ctx, q, c.HouseholdID)
+	rules, err := householdRules(ctx, q, c.HouseholdID)
 	if err != nil {
 		return in, err
 	}
 	p := h.Profile
-	in.Constraints = GenerateConstraints{DietTags: nonNil(p.DietTags), ExcludedAllergens: sortedKeys(allergens), Devices: nonNil(p.Devices),
+	in.Constraints = GenerateConstraints{DietTags: nonNil(p.DietTags), ExcludedAllergens: sortedKeys(rules.Allergens),
+		ExcludedIngredients: sortedKeys(rules.Excluded), Devices: nonNil(p.Devices),
 		Servings: p.DefaultServings, ActiveMinutesMax: p.Targets.ActiveMinutesMax, TotalMinutesMax: p.Targets.TotalMinutesMax}
 	target, _, err := loadNutritionTarget(ctx, q, c.HouseholdID)
 	if err != nil {
@@ -524,7 +527,7 @@ func (s *Service) generateInput(ctx context.Context, q storage.Querier, c storag
 			}
 			continue
 		}
-		if proposed[a.ID] || len(in.Reuse) >= maxReuseOffered || !eligible(content, recipe.Derive(content, lookup), p, allergens) {
+		if proposed[a.ID] || len(in.Reuse) >= maxReuseOffered || !eligible(content, recipe.Derive(content, lookup), p, rules) {
 			continue
 		}
 		in.Reuse = append(in.Reuse, ReuseCandidate{ID: a.ID, Title: content.Title, Tags: nonNil(content.Tags), Batch: content.BatchSuitable})
@@ -541,18 +544,13 @@ func (s *Service) generateInput(ctx context.Context, q storage.Querier, c storag
 	return in, err
 }
 
-func householdAllergens(ctx context.Context, q storage.Querier, hh string) (map[string]bool, error) {
+// householdRules merges the members' allergens and excluded ingredients.
+func householdRules(ctx context.Context, q storage.Querier, hh string) (dietRules, error) {
 	members, err := storage.ListMembers(ctx, q, hh)
 	if err != nil {
-		return nil, err
+		return dietRules{}, err
 	}
-	out := map[string]bool{}
-	for _, m := range members {
-		for _, a := range m.Allergens {
-			out[a] = true
-		}
-	}
-	return out, nil
+	return memberRules(members), nil
 }
 
 func sortedKeys(m map[string]bool) []string {

@@ -276,7 +276,7 @@ func isAPIPath(p string) bool { return p == "/api" || strings.HasPrefix(p, "/api
 
 func isHealthPath(p string) bool { return p == "/healthz" || p == "/readyz" }
 
-func isUIPath(p string) bool { return !isAPIPath(p) && !isHealthPath(p) }
+func isUIPath(p string) bool { return !isAPIPath(p) && !isHealthPath(p) && !isMCPPath(p) }
 
 // logPath keeps secrets that live in a path out of the access log: the
 // calendar feed URL is the credential (E19).

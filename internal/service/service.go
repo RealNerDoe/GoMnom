@@ -80,6 +80,7 @@ type Service struct {
 	signup        bool                   // self-registration allowed
 	quotas        Quotas                 // limits per account and household
 	passwordLimit *auth.Limiter          // password changes per account
+	oauth         oauthRuntime           // remote MCP endpoint (ADR 0013)
 }
 
 // New creates the service. now and logger may be nil.

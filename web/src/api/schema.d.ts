@@ -610,6 +610,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oauth/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A pending app connection, for the consent page (ADR 0013).
+         * @description An MCP client (ChatGPT, Claude, …) asked to act on behalf of the signed-in person. Lists the households the person can connect it to and, per household, the permissions their role allows.
+         */
+        get: operations["getOAuthRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect the app to one household with the chosen permissions.
+         * @description The app then acts as the signed-in person in that household, never beyond the person's role. Job permissions need owner or admin.
+         */
+        post: operations["approveOAuthRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/requests/{requestId}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline the connection. */
+        post: operations["denyOAuthRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/connected-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps connected on my behalf, in all my households. */
+        get: operations["listMyConnectedApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/connected-apps/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: components["parameters"]["GrantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect one of my apps; its tokens stop working at once. */
+        delete: operations["revokeMyConnectedApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/connected-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        /** Apps connected by members of the household (owners and admins). */
+        get: operations["listConnectedApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/connected-apps/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                grantId: components["parameters"]["GrantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect an app of the household (owners and admins). */
+        delete: operations["revokeConnectedApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/service-accounts/me": {
         parameters: {
             query?: never;
@@ -2107,6 +2248,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/diet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My allergens and excluded ingredients (private, for all my households).
+         * @description Personal hard rules (ADR 0012): no recipe with one of these allergens or ingredients is proposed in any household of the member. Only the member sees and changes them; others never learn whose rule excludes a recipe.
+         */
+        get: operations["getMyDiet"];
+        /**
+         * Replace my allergens and excluded ingredients.
+         * @description Excluded ingredients are built-in catalog ingredients or own ingredients of one of my households, at most 50.
+         */
+        put: operations["setMyDiet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -2437,6 +2602,11 @@ export interface components {
             schemaVersion: number;
             /** @description Whether this instance serves the PWA. */
             uiEnabled: boolean;
+            /**
+             * @description URL of the remote MCP endpoint (ADR 0013); absent when it is off.
+             * @example https://meals.example.org/mcp
+             */
+            mcpUrl?: string;
         };
         /** @description RFC 9457 Problem Details. */
         Problem: {
@@ -2681,6 +2851,51 @@ export interface components {
             votingCloses: components["schemas"]["Deadline"];
             finalization: components["schemas"]["Deadline"];
         };
+        OAuthConsentRequest: {
+            clientId: string;
+            /** @description Chosen by the app itself; only verifiedDomain proves where it comes from. */
+            clientName: string;
+            clientUri?: string;
+            /** @description The app is identified by an https URL of its own metadata document. */
+            verifiedDomain: boolean;
+            /** @description Where the browser returns after the decision. */
+            redirectHost: string;
+            /** @description Requested permissions; empty means the app did not ask for specific ones. */
+            scopes: components["schemas"]["Scope"][];
+            households: components["schemas"]["OAuthConsentHousehold"][];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        OAuthConsentHousehold: {
+            id: string;
+            name: string;
+            role: components["schemas"]["Role"];
+            /** @description Permissions the person's role allows to give here. */
+            scopes: components["schemas"]["Scope"][];
+        };
+        OAuthApproval: {
+            householdId: string;
+            scopes: components["schemas"]["Scope"][];
+        };
+        OAuthRedirect: {
+            redirectUrl: string;
+        };
+        ConnectedApp: {
+            id: string;
+            clientName: string;
+            clientUri?: string;
+            householdId: string;
+            /** @description The person the app acts for. */
+            userName: string;
+            scopes: components["schemas"]["Scope"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+        };
+        ConnectedAppList: {
+            items: components["schemas"]["ConnectedApp"][];
+        };
         /** @enum {string} */
         Scope: "household:read" | "recipes:read" | "recipes:write" | "jobs:claim" | "jobs:complete" | "calendar:read" | "shopping:read";
         ServiceAccount: {
@@ -2838,6 +3053,20 @@ export interface components {
         Factor: string;
         /** @description A Factor, or an empty string to clear the value. */
         FactorOrEmpty: string;
+        DietUpdate: {
+            allergens: components["schemas"]["Allergen"][];
+            /** @description Catalog ingredient IDs. */
+            excludedIngredients: string[];
+        };
+        Diet: {
+            allergens: components["schemas"]["Allergen"][];
+            excludedIngredients: components["schemas"]["ExcludedIngredient"][];
+        };
+        ExcludedIngredient: {
+            id: string;
+            /** @description Empty if the ingredient belongs to a household the member left. */
+            name: components["schemas"]["IngredientNames"];
+        };
         /** @description At least one name; the other language falls back to it. */
         IngredientNames: {
             de?: string;
@@ -4040,6 +4269,9 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The request ID from the consent page URL. */
+        OAuthRequestId: string;
+        GrantId: string;
         JobId: string;
         /** @description Opaque cursor from a previous page's `nextCursor`. */
         Cursor: string;
@@ -5027,6 +5259,169 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ServiceAccountWithToken"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOAuthRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthConsentRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    approveOAuthRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthApproval"];
+            };
+        };
+        responses: {
+            /** @description Where the browser continues (back to the app). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthRedirect"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    denyOAuthRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request ID from the consent page URL. */
+                requestId: components["parameters"]["OAuthRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the browser continues (back to the app). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthRedirect"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyConnectedApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAppList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeMyConnectedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: components["parameters"]["GrantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listConnectedApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAppList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeConnectedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                grantId: components["parameters"]["GrantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
@@ -7150,6 +7545,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIJob"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyDiet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allergens and exclusions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diet"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setMyDiet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DietUpdate"];
+            };
+        };
+        responses: {
+            /** @description Allergens and exclusions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diet"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -170,7 +170,15 @@
     "notMailed": "Die E-Mail konnte nicht gesendet werden; teile den Link stattdessen."
   },
   "allergiesPage": {
-    "subtitle": "Gilt für den Haushalt {household}. Gehörst du zu mehreren Haushalten, stellst du sie dort jeweils ein."
+    "subtitle": "Private harte Regeln für alle deine Haushalte. Nur du siehst und änderst sie; andere sehen nie, wegen wem ein Gericht wegfällt.",
+    "allergensTitle": "Allergene",
+    "excludedTitle": "Weitere Unverträglichkeiten",
+    "excludedHint": "Zutaten, die nicht auf den Tisch kommen sollen, z. B. Kirsche, Pfirsich und Aprikose bei einer Steinobst-Allergie. Gerichte damit werden nie vorgeschlagen.",
+    "addExcluded": "Zutat hinzufügen",
+    "noneExcluded": "Keine Zutaten ausgeschlossen.",
+    "remove": "{name} entfernen",
+    "full": "Höchstens {n} Zutaten.",
+    "save": "Speichern"
   },
   "account": {
     "title": "Konto",
@@ -342,7 +350,7 @@
   },
   "integrations": {
     "title": "Integrationen",
-    "subtitle": "Tokens für den lokalen KI-Agenten und andere Werkzeuge von {name}.",
+    "subtitle": "KI-Apps, Tokens und andere Werkzeuge von {name}.",
     "list": "Service-Accounts",
     "none": "Noch keine Service-Accounts.",
     "create": "Neuer Service-Account",
@@ -367,7 +375,12 @@
     "rotateConfirm": "Neues Token für {name} erzeugen? Das aktuelle Token funktioniert dann sofort nicht mehr.",
     "delete": "Löschen",
     "deleteConfirm": "{name} löschen? Das Token funktioniert dann sofort nicht mehr.",
-    "onlyManagers": "Nur Owner und Admins können Integrationen verwalten."
+    "onlyManagers": "Nur Owner und Admins können Integrationen verwalten.",
+    "mcpTitle": "MCP-Adresse",
+    "mcpHint": "Diese Adresse in ChatGPT, Claude oder Claude Code als MCP-Server eintragen. Die App meldet sich dann im Browser an und fragt, welcher Haushalt und welche Rechte.",
+    "mcpOff": "Der MCP-Endpunkt ist auf dieser Instanz aus. Er braucht GOMNOM_PUBLIC_BASE_URL mit https.",
+    "mcpCopy": "Adresse kopieren",
+    "mcpCopied": "Adresse kopiert."
   },
   "scopes": {
     "household:read": "Haushaltseinstellungen lesen",
@@ -507,7 +520,8 @@
       "busy": "Wird importiert …",
       "hint": "Die Seite muss Rezeptdaten nach schema.org enthalten (bei den meisten Rezeptseiten der Fall). Das Rezept bleibt privat in deinem Haushalt.",
       "warnings": "Hinweise zum Import",
-      "done": "Importiert. Bitte prüfe Zutaten und Mengen."
+      "done": "Importiert. Bitte prüfe Zutaten und Mengen.",
+      "rateLimited": "Zu viele Importe hintereinander. Der nächste ist in {seconds} Sekunden möglich."
     },
     "tag": "Tag",
     "allTags": "Alle Tags",
@@ -1222,5 +1236,41 @@
     "none": "Nichts da",
     "noneFor": "{name}: nichts da",
     "done": "geprüft"
+  },
+  "connectedApps": {
+    "title": "Verbundene Apps",
+    "hintMe": "Apps wie ChatGPT oder Claude, die in deinem Namen in GoMnom arbeiten dürfen. Trennen beendet den Zugriff sofort.",
+    "hintHousehold": "Apps, die Mitglieder mit diesem Haushalt verbunden haben. Sie handeln im Namen der Person und nie mit mehr Rechten als ihre Rolle.",
+    "none": "Keine verbundenen Apps.",
+    "forPerson": "für {name}",
+    "since": "verbunden {time}",
+    "disconnect": "Trennen",
+    "disconnectConfirm": "{name} trennen? Die App verliert sofort den Zugriff und muss neu verbunden werden."
+  },
+  "connect": {
+    "loading": "Anfrage wird geladen …",
+    "goneTitle": "Anfrage abgelaufen",
+    "gone": "Diese Verbindungsanfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung in der App neu.",
+    "leaving": "Weiter zu {host} …",
+    "title": "{name} verbinden",
+    "intro": "{name} möchte in deinem Namen ({person}) mit GoMnom arbeiten.",
+    "verified": "Die App ist über ihre Adresse bestätigt. Nach deiner Entscheidung geht es zurück zu {host}.",
+    "unverified": "Den Namen hat die App selbst angegeben. Nach deiner Entscheidung geht es zurück zu {host}. Verbinde nur, wenn du die Verbindung gerade selbst gestartet hast.",
+    "household": "Haushalt",
+    "permissions": "Die App darf",
+    "withheld": "Aufträge übernehmen und Ergebnisse liefern können nur Owner und Admins erlauben.",
+    "limits": "Die App kann nie abstimmen, Mitglieder verwalten oder dein Konto ändern. Neue Rezepte kommen ab der nächsten Abstimmung in Frage. Du kannst die Verbindung jederzeit unter Konto trennen.",
+    "noHousehold": "Du bist in keinem Haushalt. Tritt zuerst einem Haushalt bei.",
+    "approve": "Verbinden",
+    "deny": "Ablehnen",
+    "scope": {
+      "recipes:read": "Rezepte und den Zutatenkatalog lesen",
+      "recipes:write": "Neue Rezepte anlegen",
+      "jobs:claim": "KI-Aufträge des Haushalts übernehmen",
+      "jobs:complete": "Ergebnisse zu KI-Aufträgen liefern",
+      "household:read": "Haushaltseinstellungen lesen",
+      "calendar:read": "Wochenplan-Kalender lesen",
+      "shopping:read": "Einkaufsliste lesen"
+    }
   }
 }

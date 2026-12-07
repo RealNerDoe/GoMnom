@@ -15,6 +15,8 @@ Every member of a household has one of three roles: owner, admin or member. The 
 | **AI suggestions:** apply or dismiss                                                                                                | ✓                        | ✓                            | –         |
 | **Starter recipes** and **household data export**                                                                                   | ✓                        | ✓                            | –         |
 | **Integrations:** service accounts and tokens                                                                                       | ✓                        | ✓                            | –         |
+| **Connect AI apps** (ADR 0013): recipes                                                                                             | ✓                        | ✓                            | ✓         |
+| **Connect AI apps:** AI jobs                                                                                                        | ✓                        | ✓                            | –         |
 | **Activity log**                                                                                                                    | ✓                        | ✓                            | –         |
 | **Invite**                                                                                                                          | any role                 | as member only               | –         |
 | **Change roles, remove members**                                                                                                    | everyone                 | members only, only to member | –         |
@@ -38,12 +40,13 @@ Internally the roles map to these permissions:
 
 ## Rules worth knowing
 
-- **Allergies** are health data. Only the member changes their own, never an owner or admin. Others never see whose allergy excludes a recipe.
+- **Allergies and excluded ingredients** are health data. They belong to the account and apply in every household of the member ([ADR 0012](adr/0012-personal-ingredient-exclusions.md)). Only the member changes them, never an owner or admin. Others never see whose rule excludes a recipe.
 - **Admins cannot promote anyone above member** and cannot change or remove other admins or owners; only an owner can.
 - **The last owner** can neither leave nor be demoted; ownership has to be transferred first. Two owners per household avoid that bottleneck.
 - **The kitchen belongs to everyone, deleting does not:** every member creates and edits recipes (each edit is a new version), but only owners and admins delete them, also recipes a member created ([ADR 0011](adr/0011-recipe-deletion-and-export-permission.md)). Deleting hides a recipe; its versions stay for earlier plans.
 - **The household export** has its own permission, `household:export` (owners and admins), independent of changing settings.
 - **Service accounts** (tokens for agents and integrations) have no role but scopes such as `recipes:write` or `calendar:read`. They can never vote, manage members or change accounts. See [Integrations and API tokens](README.md#integrations-and-api-tokens).
+- **Connected AI apps** (ChatGPT, Claude, …) act on behalf of the person who connected them, in one household, with the permissions confirmed then, and never beyond that person's role; job permissions need owner or admin. Everyone disconnects their own apps under *Account*, owners and admins any app of the household under *Integrations* ([ADR 0013](adr/0013-remote-mcp-endpoint.md)).
 - **Operators** with access to the container use the CLI (`gomnom user …`, `gomnom household …`) outside of any role. See [CLI](README.md#cli).
 
 ## Typical setups

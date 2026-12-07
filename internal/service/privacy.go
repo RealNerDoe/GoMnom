@@ -79,8 +79,9 @@ func collect(ctx context.Context, q storage.Querier, parts []exportPart, arg str
 // portability). Secrets (password hash, tokens, keys) are left out.
 func (s *Service) ExportMe(ctx context.Context, userID string) (map[string]any, error) {
 	parts := []exportPart{
-		{"account", nil, `SELECT id, email, display_name, locale, created_at, updated_at, email_verified_at FROM users WHERE id = ?`},
-		{"memberships", map[string]bool{"allergens": true}, `SELECT m.household_id, h.name AS household, m.role, m.allergens, m.created_at
+		{"account", map[string]bool{"allergens": true, "excluded_ingredients": true}, `SELECT id, email, display_name, locale, allergens,
+			excluded_ingredients, created_at, updated_at, email_verified_at FROM users WHERE id = ?`},
+		{"memberships", nil, `SELECT m.household_id, h.name AS household, m.role, m.created_at
 			FROM memberships m JOIN households h ON h.id = m.household_id WHERE m.user_id = ?`},
 		{"sessions", nil, `SELECT created_at, last_seen_at, expires_at, user_agent FROM sessions WHERE user_id = ?`},
 		{"passkeys", nil, `SELECT name, created_at, last_used_at FROM webauthn_credentials WHERE user_id = ?`},
@@ -100,6 +101,8 @@ func (s *Service) ExportMe(ctx context.Context, userID string) (map[string]any, 
 		{"pushDevices", nil, `SELECT label, created_at, last_success_at FROM push_subscriptions WHERE user_id = ?`},
 		{"notifications", nil, `SELECT household_id, channel, event, title, body, status, created_at, sent_at FROM notifications WHERE user_id = ?`},
 		{"calendarFeeds", nil, `SELECT household_id, created_at, last_used_at FROM calendar_feeds WHERE user_id = ?`},
+		{"connectedApps", map[string]bool{"scopes": true}, `SELECT g.household_id, c.name AS app, g.scopes, g.created_at, g.last_used_at, g.revoked_at
+			FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id WHERE g.user_id = ?`},
 		{"activity", map[string]bool{"details": true}, `SELECT household_id, action, target_type, target_id, details, created_at FROM audit_events WHERE actor_user_id = ?`},
 	}
 	data, err := collect(ctx, s.db.R, parts, userID)

@@ -90,6 +90,8 @@ func NewHandler(d Deps) http.Handler {
 		api = withSession(d.Service, d.LoginIPLimiter)(api)
 	}
 
+	mcp := newMCPHandler(d, api)
+
 	var ui http.Handler
 	if d.Config.UIEnabled {
 		fsys := d.UI
@@ -107,6 +109,8 @@ func NewHandler(d Deps) http.Handler {
 		case isAPIPath(p):
 			w.Header().Set("Cache-Control", "no-store")
 			api.ServeHTTP(w, r)
+		case isMCPPath(p):
+			mcp.ServeHTTP(w, r)
 		case ui != nil:
 			setRoute(r.Context(), "ui")
 			ui.ServeHTTP(w, r)
@@ -235,12 +239,18 @@ func (s *apiServer) GetSystemInfo(ctx context.Context, _ GetSystemInfoRequestObj
 	if err != nil {
 		return nil, err
 	}
-	return GetSystemInfo200JSONResponse{Body: SystemInfo{
+	info := SystemInfo{
 		Version:       buildinfo.Version,
 		ApiVersion:    apiContractVersion,
 		SchemaVersion: v,
 		UiEnabled:     s.deps.Config.UIEnabled,
-	}}, nil
+	}
+	if s.deps.Service != nil {
+		if on, _, resource := s.deps.Service.OAuthEnabled(); on {
+			info.McpUrl = &resource
+		}
+	}
+	return GetSystemInfo200JSONResponse{Body: info}, nil
 }
 
 func (s *apiServer) GetOpenAPISpec(context.Context, GetOpenAPISpecRequestObject) (GetOpenAPISpecResponseObject, error) {

@@ -159,6 +159,9 @@ func (s *Service) Tick(ctx context.Context) (time.Time, error) {
 	if err := s.sweepAIJobs(ctx, now); err != nil {
 		errs = append(errs, fmt.Errorf("ai jobs: %w", err))
 	}
+	if err := s.sweepOAuth(ctx, now); err != nil {
+		errs = append(errs, fmt.Errorf("oauth: %w", err))
+	}
 	if t, err := storage.NextAIDeadline(ctx, s.db.R); err == nil && !t.IsZero() && t.Before(next) {
 		next = t
 	}
@@ -394,12 +397,33 @@ func countActive(ps []storage.Proposal, class string) int {
 // eligible applies the hard rules: household diets must be met for sure,
 // no member's allergen may be in it (unmapped lines make that unknown),
 // and every appliance must be in the household.
-func eligible(c recipe.Content, d recipe.Derived, profile household.Profile, allergens map[string]bool) bool {
-	return len(ineligibility(c, d, profile, allergens)) == 0
+func eligible(c recipe.Content, d recipe.Derived, profile household.Profile, rules dietRules) bool {
+	return len(ineligibility(c, d, profile, rules)) == 0
+}
+
+// dietRules are the members' personal hard rules, merged over the
+// household: allergens and excluded catalog ingredients (ADR 0012).
+type dietRules struct {
+	Allergens map[string]bool
+	Excluded  map[string]bool
+}
+
+func memberRules(members []storage.MemberView) dietRules {
+	r := dietRules{Allergens: map[string]bool{}, Excluded: map[string]bool{}}
+	for _, m := range members {
+		for _, a := range m.Allergens {
+			r.Allergens[a] = true
+		}
+		for _, id := range m.ExcludedIngredients {
+			r.Excluded[id] = true
+		}
+	}
+	return r
 }
 
 // ineligibility lists why a recipe breaks the hard rules (for agents).
-func ineligibility(c recipe.Content, d recipe.Derived, profile household.Profile, allergens map[string]bool) []string {
+// It never names the member a rule comes from.
+func ineligibility(c recipe.Content, d recipe.Derived, profile household.Profile, rules dietRules) []string {
 	var out []string
 	for _, diet := range profile.DietTags {
 		if d.Diets[diet] != recipe.Yes {
@@ -407,12 +431,19 @@ func ineligibility(c recipe.Content, d recipe.Derived, profile household.Profile
 		}
 	}
 	unmapped := slices.ContainsFunc(d.Issues, func(i recipe.Issue) bool { return i.Code == "unmapped" })
-	if len(allergens) > 0 && unmapped {
-		out = append(out, "has ingredients outside the catalog, so allergens are unknown")
+	if (len(rules.Allergens) > 0 || len(rules.Excluded) > 0) && unmapped {
+		out = append(out, "has ingredients outside the catalog, so allergens and excluded ingredients are unknown")
 	}
 	for _, a := range d.Allergens {
-		if allergens[a] {
+		if rules.Allergens[a] {
 			out = append(out, "contains the excluded allergen "+a)
+		}
+	}
+	seen := map[string]bool{}
+	for _, l := range c.Ingredients {
+		if l.IngredientID != "" && rules.Excluded[l.IngredientID] && !seen[l.IngredientID] {
+			seen[l.IngredientID] = true
+			out = append(out, "contains the excluded ingredient "+l.IngredientID)
 		}
 	}
 	for _, dev := range c.Devices {
@@ -444,12 +475,7 @@ func (s *Service) fillFromArchive(ctx context.Context, tx *sql.Tx, c storage.Cyc
 	if err != nil {
 		return err
 	}
-	allergens := map[string]bool{}
-	for _, m := range members {
-		for _, a := range m.Allergens {
-			allergens[a] = true
-		}
-	}
+	rules := memberRules(members)
 	lookup, err := lookupFor(ctx, tx, c.HouseholdID)
 	if err != nil {
 		return err
@@ -500,7 +526,7 @@ func (s *Service) fillFromArchive(ctx context.Context, tx *sql.Tx, c storage.Cyc
 		if proposed[a.ID] || last != "" && last >= recentLimit || data.repeatNo[a.ID] {
 			continue
 		}
-		if !eligible(content, recipe.Derive(content, lookup), h.Profile, allergens) {
+		if !eligible(content, recipe.Derive(content, lookup), h.Profile, rules) {
 			continue
 		}
 		due := a.EveryWeeks > 0 && (last == "" || last <= week.Add(-a.EveryWeeks).String())

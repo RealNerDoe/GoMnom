@@ -151,7 +151,13 @@ func withSession(svc *service.Service, limiter *auth.Limiter) func(http.Handler)
 			// Bearer requests never use cookies (no confused deputy between
 			// a browser session and a service token).
 			if bearer, present := bearerToken(r); present {
-				t, err := svc.AuthenticateToken(r.Context(), bearer)
+				authenticate := svc.AuthenticateToken
+				if strings.HasPrefix(bearer, service.OAuthAccessPrefix) && mcpInternal(r.Context()) {
+					// OAuth access tokens are bound to the MCP endpoint (ADR 0013);
+					// on the REST API directly they are invalid.
+					authenticate = svc.AuthenticateOAuth
+				}
+				t, err := authenticate(r.Context(), bearer)
 				if err != nil {
 					if !errors.Is(err, service.ErrInvalidToken) {
 						writeProblem(w, r, http.StatusServiceUnavailable, ProblemUnavailable, "")

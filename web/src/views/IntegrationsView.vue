@@ -3,15 +3,25 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IssuedTokenCard from '@/components/IssuedTokenCard.vue'
+import ConnectedAppsSection from '@/components/ConnectedAppsSection.vue'
 import { api, call, type ServiceAccount } from '@/api/client'
 import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { withReauth } from '@/composables/reauth'
 import { useSessionStore } from '@/stores/session'
+import { useSystemStore } from '@/stores/system'
 
 const { t, d } = useI18n()
 const session = useSessionStore()
 const errorText = useErrorText()
+const system = useSystemStore()
+if (!system.info) void system.load()
+const mcpUrl = computed(() => system.info?.mcpUrl ?? '')
+
+async function copyMcpUrl(): Promise<void> {
+  await navigator.clipboard.writeText(mcpUrl.value)
+  message.value = t('integrations.mcpCopied')
+}
 
 const accounts = ref<ServiceAccount[]>([])
 const error = ref('')
@@ -112,6 +122,32 @@ function expired(a: ServiceAccount): boolean {
       @done="issued = null"
     />
 
+    <section
+      class="card"
+      data-testid="mcp-endpoint"
+    >
+      <div class="card-head">
+        <h2>{{ t('integrations.mcpTitle') }}</h2>
+        <p>{{ mcpUrl ? t('integrations.mcpHint') : t('integrations.mcpOff') }}</p>
+      </div>
+      <div
+        v-if="mcpUrl"
+        class="mcp-row"
+      >
+        <code
+          class="mcp-url"
+          data-testid="mcp-url"
+        >{{ mcpUrl }}</code>
+        <button
+          type="button"
+          class="ghost"
+          @click="copyMcpUrl"
+        >
+          {{ t('integrations.mcpCopy') }}
+        </button>
+      </div>
+    </section>
+
     <section class="card">
       <div class="card-head row">
         <h2>{{ t('integrations.list') }}</h2>
@@ -184,5 +220,18 @@ function expired(a: ServiceAccount): boolean {
         {{ t('integrations.none') }}
       </p>
     </section>
+    <ConnectedAppsSection scope="household" />
   </template>
 </template>
+
+<style scoped>
+.mcp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.mcp-url {
+  font-size: 1rem;
+}
+</style>

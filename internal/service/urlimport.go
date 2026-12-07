@@ -41,6 +41,12 @@ type urlImporter struct {
 	limiter *auth.Limiter // per household
 }
 
+// Defaults of the URL import rate limit per household.
+const (
+	DefaultURLImportBurst    = 30
+	DefaultURLImportInterval = 10 * time.Second
+)
+
 // ConfigureURLImport enables importing from web pages. fetcher may be
 // nil to build one from cfg (tests pass their own).
 func (s *Service) ConfigureURLImport(cfg config.URLImport, fetcher *netguard.Fetcher) {
@@ -51,8 +57,16 @@ func (s *Service) ConfigureURLImport(cfg config.URLImport, fetcher *netguard.Fet
 	if fetcher == nil {
 		fetcher = netguard.New(netguard.Options{Allowed: cfg.AllowedNetworks})
 	}
-	// Ten imports in a row, then one every minute per household.
-	s.urlImport = &urlImporter{fetcher: fetcher, limiter: auth.NewLimiter(10, time.Minute, s.now)}
+	// Per household: a burst of imports (filling the archive), then one
+	// every interval, so GoMnom never floods other sites.
+	burst, interval := cfg.Burst, cfg.Interval
+	if burst <= 0 {
+		burst = DefaultURLImportBurst
+	}
+	if interval <= 0 {
+		interval = DefaultURLImportInterval
+	}
+	s.urlImport = &urlImporter{fetcher: fetcher, limiter: auth.NewLimiter(burst, interval, s.now)}
 }
 
 // URLImportResult is a stored recipe plus what the importer noticed.

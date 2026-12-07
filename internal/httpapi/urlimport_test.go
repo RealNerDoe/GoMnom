@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RealNerDoe/GoMnom/internal/config"
 	"github.com/RealNerDoe/GoMnom/internal/netguard"
@@ -66,7 +67,7 @@ func TestImportRecipeFromURL(t *testing.T) {
 	}
 
 	// With the test network allowed, as an operator would for a LAN server.
-	e.svc.ConfigureURLImport(config.URLImport{Enabled: true}, netguard.New(netguard.Options{
+	e.svc.ConfigureURLImport(config.URLImport{Enabled: true, Burst: 10, Interval: time.Minute}, netguard.New(netguard.Options{
 		AllowAnyPort: true, Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 	}))
 	rr = c.do("POST", path, map[string]string{"url": site.URL + "/suppe"}, nil)

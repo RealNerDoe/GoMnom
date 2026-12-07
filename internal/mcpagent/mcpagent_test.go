@@ -21,6 +21,8 @@ func TestServe(t *testing.T) {
 			return
 		}
 		switch r.URL.Path {
+		case "/api/v1/service-accounts/me":
+			_, _ = io.WriteString(w, `{"householdId":"h1","scopes":["jobs:claim","jobs:complete"]}`)
 		case "/api/v1/agent/jobs/claim":
 			w.WriteHeader(http.StatusNoContent)
 		case "/api/v1/agent/jobs/j1/complete":
@@ -77,5 +79,84 @@ func TestServe(t *testing.T) {
 	}
 	if res[4]["error"] == nil || res[5]["error"].(map[string]any)["code"].(float64) != -32700 {
 		t.Errorf("errors: %v %v", res[4], res[5])
+	}
+}
+
+func TestRecipeTools(t *testing.T) {
+	var posted map[string]any
+	var query string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/service-accounts/me":
+			_, _ = io.WriteString(w, `{"householdId":"h1","scopes":["recipes:read","recipes:write"]}`)
+		case "/api/v1/households/h1/ingredients":
+			_, _ = io.WriteString(w, `{"items":[
+				{"id":"cherry","name":{"de":"Kirsche","en":"cherry"},"synonyms":["Sauerkirsche"],"dimension":"mass","category":"produce","purchased":true},
+				{"id":"cherry_tomato","name":{"de":"Kirschtomate","en":"cherry tomato"},"dimension":"mass","category":"produce","purchased":true},
+				{"id":"onion","name":{"de":"Zwiebel","en":"onion"},"dimension":"piece","category":"produce","purchased":true}]}`)
+		case "/api/v1/households/h1/recipes":
+			if r.Method == http.MethodGet {
+				query = r.URL.RawQuery
+				_, _ = io.WriteString(w, `{"items":[]}`)
+				return
+			}
+			_ = json.NewDecoder(r.Body).Decode(&posted)
+			w.WriteHeader(201)
+			_, _ = io.WriteString(w, `{"id":"r1","content":{"title":"Kirschmichel"},"derived":{"allergens":[],"diets":["vegetarian"]}}`)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer api.Close()
+	s := &Server{BaseURL: api.URL, Token: "gmo_test"}
+	call := func(name, args string) (string, bool) {
+		t.Helper()
+		out, ok := s.HandleMessage(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+name+`","arguments":`+args+`}}`))
+		if !ok {
+			t.Fatal("no answer")
+		}
+		var res struct {
+			Result struct {
+				Content []struct{ Text string } `json:"content"`
+				IsError bool                    `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal(out, &res); err != nil {
+			t.Fatal(err)
+		}
+		return res.Result.Content[0].Text, res.Result.IsError
+	}
+
+	out, _ := s.HandleMessage(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	for _, want := range []string{"search_recipes", "get_recipe", "search_ingredients", "add_recipe"} {
+		if !strings.Contains(string(out), `"`+want+`"`) {
+			t.Errorf("tools/list misses %s", want)
+		}
+	}
+	if strings.Contains(string(out), "claim_job") {
+		t.Error("job tools shown without job scopes")
+	}
+
+	text, isErr := call("search_ingredients", `{"query":"kirsch"}`)
+	var hits struct {
+		Items []struct{ ID string } `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(text), &hits); isErr || err != nil || len(hits.Items) != 2 || hits.Items[0].ID != "cherry" {
+		t.Errorf("search_ingredients: %s", text)
+	}
+	if text, _ = call("search_ingredients", `{"query":"sauerkirsche"}`); !strings.Contains(text, `"cherry"`) || strings.Contains(text, "cherry_tomato") {
+		t.Errorf("synonym search: %s", text)
+	}
+
+	if _, isErr = call("search_recipes", `{"query":"Kirsch","limit":5}`); isErr || !strings.Contains(query, "q=Kirsch") || !strings.Contains(query, "limit=5") {
+		t.Errorf("search_recipes query %q", query)
+	}
+
+	if text, isErr = call("add_recipe", `{"recipe":{"title":"X","ingredients":[{"name":"Mehl","amount":"1","unit":"g"}]}}`); !isErr || !strings.Contains(text, "search_ingredients") || posted != nil {
+		t.Errorf("unmapped line accepted: %s", text)
+	}
+	text, isErr = call("add_recipe", `{"recipe":{"title":"Kirschmichel","ingredients":[{"ingredientId":"cherry","name":"Kirschen","amount":"300","unit":"g"}]},"note":"from chat"}`)
+	if isErr || !strings.Contains(text, `"id":"r1"`) || posted["note"] != "from chat" || posted["content"] == nil {
+		t.Errorf("add_recipe: %s %v", text, posted)
 	}
 }

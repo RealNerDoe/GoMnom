@@ -1850,6 +1850,25 @@ type ClassDecision struct {
 // ClassDecisionStage defines model for ClassDecision.Stage.
 type ClassDecisionStage string
 
+// ConnectedApp defines model for ConnectedApp.
+type ConnectedApp struct {
+	ClientName  string     `json:"clientName"`
+	ClientUri   *string    `json:"clientUri,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	HouseholdId string     `json:"householdId"`
+	Id          string     `json:"id"`
+	LastUsedAt  *time.Time `json:"lastUsedAt,omitempty"`
+	Scopes      []Scope    `json:"scopes"`
+
+	// UserName The person the app acts for.
+	UserName string `json:"userName"`
+}
+
+// ConnectedAppList defines model for ConnectedAppList.
+type ConnectedAppList struct {
+	Items []ConnectedApp `json:"items"`
+}
+
 // CookingClass single = cooked for one meal, batch = cooked for several days.
 type CookingClass string
 
@@ -1948,8 +1967,22 @@ type DeliveryStatus string
 // Device defines model for Device.
 type Device string
 
+// Diet defines model for Diet.
+type Diet struct {
+	Allergens           []Allergen           `json:"allergens"`
+	ExcludedIngredients []ExcludedIngredient `json:"excludedIngredients"`
+}
+
 // DietTag defines model for DietTag.
 type DietTag string
+
+// DietUpdate defines model for DietUpdate.
+type DietUpdate struct {
+	Allergens []Allergen `json:"allergens"`
+
+	// ExcludedIngredients Catalog ingredient IDs.
+	ExcludedIngredients []string `json:"excludedIngredients"`
+}
 
 // Effort defines model for Effort.
 type Effort string
@@ -1979,6 +2012,14 @@ type EventSetting struct {
 
 // EventSettingAudience Everyone, or owners and admins only.
 type EventSettingAudience string
+
+// ExcludedIngredient defines model for ExcludedIngredient.
+type ExcludedIngredient struct {
+	Id string `json:"id"`
+
+	// Name Empty if the ingredient belongs to a household the member left.
+	Name IngredientNames `json:"name"`
+}
 
 // Factor Exact positive number as decimal or fraction ("110", "0.92", "23/25").
 type Factor = string
@@ -2596,6 +2637,47 @@ type NutritionTargetUpdate struct {
 
 // NutritionTargetUpdatePreset balanced 20/30/50, protein 30/30/40, lowcarb 25/45/30; the split must match unless custom.
 type NutritionTargetUpdatePreset string
+
+// OAuthApproval defines model for OAuthApproval.
+type OAuthApproval struct {
+	HouseholdId string  `json:"householdId"`
+	Scopes      []Scope `json:"scopes"`
+}
+
+// OAuthConsentHousehold defines model for OAuthConsentHousehold.
+type OAuthConsentHousehold struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Role Role   `json:"role"`
+
+	// Scopes Permissions the person's role allows to give here.
+	Scopes []Scope `json:"scopes"`
+}
+
+// OAuthConsentRequest defines model for OAuthConsentRequest.
+type OAuthConsentRequest struct {
+	ClientId string `json:"clientId"`
+
+	// ClientName Chosen by the app itself; only verifiedDomain proves where it comes from.
+	ClientName string                  `json:"clientName"`
+	ClientUri  *string                 `json:"clientUri,omitempty"`
+	ExpiresAt  time.Time               `json:"expiresAt"`
+	Households []OAuthConsentHousehold `json:"households"`
+
+	// RedirectHost Where the browser returns after the decision.
+	RedirectHost string `json:"redirectHost"`
+
+	// Scopes Requested permissions; empty means the app did not ask for specific ones.
+	Scopes []Scope `json:"scopes"`
+
+	// VerifiedDomain The app is identified by an https URL of its own metadata document.
+	VerifiedDomain bool `json:"verifiedDomain"`
+}
+
+// OAuthRedirect defines model for OAuthRedirect.
+type OAuthRedirect struct {
+	RedirectUrl string `json:"redirectUrl"`
+}
 
 // OIDCStart defines model for OIDCStart.
 type OIDCStart struct {
@@ -3638,6 +3720,11 @@ type SystemInfo struct {
 	// Examples: 0.2.0
 	ApiVersion string `json:"apiVersion"`
 
+	// McpUrl URL of the remote MCP endpoint (ADR 0013); absent when it is off.
+	//
+	// Examples: https://meals.example.org/mcp
+	McpUrl *string `json:"mcpUrl,omitempty"`
+
 	// SchemaVersion Applied database schema version.
 	//
 	// Examples: 2
@@ -3739,6 +3826,9 @@ type Weekday string
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// GrantId defines model for GrantId.
+type GrantId = string
+
 // HouseholdId defines model for HouseholdId.
 type HouseholdId = string
 
@@ -3762,6 +3852,9 @@ type JobId = string
 
 // Limit defines model for Limit.
 type Limit = int
+
+// OAuthRequestId defines model for OAuthRequestId.
+type OAuthRequestId = string
 
 // PasskeyId defines model for PasskeyId.
 type PasskeyId = string
@@ -4088,6 +4181,9 @@ type RegisterWithInvitationJSONRequestBody = InvitationRegistration
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = MeUpdate
 
+// SetMyDietJSONRequestBody defines body for SetMyDiet for application/json ContentType.
+type SetMyDietJSONRequestBody = DietUpdate
+
 // SetMyNotificationsJSONRequestBody defines body for SetMyNotifications for application/json ContentType.
 type SetMyNotificationsJSONRequestBody = MyNotificationsUpdate
 
@@ -4102,6 +4198,9 @@ type ChangePasswordJSONRequestBody = PasswordChange
 
 // AddPushDeviceJSONRequestBody defines body for AddPushDevice for application/json ContentType.
 type AddPushDeviceJSONRequestBody = PushDeviceCreate
+
+// ApproveOAuthRequestJSONRequestBody defines body for ApproveOAuthRequest for application/json ContentType.
+type ApproveOAuthRequestJSONRequestBody = OAuthApproval
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -4210,6 +4309,12 @@ type ServerInterface interface {
 	// CreateCalendarFeed Create or replace my calendar feed (E19).
 	// (POST /households/{householdId}/calendar-feed)
 	CreateCalendarFeed(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
+	// ListConnectedApps Apps connected by members of the household (owners and admins).
+	// (GET /households/{householdId}/connected-apps)
+	ListConnectedApps(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
+	// RevokeConnectedApp Disconnect an app of the household (owners and admins).
+	// (DELETE /households/{householdId}/connected-apps/{grantId})
+	RevokeConnectedApp(w http.ResponseWriter, r *http.Request, householdId HouseholdId, grantId GrantId)
 	// ListCycles Recent planning cycles, newest week first.
 	// (GET /households/{householdId}/cycles)
 	ListCycles(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
@@ -4465,6 +4570,18 @@ type ServerInterface interface {
 	// UpdateMe Change display name or language.
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ListMyConnectedApps Apps connected on my behalf, in all my households.
+	// (GET /me/connected-apps)
+	ListMyConnectedApps(w http.ResponseWriter, r *http.Request)
+	// RevokeMyConnectedApp Disconnect one of my apps; its tokens stop working at once.
+	// (DELETE /me/connected-apps/{grantId})
+	RevokeMyConnectedApp(w http.ResponseWriter, r *http.Request, grantId GrantId)
+	// GetMyDiet My allergens and excluded ingredients (private, for all my households).
+	// (GET /me/diet)
+	GetMyDiet(w http.ResponseWriter, r *http.Request)
+	// SetMyDiet Replace my allergens and excluded ingredients.
+	// (PUT /me/diet)
+	SetMyDiet(w http.ResponseWriter, r *http.Request)
 	// RequestEmailVerification Mail a link that confirms my address for notifications.
 	// (POST /me/email-verification)
 	RequestEmailVerification(w http.ResponseWriter, r *http.Request)
@@ -4525,6 +4642,15 @@ type ServerInterface interface {
 	// RevokeMySession Sign out one session.
 	// (DELETE /me/sessions/{sessionId})
 	RevokeMySession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// GetOAuthRequest A pending app connection, for the consent page (ADR 0013).
+	// (GET /oauth/requests/{requestId})
+	GetOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId)
+	// ApproveOAuthRequest Connect the app to one household with the chosen permissions.
+	// (POST /oauth/requests/{requestId}/approve)
+	ApproveOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId)
+	// DenyOAuthRequest Decline the connection.
+	// (POST /oauth/requests/{requestId}/deny)
+	DenyOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId)
 	// GetOpenAPISpec This API description.
 	// (GET /openapi.yaml)
 	GetOpenAPISpec(w http.ResponseWriter, r *http.Request)
@@ -5534,6 +5660,67 @@ func (siw *ServerInterfaceWrapper) CreateCalendarFeed(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCalendarFeed(w, r, householdId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectedApps operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectedApps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectedApps(w, r, householdId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeConnectedApp operation middleware
+func (siw *ServerInterfaceWrapper) RevokeConnectedApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "grantId" -------------
+	var grantId GrantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "grantId", r.PathValue("grantId"), &grantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeConnectedApp(w, r, householdId, grantId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8594,6 +8781,74 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyConnectedApps operation middleware
+func (siw *ServerInterfaceWrapper) ListMyConnectedApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyConnectedApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeMyConnectedApp operation middleware
+func (siw *ServerInterfaceWrapper) RevokeMyConnectedApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "grantId" -------------
+	var grantId GrantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "grantId", r.PathValue("grantId"), &grantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeMyConnectedApp(w, r, grantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyDiet operation middleware
+func (siw *ServerInterfaceWrapper) GetMyDiet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyDiet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMyDiet operation middleware
+func (siw *ServerInterfaceWrapper) SetMyDiet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMyDiet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RequestEmailVerification operation middleware
 func (siw *ServerInterfaceWrapper) RequestEmailVerification(w http.ResponseWriter, r *http.Request) {
 
@@ -8934,6 +9189,84 @@ func (siw *ServerInterfaceWrapper) RevokeMySession(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetOAuthRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetOAuthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId OAuthRequestId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", r.PathValue("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOAuthRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveOAuthRequest operation middleware
+func (siw *ServerInterfaceWrapper) ApproveOAuthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId OAuthRequestId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", r.PathValue("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveOAuthRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DenyOAuthRequest operation middleware
+func (siw *ServerInterfaceWrapper) DenyOAuthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId OAuthRequestId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", r.PathValue("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DenyOAuthRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenAPISpec operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenAPISpec(w http.ResponseWriter, r *http.Request) {
 
@@ -9137,6 +9470,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/service-accounts/{serviceAccountId}", wrapper.DeleteServiceAccount)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/households/{householdId}/service-accounts/{serviceAccountId}", wrapper.UpdateServiceAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/service-accounts/{serviceAccountId}/rotate", wrapper.RotateServiceToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/oauth/requests/{requestId}", wrapper.GetOAuthRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/oauth/requests/{requestId}/approve", wrapper.ApproveOAuthRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/oauth/requests/{requestId}/deny", wrapper.DenyOAuthRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/connected-apps", wrapper.ListMyConnectedApps)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/connected-apps/{grantId}", wrapper.RevokeMyConnectedApp)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/connected-apps", wrapper.ListConnectedApps)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/connected-apps/{grantId}", wrapper.RevokeConnectedApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/service-accounts/me", wrapper.GetServiceAccountSelf)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/members", wrapper.ListMembers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/transfer-ownership", wrapper.TransferOwnership)
@@ -9219,6 +9559,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/ai/jobs", wrapper.ListAIJobs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/ai/jobs/{jobId}/apply", wrapper.ApplyAISuggestion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/ai/jobs/{jobId}/dismiss", wrapper.DismissAISuggestion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/diet", wrapper.GetMyDiet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/diet", wrapper.SetMyDiet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/notifications", wrapper.GetMyNotifications)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/notifications", wrapper.SetMyNotifications)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/notifications/test", wrapper.SendTestNotification)
@@ -11028,6 +11370,99 @@ type CreateCalendarFeeddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateCalendarFeeddefaultApplicationProblemPlusJSONResponse) VisitCreateCalendarFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectedAppsRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+}
+
+type ListConnectedAppsResponseObject interface {
+	VisitListConnectedAppsResponse(w http.ResponseWriter) error
+}
+
+type ListConnectedApps200JSONResponse ConnectedAppList
+
+func (response ListConnectedApps200JSONResponse) VisitListConnectedAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectedAppsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListConnectedAppsdefaultApplicationProblemPlusJSONResponse) VisitListConnectedAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeConnectedAppRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	GrantId     GrantId     `json:"grantId"`
+}
+
+type RevokeConnectedAppResponseObject interface {
+	VisitRevokeConnectedAppResponse(w http.ResponseWriter) error
+}
+
+type RevokeConnectedApp204Response struct {
+}
+
+func (response RevokeConnectedApp204Response) VisitRevokeConnectedAppResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeConnectedAppdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeConnectedAppdefaultApplicationProblemPlusJSONResponse) VisitRevokeConnectedAppResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -15561,6 +15996,194 @@ func (response UpdateMedefaultApplicationProblemPlusJSONResponse) VisitUpdateMeR
 	return err
 }
 
+type ListMyConnectedAppsRequestObject struct {
+}
+
+type ListMyConnectedAppsResponseObject interface {
+	VisitListMyConnectedAppsResponse(w http.ResponseWriter) error
+}
+
+type ListMyConnectedApps200JSONResponse ConnectedAppList
+
+func (response ListMyConnectedApps200JSONResponse) VisitListMyConnectedAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyConnectedAppsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyConnectedAppsdefaultApplicationProblemPlusJSONResponse) VisitListMyConnectedAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMyConnectedAppRequestObject struct {
+	GrantId GrantId `json:"grantId"`
+}
+
+type RevokeMyConnectedAppResponseObject interface {
+	VisitRevokeMyConnectedAppResponse(w http.ResponseWriter) error
+}
+
+type RevokeMyConnectedApp204Response struct {
+}
+
+func (response RevokeMyConnectedApp204Response) VisitRevokeMyConnectedAppResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeMyConnectedAppdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeMyConnectedAppdefaultApplicationProblemPlusJSONResponse) VisitRevokeMyConnectedAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyDietRequestObject struct {
+}
+
+type GetMyDietResponseObject interface {
+	VisitGetMyDietResponse(w http.ResponseWriter) error
+}
+
+type GetMyDiet200JSONResponse Diet
+
+func (response GetMyDiet200JSONResponse) VisitGetMyDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyDietdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyDietdefaultApplicationProblemPlusJSONResponse) VisitGetMyDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyDietRequestObject struct {
+	Body *SetMyDietJSONRequestBody
+}
+
+type SetMyDietResponseObject interface {
+	VisitSetMyDietResponse(w http.ResponseWriter) error
+}
+
+type SetMyDiet200JSONResponse Diet
+
+func (response SetMyDiet200JSONResponse) VisitSetMyDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyDietdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetMyDietdefaultApplicationProblemPlusJSONResponse) VisitSetMyDietResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RequestEmailVerificationRequestObject struct {
 }
 
@@ -16511,6 +17134,154 @@ func (response RevokeMySessiondefaultApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type GetOAuthRequestRequestObject struct {
+	RequestId OAuthRequestId `json:"requestId"`
+}
+
+type GetOAuthRequestResponseObject interface {
+	VisitGetOAuthRequestResponse(w http.ResponseWriter) error
+}
+
+type GetOAuthRequest200JSONResponse OAuthConsentRequest
+
+func (response GetOAuthRequest200JSONResponse) VisitGetOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOAuthRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOAuthRequestdefaultApplicationProblemPlusJSONResponse) VisitGetOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOAuthRequestRequestObject struct {
+	RequestId OAuthRequestId `json:"requestId"`
+	Body      *ApproveOAuthRequestJSONRequestBody
+}
+
+type ApproveOAuthRequestResponseObject interface {
+	VisitApproveOAuthRequestResponse(w http.ResponseWriter) error
+}
+
+type ApproveOAuthRequest200JSONResponse OAuthRedirect
+
+func (response ApproveOAuthRequest200JSONResponse) VisitApproveOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOAuthRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ApproveOAuthRequestdefaultApplicationProblemPlusJSONResponse) VisitApproveOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOAuthRequestRequestObject struct {
+	RequestId OAuthRequestId `json:"requestId"`
+}
+
+type DenyOAuthRequestResponseObject interface {
+	VisitDenyOAuthRequestResponse(w http.ResponseWriter) error
+}
+
+type DenyOAuthRequest200JSONResponse OAuthRedirect
+
+func (response DenyOAuthRequest200JSONResponse) VisitDenyOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOAuthRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DenyOAuthRequestdefaultApplicationProblemPlusJSONResponse) VisitDenyOAuthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOpenAPISpecRequestObject struct {
 }
 
@@ -16784,6 +17555,12 @@ type StrictServerInterface interface {
 	// CreateCalendarFeed Create or replace my calendar feed (E19).
 	// (POST /households/{householdId}/calendar-feed)
 	CreateCalendarFeed(ctx context.Context, request CreateCalendarFeedRequestObject) (CreateCalendarFeedResponseObject, error)
+	// ListConnectedApps Apps connected by members of the household (owners and admins).
+	// (GET /households/{householdId}/connected-apps)
+	ListConnectedApps(ctx context.Context, request ListConnectedAppsRequestObject) (ListConnectedAppsResponseObject, error)
+	// RevokeConnectedApp Disconnect an app of the household (owners and admins).
+	// (DELETE /households/{householdId}/connected-apps/{grantId})
+	RevokeConnectedApp(ctx context.Context, request RevokeConnectedAppRequestObject) (RevokeConnectedAppResponseObject, error)
 	// ListCycles Recent planning cycles, newest week first.
 	// (GET /households/{householdId}/cycles)
 	ListCycles(ctx context.Context, request ListCyclesRequestObject) (ListCyclesResponseObject, error)
@@ -17039,6 +17816,18 @@ type StrictServerInterface interface {
 	// UpdateMe Change display name or language.
 	// (PATCH /me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// ListMyConnectedApps Apps connected on my behalf, in all my households.
+	// (GET /me/connected-apps)
+	ListMyConnectedApps(ctx context.Context, request ListMyConnectedAppsRequestObject) (ListMyConnectedAppsResponseObject, error)
+	// RevokeMyConnectedApp Disconnect one of my apps; its tokens stop working at once.
+	// (DELETE /me/connected-apps/{grantId})
+	RevokeMyConnectedApp(ctx context.Context, request RevokeMyConnectedAppRequestObject) (RevokeMyConnectedAppResponseObject, error)
+	// GetMyDiet My allergens and excluded ingredients (private, for all my households).
+	// (GET /me/diet)
+	GetMyDiet(ctx context.Context, request GetMyDietRequestObject) (GetMyDietResponseObject, error)
+	// SetMyDiet Replace my allergens and excluded ingredients.
+	// (PUT /me/diet)
+	SetMyDiet(ctx context.Context, request SetMyDietRequestObject) (SetMyDietResponseObject, error)
 	// RequestEmailVerification Mail a link that confirms my address for notifications.
 	// (POST /me/email-verification)
 	RequestEmailVerification(ctx context.Context, request RequestEmailVerificationRequestObject) (RequestEmailVerificationResponseObject, error)
@@ -17099,6 +17888,15 @@ type StrictServerInterface interface {
 	// RevokeMySession Sign out one session.
 	// (DELETE /me/sessions/{sessionId})
 	RevokeMySession(ctx context.Context, request RevokeMySessionRequestObject) (RevokeMySessionResponseObject, error)
+	// GetOAuthRequest A pending app connection, for the consent page (ADR 0013).
+	// (GET /oauth/requests/{requestId})
+	GetOAuthRequest(ctx context.Context, request GetOAuthRequestRequestObject) (GetOAuthRequestResponseObject, error)
+	// ApproveOAuthRequest Connect the app to one household with the chosen permissions.
+	// (POST /oauth/requests/{requestId}/approve)
+	ApproveOAuthRequest(ctx context.Context, request ApproveOAuthRequestRequestObject) (ApproveOAuthRequestResponseObject, error)
+	// DenyOAuthRequest Decline the connection.
+	// (POST /oauth/requests/{requestId}/deny)
+	DenyOAuthRequest(ctx context.Context, request DenyOAuthRequestRequestObject) (DenyOAuthRequestResponseObject, error)
 	// GetOpenAPISpec This API description.
 	// (GET /openapi.yaml)
 	GetOpenAPISpec(ctx context.Context, request GetOpenAPISpecRequestObject) (GetOpenAPISpecResponseObject, error)
@@ -18141,6 +18939,59 @@ func (sh *strictHandler) CreateCalendarFeed(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateCalendarFeedResponseObject); ok {
 		if err := validResponse.VisitCreateCalendarFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConnectedApps operation middleware
+func (sh *strictHandler) ListConnectedApps(w http.ResponseWriter, r *http.Request, householdId HouseholdId) {
+	var request ListConnectedAppsRequestObject
+
+	request.HouseholdId = householdId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConnectedApps(ctx, request.(ListConnectedAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConnectedApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConnectedAppsResponseObject); ok {
+		if err := validResponse.VisitListConnectedAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeConnectedApp operation middleware
+func (sh *strictHandler) RevokeConnectedApp(w http.ResponseWriter, r *http.Request, householdId HouseholdId, grantId GrantId) {
+	var request RevokeConnectedAppRequestObject
+
+	request.HouseholdId = householdId
+	request.GrantId = grantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeConnectedApp(ctx, request.(RevokeConnectedAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeConnectedApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeConnectedAppResponseObject); ok {
+		if err := validResponse.VisitRevokeConnectedAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20668,6 +21519,111 @@ func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListMyConnectedApps operation middleware
+func (sh *strictHandler) ListMyConnectedApps(w http.ResponseWriter, r *http.Request) {
+	var request ListMyConnectedAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyConnectedApps(ctx, request.(ListMyConnectedAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyConnectedApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyConnectedAppsResponseObject); ok {
+		if err := validResponse.VisitListMyConnectedAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeMyConnectedApp operation middleware
+func (sh *strictHandler) RevokeMyConnectedApp(w http.ResponseWriter, r *http.Request, grantId GrantId) {
+	var request RevokeMyConnectedAppRequestObject
+
+	request.GrantId = grantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeMyConnectedApp(ctx, request.(RevokeMyConnectedAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeMyConnectedApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeMyConnectedAppResponseObject); ok {
+		if err := validResponse.VisitRevokeMyConnectedAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyDiet operation middleware
+func (sh *strictHandler) GetMyDiet(w http.ResponseWriter, r *http.Request) {
+	var request GetMyDietRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyDiet(ctx, request.(GetMyDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyDietResponseObject); ok {
+		if err := validResponse.VisitGetMyDietResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetMyDiet operation middleware
+func (sh *strictHandler) SetMyDiet(w http.ResponseWriter, r *http.Request) {
+	var request SetMyDietRequestObject
+
+	var body SetMyDietJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetMyDiet(ctx, request.(SetMyDietRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetMyDiet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetMyDietResponseObject); ok {
+		if err := validResponse.VisitSetMyDietResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RequestEmailVerification operation middleware
 func (sh *strictHandler) RequestEmailVerification(w http.ResponseWriter, r *http.Request) {
 	var request RequestEmailVerificationRequestObject
@@ -21186,6 +22142,91 @@ func (sh *strictHandler) RevokeMySession(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeMySessionResponseObject); ok {
 		if err := validResponse.VisitRevokeMySessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOAuthRequest operation middleware
+func (sh *strictHandler) GetOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId) {
+	var request GetOAuthRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOAuthRequest(ctx, request.(GetOAuthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOAuthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOAuthRequestResponseObject); ok {
+		if err := validResponse.VisitGetOAuthRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveOAuthRequest operation middleware
+func (sh *strictHandler) ApproveOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId) {
+	var request ApproveOAuthRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body ApproveOAuthRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveOAuthRequest(ctx, request.(ApproveOAuthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveOAuthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveOAuthRequestResponseObject); ok {
+		if err := validResponse.VisitApproveOAuthRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DenyOAuthRequest operation middleware
+func (sh *strictHandler) DenyOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId) {
+	var request DenyOAuthRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DenyOAuthRequest(ctx, request.(DenyOAuthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DenyOAuthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DenyOAuthRequestResponseObject); ok {
+		if err := validResponse.VisitDenyOAuthRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

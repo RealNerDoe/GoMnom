@@ -15,6 +15,8 @@ Jedes Mitglied eines Haushalts hat eine von drei Rollen: Owner, Admin oder Mitgl
 | **KI-Vorschläge:** übernehmen oder verwerfen                                                                                                                        | ✓                             | ✓                               | –              |
 | **Startrezepte** und **Export der Haushaltsdaten**                                                                                                                  | ✓                             | ✓                               | –              |
 | **Integrationen:** Service-Accounts und Tokens                                                                                                                      | ✓                             | ✓                               | –              |
+| **KI-Apps verbinden** (ADR 0013): Rezepte                                                                                                                           | ✓                             | ✓                               | ✓              |
+| **KI-Apps verbinden:** KI-Aufträge                                                                                                                                  | ✓                             | ✓                               | –              |
 | **Aktivitätsprotokoll**                                                                                                                                             | ✓                             | ✓                               | –              |
 | **Einladen**                                                                                                                                                        | alle Rollen                   | nur als Mitglied                | –              |
 | **Rollen ändern, Mitglieder entfernen**                                                                                                                             | alle                          | nur Mitglieder, nur zu Mitglied | –              |
@@ -38,12 +40,13 @@ Intern entsprechen die Rollen diesen Rechten:
 
 ## Wichtige Regeln
 
-- **Allergien** sind Gesundheitsdaten. Nur das Mitglied selbst ändert seine Allergien, nie ein Owner oder Admin. Andere sehen nie, wessen Allergie ein Rezept ausschließt.
+- **Allergien und ausgeschlossene Zutaten** sind Gesundheitsdaten. Sie gehören zum Konto und gelten in jedem Haushalt des Mitglieds ([ADR 0012](adr/0012-personal-ingredient-exclusions.md)). Nur das Mitglied selbst ändert sie, nie ein Owner oder Admin. Andere sehen nie, wessen Regel ein Rezept ausschließt.
 - **Admins können niemanden über „Mitglied“ hinaus befördern** und andere Admins oder Owner weder ändern noch entfernen; das kann nur ein Owner.
 - **Der letzte Owner** kann weder austreten noch herabgestuft werden; vorher muss er den Besitz übertragen. Zwei Owner pro Haushalt vermeiden diesen Engpass.
 - **Die Küche gehört allen, das Löschen nicht:** Jedes Mitglied legt Rezepte an und bearbeitet sie (jede Bearbeitung ist eine neue Version), löschen dürfen sie aber nur Owner und Admins, auch Rezepte, die ein Mitglied angelegt hat ([ADR 0011](adr/0011-recipe-deletion-and-export-permission.md)). Löschen blendet ein Rezept aus; seine Versionen bleiben für frühere Pläne erhalten.
 - **Der Haushaltsexport** hat ein eigenes Recht, `household:export` (Owner und Admins), unabhängig vom Ändern der Einstellungen.
 - **Service-Accounts** (Tokens für Agenten und Integrationen) haben keine Rolle, sondern Rechte wie `recipes:write` oder `calendar:read`. Sie können nie abstimmen, Mitglieder verwalten oder Konten ändern. Siehe [Integrationen und API-Tokens](README.md#integrationen-und-api-tokens).
+- **Verbundene KI-Apps** (ChatGPT, Claude, …) handeln im Namen der Person, die sie verbunden hat, in einem Haushalt, mit den dabei bestätigten Rechten und nie über die Rolle dieser Person hinaus; Auftragsrechte brauchen Owner oder Admin. Jede Person trennt ihre eigenen Apps unter *Konto*, Owner und Admins jede App des Haushalts unter *Integrationen* ([ADR 0013](adr/0013-remote-mcp-endpoint.md)).
 - **Betreiber** mit Zugriff auf den Container arbeiten mit der CLI (`gomnom user …`, `gomnom household …`) außerhalb aller Rollen. Siehe [CLI](README.md#cli).
 
 ## Typische Aufteilungen
