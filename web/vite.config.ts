@@ -37,7 +37,7 @@ export default defineConfig({
         // cached by the service worker.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/readyz$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/readyz$/, /^\/oauth\//, /^\/mcp$/, /^\/\.well-known\//],
         runtimeCaching: [],
         // Push and notification clicks (public/push-sw.js).
         importScripts: ['/push-sw.js'],

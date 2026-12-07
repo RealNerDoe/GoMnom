@@ -519,6 +519,13 @@ main:focus {
   gap: 1rem;
 }
 
+/* Sections of a card (e.g. "add a dish" in the vote administration) keep
+   clear of the next section and of the button row below them. */
+.card > .stack + .stack,
+.card > .stack + .actions {
+  margin-top: 1rem;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -800,7 +807,8 @@ fieldset:disabled .chip {
 
 .schedule-row {
   display: grid;
-  grid-template-columns: 1fr 5rem 7rem;
+  /* The time column fits a 12-hour clock ("06:00 PM") as well. */
+  grid-template-columns: 1fr 5rem 8.5rem;
   gap: 0.5rem;
   align-items: center;
 }
@@ -823,7 +831,7 @@ fieldset:disabled .chip {
 
 @media (min-width: 40rem) {
   .schedule-row {
-    grid-template-columns: 12rem 5rem 7rem 1fr;
+    grid-template-columns: 12rem 5rem 8.5rem 1fr;
   }
 
   .schedule-row .resolved {
@@ -932,6 +940,16 @@ button.ghost.danger:hover {
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius-sm);
   font-size: 0.95rem;
+}
+
+/* Status and error messages keep clear of the content above them, except
+   where a grid or button row already spaces its children. */
+:where(.card, form, section, main, .manage-content, fieldset) > * + .alert {
+  margin-top: 1rem;
+}
+
+:where(.form-grid, .actions, .savebar, .field-row, .chips) > .alert {
+  margin-top: 0;
 }
 
 /* A hint right above a card or a form keeps the same distance as two cards. */

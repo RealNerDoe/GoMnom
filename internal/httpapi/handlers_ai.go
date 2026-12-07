@@ -193,7 +193,7 @@ func (s *apiServer) GetAgentJobSchema(ctx context.Context, req GetAgentJobSchema
 	if err != nil {
 		return nil, err
 	}
-	if err := s.deps.Service.CheckAgent(a); err != nil {
+	if err := s.deps.Service.CheckAgent(ctx, a); err != nil {
 		return nil, err
 	}
 	raw, ok := ai.Schema(string(req.Kind))

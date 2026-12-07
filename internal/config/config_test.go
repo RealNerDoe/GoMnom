@@ -55,8 +55,25 @@ func TestDefaults(t *testing.T) {
 	if c.ShutdownTimeout != 20*time.Second || c.MetricsListenAddr != "" || c.PublicBaseURL != nil {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
+	if c.URLImport.Burst != 30 || c.URLImport.Interval != 10*time.Second || !c.MCPHTTPEnabled {
+		t.Fatalf("unexpected defaults: %+v", c.URLImport)
+	}
 	if len(res.Warnings) != 0 {
 		t.Fatalf("unexpected warnings: %v", res.Warnings)
+	}
+}
+
+func TestURLImportRate(t *testing.T) {
+	env := noEnvFile(t, map[string]string{"GOMNOM_URL_IMPORT_BURST": "100", "GOMNOM_URL_IMPORT_INTERVAL": "2s"})
+	res, err := Load(lookupMap(env), environOf(env))
+	if err != nil || res.Config.URLImport.Burst != 100 || res.Config.URLImport.Interval != 2*time.Second {
+		t.Fatalf("custom rate: %+v %v", res.Config.URLImport, err)
+	}
+	for k, v := range map[string]string{"GOMNOM_URL_IMPORT_BURST": "0", "GOMNOM_URL_IMPORT_INTERVAL": "-1s"} {
+		env := noEnvFile(t, map[string]string{k: v})
+		if _, err := Load(lookupMap(env), environOf(env)); err == nil || !strings.Contains(err.Error(), strings.TrimPrefix(k, "GOMNOM_")) {
+			t.Errorf("%s=%s accepted: %v", k, v, err)
+		}
 	}
 }
 
@@ -276,6 +293,27 @@ func TestNotificationConfig(t *testing.T) {
 	} {
 		if _, err := Load(lookupMap(noEnvFile(t, bad)), nil); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestSMTPPortAndTLSWarn(t *testing.T) {
+	for _, c := range []struct {
+		port, tls string
+		warn      bool
+	}{{"465", "", true}, {"465", "tls", false}, {"587", "tls", true}, {"587", "starttls", false}, {"2525", "starttls", false}} {
+		env := noEnvFile(t, map[string]string{"GOMNOM_SMTP_HOST": "smtp.example.org", "GOMNOM_SMTP_PORT": c.port, "GOMNOM_SMTP_FROM": "GoMnom <a@example.org>",
+			"GOMNOM_PUBLIC_BASE_URL": "https://meals.example.org"})
+		if c.tls != "" {
+			env["GOMNOM_SMTP_TLS"] = c.tls
+		}
+		res, err := Load(lookupMap(env), environOf(env))
+		if err != nil {
+			t.Fatalf("%s/%s: %v", c.port, c.tls, err)
+		}
+		got := strings.Contains(strings.Join(res.Warnings, "\n"), "GOMNOM_SMTP_TLS")
+		if got != c.warn {
+			t.Errorf("port %s tls %q: warning %v, want %v (%v)", c.port, c.tls, got, c.warn, res.Warnings)
 		}
 	}
 }

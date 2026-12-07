@@ -661,6 +661,112 @@
    "purchased": true
   },
   {
+   "id": "cherry",
+   "name": {
+    "de": "Kirsche",
+    "en": "Cherry"
+   },
+   "synonyms": [
+    "cherries",
+    "kirschen",
+    "süßkirschen"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "6",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "peach",
+   "name": {
+    "de": "Pfirsich",
+    "en": "Peach"
+   },
+   "synonyms": [
+    "peaches",
+    "pfirsiche"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "150",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "nectarine",
+   "name": {
+    "de": "Nektarine",
+    "en": "Nectarine"
+   },
+   "synonyms": [
+    "nectarines",
+    "nektarinen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "140",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "apricot",
+   "name": {
+    "de": "Aprikose",
+    "en": "Apricot"
+   },
+   "synonyms": [
+    "apricots",
+    "aprikosen",
+    "marille",
+    "marillen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "40",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "plum",
+   "name": {
+    "de": "Pflaume",
+    "en": "Plum"
+   },
+   "synonyms": [
+    "plums",
+    "pflaumen",
+    "zwetschge",
+    "zwetschgen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "40",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
    "id": "chili",
    "name": {
     "de": "Chilischote",

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.20.0
+  version: 0.21.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -827,6 +827,122 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceAccountWithToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /oauth/requests/{requestId}:
+    parameters:
+      - $ref: "#/components/parameters/OAuthRequestId"
+    get:
+      operationId: getOAuthRequest
+      tags: [integrations]
+      summary: A pending app connection, for the consent page (ADR 0013).
+      description: >-
+        An MCP client (ChatGPT, Claude, …) asked to act on behalf of the
+        signed-in person. Lists the households the person can connect it
+        to and, per household, the permissions their role allows.
+      responses:
+        "200":
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthConsentRequest"
+        default:
+          $ref: "#/components/responses/Problem"
+  /oauth/requests/{requestId}/approve:
+    parameters:
+      - $ref: "#/components/parameters/OAuthRequestId"
+    post:
+      operationId: approveOAuthRequest
+      tags: [integrations]
+      summary: Connect the app to one household with the chosen permissions.
+      description: >-
+        The app then acts as the signed-in person in that household, never
+        beyond the person's role. Job permissions need owner or admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OAuthApproval"
+      responses:
+        "200":
+          description: Where the browser continues (back to the app).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthRedirect"
+        default:
+          $ref: "#/components/responses/Problem"
+  /oauth/requests/{requestId}/deny:
+    parameters:
+      - $ref: "#/components/parameters/OAuthRequestId"
+    post:
+      operationId: denyOAuthRequest
+      tags: [integrations]
+      summary: Decline the connection.
+      responses:
+        "200":
+          description: Where the browser continues (back to the app).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthRedirect"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/connected-apps:
+    get:
+      operationId: listMyConnectedApps
+      tags: [integrations]
+      summary: Apps connected on my behalf, in all my households.
+      responses:
+        "200":
+          description: Connections, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectedAppList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/connected-apps/{grantId}:
+    parameters:
+      - $ref: "#/components/parameters/GrantId"
+    delete:
+      operationId: revokeMyConnectedApp
+      tags: [integrations]
+      summary: Disconnect one of my apps; its tokens stop working at once.
+      responses:
+        "204":
+          description: Disconnected.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/connected-apps:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listConnectedApps
+      tags: [integrations]
+      summary: Apps connected by members of the household (owners and admins).
+      responses:
+        "200":
+          description: Connections, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectedAppList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/connected-apps/{grantId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/GrantId"
+    delete:
+      operationId: revokeConnectedApp
+      tags: [integrations]
+      summary: Disconnect an app of the household (owners and admins).
+      responses:
+        "204":
+          description: Disconnected.
         default:
           $ref: "#/components/responses/Problem"
   /service-accounts/me:
@@ -2666,6 +2782,45 @@ paths:
                 $ref: "#/components/schemas/AIJob"
         default:
           $ref: "#/components/responses/Problem"
+  /me/diet:
+    get:
+      operationId: getMyDiet
+      tags: [account]
+      summary: My allergens and excluded ingredients (private, for all my households).
+      description: >-
+        Personal hard rules (ADR 0012): no recipe with one of these allergens
+        or ingredients is proposed in any household of the member. Only the
+        member sees and changes them; others never learn whose rule excludes
+        a recipe.
+      responses:
+        "200":
+          description: Allergens and exclusions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diet"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setMyDiet
+      tags: [account]
+      summary: Replace my allergens and excluded ingredients.
+      description: Excluded ingredients are built-in catalog ingredients or own ingredients of one of my households, at most 50.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DietUpdate"
+      responses:
+        "200":
+          description: Allergens and exclusions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diet"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/notifications:
     get:
       operationId: getMyNotifications
@@ -3111,6 +3266,20 @@ components:
       schema:
         type: string
   parameters:
+    OAuthRequestId:
+      name: requestId
+      in: path
+      required: true
+      description: The request ID from the consent page URL.
+      schema:
+        type: string
+        maxLength: 100
+    GrantId:
+      name: grantId
+      in: path
+      required: true
+      schema:
+        type: string
     JobId:
       name: jobId
       in: path
@@ -3266,6 +3435,10 @@ components:
         uiEnabled:
           type: boolean
           description: Whether this instance serves the PWA.
+        mcpUrl:
+          type: string
+          description: URL of the remote MCP endpoint (ADR 0013); absent when it is off.
+          examples: ["https://meals.example.org/mcp"]
     Problem:
       type: object
       description: RFC 9457 Problem Details.
@@ -3764,6 +3937,102 @@ components:
         finalization:
           $ref: "#/components/schemas/Deadline"
 
+    OAuthConsentRequest:
+      type: object
+      required: [clientId, clientName, verifiedDomain, redirectHost, scopes, households, expiresAt]
+      properties:
+        clientId:
+          type: string
+        clientName:
+          type: string
+          description: Chosen by the app itself; only verifiedDomain proves where it comes from.
+        clientUri:
+          type: string
+        verifiedDomain:
+          type: boolean
+          description: The app is identified by an https URL of its own metadata document.
+        redirectHost:
+          type: string
+          description: Where the browser returns after the decision.
+        scopes:
+          type: array
+          description: Requested permissions; empty means the app did not ask for specific ones.
+          items:
+            $ref: "#/components/schemas/Scope"
+        households:
+          type: array
+          items:
+            $ref: "#/components/schemas/OAuthConsentHousehold"
+        expiresAt:
+          type: string
+          format: date-time
+    OAuthConsentHousehold:
+      type: object
+      required: [id, name, role, scopes]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        scopes:
+          type: array
+          description: Permissions the person's role allows to give here.
+          items:
+            $ref: "#/components/schemas/Scope"
+    OAuthApproval:
+      type: object
+      additionalProperties: false
+      required: [householdId, scopes]
+      properties:
+        householdId:
+          type: string
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/Scope"
+    OAuthRedirect:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl:
+          type: string
+    ConnectedApp:
+      type: object
+      required: [id, clientName, householdId, userName, scopes, createdAt]
+      properties:
+        id:
+          type: string
+        clientName:
+          type: string
+        clientUri:
+          type: string
+        householdId:
+          type: string
+        userName:
+          type: string
+          description: The person the app acts for.
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    ConnectedAppList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectedApp"
     Scope:
       type: string
       enum: ["household:read", "recipes:read", "recipes:write", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read"]
@@ -4080,6 +4349,44 @@ components:
       description: A Factor, or an empty string to clear the value.
       pattern: '^([0-9]+([./][0-9]+)?)?$'
       maxLength: 32
+    DietUpdate:
+      type: object
+      additionalProperties: false
+      required: [allergens, excludedIngredients]
+      properties:
+        allergens:
+          type: array
+          maxItems: 14
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excludedIngredients:
+          type: array
+          maxItems: 50
+          description: Catalog ingredient IDs.
+          items:
+            type: string
+            maxLength: 80
+    Diet:
+      type: object
+      required: [allergens, excludedIngredients]
+      properties:
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excludedIngredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExcludedIngredient"
+    ExcludedIngredient:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          $ref: "#/components/schemas/IngredientNames"
+          description: Empty if the ingredient belongs to a household the member left.
     IngredientNames:
       type: object
       description: At least one name; the other language falls back to it.

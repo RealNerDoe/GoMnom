@@ -263,6 +263,11 @@ func (s *Service) HouseholdForService(ctx context.Context, t storage.ServiceToke
 	if !slices.Contains(t.Account.Scopes, scope) {
 		return Household{}, ErrInsufficientScope
 	}
+	if t.OnBehalfOf != "" {
+		if _, err := s.membership(ctx, s.db.R, householdID, t.OnBehalfOf, household.PermRead); err != nil {
+			return Household{}, err
+		}
+	}
 	h, err := storage.GetHousehold(ctx, s.db.R, householdID)
 	if err != nil {
 		return Household{}, err

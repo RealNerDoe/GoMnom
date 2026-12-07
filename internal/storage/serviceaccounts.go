@@ -30,6 +30,10 @@ type ServiceToken struct {
 	Account    ServiceAccount
 	ExpiresAt  time.Time
 	LastUsedAt *time.Time
+	// OnBehalfOf is set for OAuth access tokens (ADR 0013): the token acts
+	// for this person, never beyond their role. Account then describes the
+	// grant (ID), the client (Name) and the consented scopes.
+	OnBehalfOf string
 }
 
 func optTime(v sql.NullInt64) *time.Time {

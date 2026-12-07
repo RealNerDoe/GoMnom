@@ -38,6 +38,7 @@ Das Profil `proxy` startet Caddy mit automatischem HTTPS (Ports 80 und 443 müss
 - auf Port 8080 weiterleiten und `X-Forwarded-For` sowie `X-Forwarded-Proto` mitgeben;
 - `GOMNOM_TRUSTED_PROXIES` auf die Adresse des Proxys setzen, sonst stimmen Client-Adressen (Rate Limits) und HTTPS-Erkennung nicht;
 - `text/event-stream`-Antworten nicht puffern (Live-Einkaufsliste): nginx `proxy_buffering off;` für `/api/v1/households/*/events`, Traefik braucht nichts;
+- auch `/mcp`, `/oauth/` und `/.well-known/oauth-*` weiterleiten (KI-Apps, [ai-apps.md](ai-apps.md)); ein Proxy für den ganzen Host tut das;
 - den Metrik-Listener nie öffentlich machen.
 
 ### nginx, zum Beispiel in Plesk
@@ -133,7 +134,7 @@ docker compose pull && docker compose up -d
 - `GOMNOM_SIGNUP_ENABLED=true` lässt Menschen selbst ein Konto mit eigenem Haushalt anlegen; sonst entstehen Konten nur über Einladungen und `gomnom user create-owner`.
 - Quoten: `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER`, `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD`, `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD`.
 - Betreiber-CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`.
-- Rate Limits: 20 Anmeldungen pro Minute und Adresse (danach eine pro Minute), 5 Fehlversuche pro Konto; Grenzen für URL-Importe (pro Haushalt), Testnachrichten und Bestätigungsmails (pro Mitglied), Einladungsmails (pro Mitglied und Haushalt) und Passwortänderungen (5 pro 15 Minuten und Konto).
+- Rate Limits: 20 Anmeldungen pro Minute und Adresse (danach eine pro Minute), 5 Fehlversuche pro Konto; URL-Importe pro Haushalt 30 am Stück, danach einer alle 10 Sekunden (`GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL`); Grenzen für Testnachrichten und Bestätigungsmails (pro Mitglied), Einladungsmails (pro Mitglied und Haushalt) und Passwortänderungen (5 pro 15 Minuten und Konto).
 
 ## Lasttest
 

@@ -272,18 +272,13 @@ func (s *Service) checkHardRules(ctx context.Context, tx *sql.Tx, householdID st
 	if err != nil {
 		return err
 	}
-	allergens := map[string]bool{}
-	for _, m := range members {
-		for _, a := range m.Allergens {
-			allergens[a] = true
-		}
-	}
+	rules := memberRules(members)
 	lookup, err := lookupFor(ctx, tx, householdID)
 	if err != nil {
 		return err
 	}
-	if !eligible(content, recipe.Derive(content, lookup), h.Profile, allergens) {
-		return invalid("/recipeId", "breaks a household rule (diet, allergen or appliance)")
+	if !eligible(content, recipe.Derive(content, lookup), h.Profile, rules) {
+		return invalid("/recipeId", "breaks a household rule (diet, allergen, excluded ingredient or appliance)")
 	}
 	return nil
 }

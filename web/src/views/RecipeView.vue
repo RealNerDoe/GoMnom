@@ -124,8 +124,12 @@ watch([id, versionParam, () => session.current?.id], () => {
   void load()
 }, { immediate: true })
 
+// By hand up to 50 servings, like a recipe's own size; plans and cooking
+// mode compute larger batches themselves.
+const MAX_SERVINGS = 50
+
 function scale(delta: number): void {
-  servings.value = Math.min(200, Math.max(1, servings.value + delta))
+  servings.value = Math.min(MAX_SERVINGS, Math.max(1, servings.value + delta))
   void load()
 }
 
@@ -364,6 +368,7 @@ function amountText(amount: string | undefined, unit: string): string {
               type="button"
               class="ghost"
               :aria-label="'+1'"
+              :disabled="servings >= MAX_SERVINGS"
               @click="scale(1)"
             >
               +

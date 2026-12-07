@@ -170,7 +170,15 @@
     "notMailed": "The e-mail could not be sent; share the link instead."
   },
   "allergiesPage": {
-    "subtitle": "For the household {household}. If you belong to several households, set them in each."
+    "subtitle": "Private hard rules for all your households. Only you see and change them; others never learn whose rule leaves a dish out.",
+    "allergensTitle": "Allergens",
+    "excludedTitle": "Other intolerances",
+    "excludedHint": "Ingredients that must not be served, e.g. cherry, peach and apricot for a stone fruit allergy. Dishes with them are never proposed.",
+    "addExcluded": "Add an ingredient",
+    "noneExcluded": "No ingredients excluded.",
+    "remove": "Remove {name}",
+    "full": "At most {n} ingredients.",
+    "save": "Save"
   },
   "account": {
     "title": "Account",
@@ -342,7 +350,7 @@
   },
   "integrations": {
     "title": "Integrations",
-    "subtitle": "Tokens for the local AI agent and other tools of {name}.",
+    "subtitle": "AI apps, tokens and other tools of {name}.",
     "list": "Service accounts",
     "none": "No service accounts yet.",
     "create": "New service account",
@@ -367,7 +375,12 @@
     "rotateConfirm": "Create a new token for {name}? The current token stops working immediately.",
     "delete": "Delete",
     "deleteConfirm": "Delete {name}? Its token stops working immediately.",
-    "onlyManagers": "Only owners and admins can manage integrations."
+    "onlyManagers": "Only owners and admins can manage integrations.",
+    "mcpTitle": "MCP address",
+    "mcpHint": "Enter this address in ChatGPT, Claude or Claude Code as an MCP server. The app then signs in through the browser and asks which household and which permissions.",
+    "mcpOff": "The MCP endpoint is off on this instance. It needs GOMNOM_PUBLIC_BASE_URL with https.",
+    "mcpCopy": "Copy address",
+    "mcpCopied": "Address copied."
   },
   "scopes": {
     "household:read": "Read household settings",
@@ -507,7 +520,8 @@
       "busy": "Importing …",
       "hint": "The page must contain schema.org recipe data (most recipe sites do). The recipe stays private to your household.",
       "warnings": "Import notes",
-      "done": "Imported. Please check ingredients and amounts."
+      "done": "Imported. Please check ingredients and amounts.",
+      "rateLimited": "Too many imports in a row. The next one is possible in {seconds} seconds."
     },
     "tag": "Tag",
     "allTags": "All tags",
@@ -1222,5 +1236,41 @@
     "none": "None",
     "noneFor": "{name}: none",
     "done": "checked"
+  },
+  "connectedApps": {
+    "title": "Connected apps",
+    "hintMe": "Apps such as ChatGPT or Claude that may work in GoMnom on your behalf. Disconnecting ends their access at once.",
+    "hintHousehold": "Apps that members connected to this household. They act on behalf of the person and never with more rights than the person's role.",
+    "none": "No connected apps.",
+    "forPerson": "for {name}",
+    "since": "connected {time}",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect {name}? The app loses access at once and has to be connected again."
+  },
+  "connect": {
+    "loading": "Loading the request …",
+    "goneTitle": "Request expired",
+    "gone": "This connection request has expired or was already answered. Start the connection again in the app.",
+    "leaving": "Continuing to {host} …",
+    "title": "Connect {name}",
+    "intro": "{name} wants to work with GoMnom on your behalf ({person}).",
+    "verified": "The app is verified by its address. After your decision you return to {host}.",
+    "unverified": "The app chose this name itself. After your decision you return to {host}. Only connect if you just started the connection yourself.",
+    "household": "Household",
+    "permissions": "The app may",
+    "withheld": "Only owners and admins can allow taking jobs and delivering results.",
+    "limits": "The app can never vote, manage members or change your account. New recipes can be proposed from the next vote on. You can disconnect it any time under Account.",
+    "noHousehold": "You are not in any household. Join one first.",
+    "approve": "Connect",
+    "deny": "Decline",
+    "scope": {
+      "recipes:read": "Read recipes and the ingredient catalog",
+      "recipes:write": "Add new recipes",
+      "jobs:claim": "Take the household's AI jobs",
+      "jobs:complete": "Deliver results for AI jobs",
+      "household:read": "Read household settings",
+      "calendar:read": "Read the meal plan calendar",
+      "shopping:read": "Read the shopping list"
+    }
   }
 }

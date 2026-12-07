@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-// Package mcpagent exposes the agent job API as a Model Context Protocol
-// server on stdio, so MCP clients (Claude Code, Claude Desktop and others)
-// can work on GoMnom jobs. It is a thin adapter: every call goes to the
-// HTTP API with the agent's bearer token, nothing touches the database.
+// Package mcpagent exposes GoMnom to Model Context Protocol clients: the
+// agent job API, recipes and the ingredient catalog. It is a thin adapter:
+// every call goes to the HTTP API with the caller's bearer token, nothing
+// touches the database, so permissions, validation and audit are the
+// API's. It runs on stdio (gomnom mcp) and behind the server's remote MCP
+// endpoint (/mcp, ADR 0013).
 package mcpagent
 
 import (
@@ -16,21 +18,32 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/RealNerDoe/GoMnom/internal/ai"
 )
 
 // ProtocolVersion is the newest MCP revision this server speaks.
-const ProtocolVersion = "2025-06-18"
+const ProtocolVersion = "2025-11-25"
 
-var supportedVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+var supportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 // Server answers MCP requests by calling the GoMnom API.
 type Server struct {
 	BaseURL string // e.g. https://meals.example.org
-	Token   string // gmn_… with jobs:claim and jobs:complete
+	Token   string // service account token (gmn_…) or OAuth access token (gmo_…)
 	Version string // GoMnom build, reported as server version
 	HTTP    *http.Client
+
+	self *self // cached /service-accounts/me
+}
+
+type self struct {
+	HouseholdID string   `json:"householdId"`
+	Scopes      []string `json:"scopes"`
 }
 
 type rpcRequest struct {
@@ -54,39 +67,94 @@ type rpcResponse struct {
 
 type tool struct {
 	Name        string         `json:"name"`
+	Title       string         `json:"title,omitempty"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
+	Annotations map[string]any `json:"annotations,omitempty"`
+	scope       string         // scope the tool needs; tools/list hides the others
 }
 
 func object(props map[string]any, required ...string) map[string]any {
+	if required == nil {
+		required = []string{}
+	}
 	return map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
 }
 
 var (
-	str      = map[string]any{"type": "string"}
-	jobKinds = map[string]any{"type": "string", "enum": []string{"recipe.generate", "mealplan.suggest_order", "ingredient.suggest_mapping"}}
-	tools    = []tool{
-		{Name: "claim_job", Description: "Lease the oldest waiting GoMnom job of the household. Returns the job with its input and a " +
-			"lease token, or says that none is waiting. The lease lasts five minutes; call heartbeat_job for longer work.",
+	readOnly   = map[string]any{"readOnlyHint": true, "openWorldHint": false}
+	additive   = map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}
+	str        = map[string]any{"type": "string"}
+	limitParam = map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "At most this many results (default 20)."}
+	jobKinds   = map[string]any{"type": "string", "enum": []string{"recipe.generate", "mealplan.suggest_order", "ingredient.suggest_mapping"}}
+	tools      = []tool{
+		{Name: "claim_job", Title: "Claim a job", scope: "jobs:claim", Annotations: additive,
+			Description: "Lease the oldest waiting GoMnom job of the household. Returns the job with its input and a " +
+				"lease token, or says that none is waiting. The lease lasts five minutes; call heartbeat_job for longer work.",
 			InputSchema: object(map[string]any{"kinds": map[string]any{"type": "array", "items": jobKinds}})},
-		{Name: "get_result_schema", Description: "The JSON Schema the result of a job kind must match.",
+		{Name: "get_result_schema", Title: "Result schema of a job kind", scope: "jobs:claim", Annotations: readOnly,
+			Description: "The JSON Schema the result of a job kind must match.",
 			InputSchema: object(map[string]any{"kind": jobKinds}, "kind")},
-		{Name: "heartbeat_job", Description: "Extend a job's lease by five minutes.",
+		{Name: "heartbeat_job", Title: "Extend a job lease", scope: "jobs:claim", Annotations: additive,
+			Description: "Extend a job's lease by five minutes.",
 			InputSchema: object(map[string]any{"jobId": str, "leaseToken": str}, "jobId", "leaseToken")},
-		{Name: "complete_job", Description: "Deliver a job's result. GoMnom validates it; on rejection the answer lists the " +
-			"problems and how many corrections remain, so fix them and call complete_job again with the same lease.",
+		{Name: "complete_job", Title: "Deliver a job result", scope: "jobs:complete", Annotations: additive,
+			Description: "Deliver a job's result. GoMnom validates it; on rejection the answer lists the " +
+				"problems and how many corrections remain, so fix them and call complete_job again with the same lease.",
 			InputSchema: object(map[string]any{"jobId": str, "leaseToken": str, "result": map[string]any{"type": "object"}}, "jobId", "leaseToken", "result")},
-		{Name: "fail_job", Description: "Give a job back with a reason, e.g. when no valid result is possible.",
+		{Name: "fail_job", Title: "Give a job back", scope: "jobs:complete", Annotations: additive,
+			Description: "Give a job back with a reason, e.g. when no valid result is possible.",
 			InputSchema: object(map[string]any{"jobId": str, "leaseToken": str, "reason": str}, "jobId", "leaseToken", "reason")},
+		{Name: "search_recipes", Title: "Search recipes", scope: "recipes:read", Annotations: readOnly,
+			Description: "Search the household's recipe collection by text (title, ingredients) and tag. Use it to avoid " +
+				"adding a recipe that already exists. Returns short summaries with IDs.",
+			InputSchema: object(map[string]any{"query": str, "tag": str, "limit": limitParam})},
+		{Name: "get_recipe", Title: "Read a recipe", scope: "recipes:read", Annotations: readOnly,
+			Description: "The full recipe with ingredients, steps, allergens and diets derived by GoMnom.",
+			InputSchema: object(map[string]any{"recipeId": str}, "recipeId")},
+		{Name: "search_ingredients", Title: "Search the ingredient catalog", scope: "recipes:read", Annotations: readOnly,
+			Description: "Find catalog ingredients by German or English name or synonym. Every line of a new recipe needs " +
+				"an ingredientId from this catalog, so look up each ingredient before add_recipe.",
+			InputSchema: object(map[string]any{"query": str, "limit": limitParam}, "query")},
+		{Name: "add_recipe", Title: "Add a recipe", scope: "recipes:write", Annotations: additive,
+			Description: "Add a new recipe to the household's collection. It is marked as added by an agent and can be " +
+				"proposed from the next weekly vote on; a running vote does not change. GoMnom validates it and derives " +
+				"allergens and diets from the catalog. Search first so you do not add duplicates. Every ingredient line " +
+				"needs an ingredientId from search_ingredients.",
+			InputSchema: object(map[string]any{"recipe": recipeSchema(), "note": map[string]any{"type": "string", "maxLength": 200,
+				"description": "Optional single-line note, e.g. where the idea came from."}}, "recipe")},
 	}
 )
+
+// recipeSchema is the recipe object of the recipe.generate result schema,
+// which already requires catalog ingredient IDs.
+func recipeSchema() map[string]any {
+	raw, ok := ai.Schema("recipe.generate")
+	if !ok {
+		return map[string]any{"type": "object"}
+	}
+	var doc struct {
+		Properties struct {
+			Recipes struct {
+				Items struct {
+					Properties struct {
+						Recipe map[string]any `json:"recipe"`
+					} `json:"properties"`
+				} `json:"items"`
+			} `json:"recipes"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil || doc.Properties.Recipes.Items.Properties.Recipe == nil {
+		return map[string]any{"type": "object"}
+	}
+	return doc.Properties.Recipes.Items.Properties.Recipe
+}
 
 // Serve reads newline-delimited JSON-RPC messages from r and writes the
 // answers to w until r ends or ctx is canceled.
 func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 8<<20)
-	enc := json.NewEncoder(w)
 	for sc.Scan() {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -95,22 +163,34 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 		if len(line) == 0 {
 			continue
 		}
-		var req rpcRequest
-		if err := json.Unmarshal(line, &req); err != nil {
-			if err := enc.Encode(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{-32700, "parse error"}}); err != nil {
-				return err
-			}
+		out, ok := s.HandleMessage(ctx, line)
+		if !ok {
 			continue
 		}
-		if len(req.ID) == 0 {
-			continue // notification, e.g. notifications/initialized
-		}
-		res, rerr := s.handle(ctx, req)
-		if err := enc.Encode(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res, Error: rerr}); err != nil {
+		if _, err := w.Write(append(out, '\n')); err != nil {
 			return err
 		}
 	}
 	return sc.Err()
+}
+
+// HandleMessage answers one JSON-RPC message. ok is false for
+// notifications, which get no answer.
+func (s *Server) HandleMessage(ctx context.Context, msg []byte) (out []byte, ok bool) {
+	var req rpcRequest
+	if err := json.Unmarshal(msg, &req); err != nil || req.Method == "" {
+		b, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{-32700, "parse error"}})
+		return b, true
+	}
+	if len(req.ID) == 0 {
+		return nil, false // notification, e.g. notifications/initialized
+	}
+	res, rerr := s.handle(ctx, req)
+	b, err := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res, Error: rerr})
+	if err != nil {
+		b, _ = json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{-32603, "internal error"}})
+	}
+	return b, true
 }
 
 func (s *Server) handle(ctx context.Context, req rpcRequest) (any, *rpcError) {
@@ -121,22 +201,22 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) (any, *rpcError) {
 		}
 		_ = json.Unmarshal(req.Params, &p)
 		version := ProtocolVersion
-		for _, v := range supportedVersions {
-			if v == p.ProtocolVersion {
-				version = v
-			}
+		if slices.Contains(supportedVersions, p.ProtocolVersion) {
+			version = p.ProtocolVersion
 		}
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "gomnom", "version": s.Version},
-			"instructions": "Tools for GoMnom meal planning jobs. Claim a job, read its input, build a result that matches " +
-				"the kind's schema (use only catalog ingredient ids, never relax diets, allergens or devices), then complete it.",
+			"serverInfo":      map[string]any{"name": "gomnom", "title": "GoMnom", "version": s.Version},
+			"instructions": "GoMnom is a household meal planner. Recipes: search before adding, look up every ingredient " +
+				"in the catalog and use its id, never relax the household's diets, allergens or appliances. New recipes " +
+				"join the collection and can be proposed from the next weekly vote. Jobs: claim a job, read its input, " +
+				"build a result that matches the kind's schema, then complete it.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": tools}, nil
+		return map[string]any{"tools": s.visibleTools(ctx)}, nil
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`
@@ -157,22 +237,69 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) (any, *rpcError) {
 	return nil, &rpcError{-32601, "method not found: " + req.Method}
 }
 
+// visibleTools lists the tools the token's scopes allow; all of them when
+// the scopes cannot be read.
+func (s *Server) visibleTools(ctx context.Context) []tool {
+	me, err := s.whoami(ctx)
+	if err != nil {
+		return tools
+	}
+	out := []tool{}
+	for _, t := range tools {
+		if slices.Contains(me.Scopes, t.scope) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func (s *Server) whoami(ctx context.Context) (*self, error) {
+	if s.self != nil {
+		return s.self, nil
+	}
+	out, _, err := s.api(ctx, http.MethodGet, "/service-accounts/me", nil)
+	if err != nil {
+		return nil, err
+	}
+	var me self
+	if err := json.Unmarshal([]byte(out), &me); err != nil || me.HouseholdID == "" {
+		return nil, errors.New("GoMnom did not say which household this token belongs to")
+	}
+	s.self = &me
+	return s.self, nil
+}
+
 func toolResult(text string, isError bool) map[string]any {
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
 }
 
 var errUnknownTool = errors.New("unknown tool")
 
-func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (string, error) {
-	var a struct {
-		Kinds      []string       `json:"kinds"`
-		Kind       string         `json:"kind"`
-		JobID      string         `json:"jobId"`
-		LeaseToken string         `json:"leaseToken"`
-		Result     map[string]any `json:"result"`
-		Reason     string         `json:"reason"`
+type args struct {
+	Kinds      []string       `json:"kinds"`
+	Kind       string         `json:"kind"`
+	JobID      string         `json:"jobId"`
+	LeaseToken string         `json:"leaseToken"`
+	Result     map[string]any `json:"result"`
+	Reason     string         `json:"reason"`
+	Query      string         `json:"query"`
+	Tag        string         `json:"tag"`
+	Limit      int            `json:"limit"`
+	RecipeID   string         `json:"recipeId"`
+	Recipe     map[string]any `json:"recipe"`
+	Note       string         `json:"note"`
+}
+
+func (a args) limit() int {
+	if a.Limit < 1 || a.Limit > 50 {
+		return 20
 	}
-	if len(raw) > 0 {
+	return a.Limit
+}
+
+func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (string, error) {
+	var a args
+	if len(raw) > 0 && string(raw) != "null" {
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return "", fmt.Errorf("invalid arguments: %w", err)
 		}
@@ -201,8 +328,153 @@ func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (st
 	case "fail_job":
 		out, _, err := s.api(ctx, http.MethodPost, job+"/fail", map[string]any{"leaseToken": a.LeaseToken, "reason": a.Reason})
 		return out, err
+	case "search_recipes":
+		return s.searchRecipes(ctx, a)
+	case "get_recipe":
+		hh, err := s.household(ctx)
+		if err != nil {
+			return "", err
+		}
+		out, _, err := s.api(ctx, http.MethodGet, hh+"/recipes/"+url.PathEscape(a.RecipeID), nil)
+		return out, err
+	case "search_ingredients":
+		return s.searchIngredients(ctx, a)
+	case "add_recipe":
+		return s.addRecipe(ctx, a)
 	}
 	return "", fmt.Errorf("%w %q", errUnknownTool, name)
+}
+
+// household returns the API path prefix of the token's household.
+func (s *Server) household(ctx context.Context) (string, error) {
+	me, err := s.whoami(ctx)
+	if err != nil {
+		return "", err
+	}
+	return "/households/" + url.PathEscape(me.HouseholdID), nil
+}
+
+func (s *Server) searchRecipes(ctx context.Context, a args) (string, error) {
+	hh, err := s.household(ctx)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{"limit": {strconv.Itoa(a.limit())}}
+	if a.Query != "" {
+		q.Set("q", a.Query)
+	}
+	if a.Tag != "" {
+		q.Set("tag", a.Tag)
+	}
+	out, _, err := s.api(ctx, http.MethodGet, hh+"/recipes?"+q.Encode(), nil)
+	return out, err
+}
+
+type catalogEntry struct {
+	ID        string            `json:"id"`
+	Name      map[string]string `json:"name"`
+	Synonyms  []string          `json:"synonyms,omitempty"`
+	Dimension string            `json:"dimension"`
+	Category  string            `json:"category"`
+	Allergens []string          `json:"allergens,omitempty"`
+	Excludes  []string          `json:"excludesDiets,omitempty"`
+	Purchased bool              `json:"purchased"`
+}
+
+func (s *Server) searchIngredients(ctx context.Context, a args) (string, error) {
+	query := strings.ToLower(strings.TrimSpace(a.Query))
+	if query == "" {
+		return "", errors.New("query must not be empty")
+	}
+	hh, err := s.household(ctx)
+	if err != nil {
+		return "", err
+	}
+	out, _, err := s.api(ctx, http.MethodGet, hh+"/ingredients", nil)
+	if err != nil {
+		return "", err
+	}
+	var list struct {
+		Items []catalogEntry `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return "", errors.New("unexpected catalog answer")
+	}
+	// Exact names first, then names that start with the query, then the rest.
+	type hit struct {
+		e    catalogEntry
+		rank int
+	}
+	var hits []hit
+	for _, e := range list.Items {
+		names := []string{strings.ToLower(e.Name["de"]), strings.ToLower(e.Name["en"])}
+		for _, syn := range e.Synonyms {
+			names = append(names, strings.ToLower(syn))
+		}
+		rank := -1
+		for _, n := range names {
+			switch {
+			case n == "":
+			case n == query:
+				rank = 0
+			case strings.HasPrefix(n, query) && (rank < 0 || rank > 1):
+				rank = 1
+			case strings.Contains(n, query) && rank < 0:
+				rank = 2
+			}
+		}
+		if rank >= 0 {
+			hits = append(hits, hit{e, rank})
+		}
+	}
+	slices.SortStableFunc(hits, func(x, y hit) int { return x.rank - y.rank })
+	res := make([]catalogEntry, 0, a.limit())
+	for i := 0; i < len(hits) && i < a.limit(); i++ {
+		res = append(res, hits[i].e)
+	}
+	b, err := json.Marshal(map[string]any{"items": res, "total": len(hits)})
+	return string(b), err
+}
+
+func (s *Server) addRecipe(ctx context.Context, a args) (string, error) {
+	if a.Recipe == nil {
+		return "", errors.New("recipe is required")
+	}
+	lines, _ := a.Recipe["ingredients"].([]any)
+	for i, l := range lines {
+		m, _ := l.(map[string]any)
+		if id, _ := m["ingredientId"].(string); strings.TrimSpace(id) == "" {
+			return "", fmt.Errorf("ingredients/%d has no ingredientId: look it up with search_ingredients first", i)
+		}
+	}
+	hh, err := s.household(ctx)
+	if err != nil {
+		return "", err
+	}
+	body := map[string]any{"content": a.Recipe}
+	if note := strings.TrimSpace(a.Note); note != "" {
+		body["note"] = note
+	}
+	out, _, err := s.api(ctx, http.MethodPost, hh+"/recipes", body)
+	if err != nil {
+		return "", err
+	}
+	var created struct {
+		ID      string `json:"id"`
+		Content struct {
+			Title string `json:"title"`
+		} `json:"content"`
+		Derived map[string]any `json:"derived"`
+	}
+	if json.Unmarshal([]byte(out), &created) != nil || created.ID == "" {
+		created.ID = "" // unexpected shape: pass the API answer on as it is
+	}
+	if created.ID == "" {
+		return out, nil
+	}
+	b, err := json.Marshal(map[string]any{"id": created.ID, "title": created.Content.Title, "derived": created.Derived,
+		"message": "Added to the recipe collection. It can be proposed from the next weekly vote on."})
+	return string(b), err
 }
 
 // api calls the GoMnom API; problems come back as errors with the

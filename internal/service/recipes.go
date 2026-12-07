@@ -86,9 +86,12 @@ func versionNote(note string) (string, error) {
 }
 
 func (a Actor) versionAuthor(v *storage.RecipeVersion) {
-	if a.Token != nil {
+	switch {
+	case a.Token != nil && a.Token.OnBehalfOf != "":
+		v.CreatedBy = a.Token.OnBehalfOf
+	case a.Token != nil:
 		v.CreatedByService = a.Token.Account.ID
-	} else {
+	default:
 		v.CreatedBy = a.UserID
 	}
 }

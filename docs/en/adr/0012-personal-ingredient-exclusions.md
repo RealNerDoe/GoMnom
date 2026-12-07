@@ -13,14 +13,15 @@ Adding categories one by one (first stone fruit, then the next) would mean taggi
 
 - Every member can exclude **individual catalog ingredients** as a hard rule, next to their allergens, on the same page (*Allergies and intolerances* in the user menu). Example: cherries, peaches, apricots and plums for a stone fruit allergy.
 - The exclusions behave like allergens:
-  - They are stored **per membership**, so per household, like the allergens.
+  - They belong to the **account** and apply in every household of the member. The same now holds for the allergens, which used to be stored per membership: a person has one set of hard rules, wherever they eat.
   - They are **private**: only the member sees and changes them; nobody else, not even owners and admins. Others only see that a recipe is excluded, never by whom.
   - They are **hard rules** for the archive selection, AI generation and accepted AI results: a recipe with an excluded ingredient is never proposed. As with allergens, a recipe with lines that are not mapped to the catalog is left out while any member has exclusions, because it cannot be checked.
   - The AI receives the union of all members' excluded ingredient IDs, without names.
   - They are part of the member's data export and are deleted with the account.
-- At most 50 excluded ingredients per member and household. Households' own ingredients can be excluded as well.
+- At most 50 excluded ingredients per member. Built-in ingredients and the own ingredients of the member's households can be excluded; an own ingredient only matters in its household.
 - The 14 EU allergens stay as they are. No further allergen categories are added.
-- Storage: a new migration adds the list to the memberships (applied migrations never change, ADR 0002); existing data stays valid.
+- Storage: migration 0019 adds allergens and excluded ingredients to the account and merges each person's allergens of all their households into it, so nothing is lost (applied migrations never change, ADR 0002). The old per-membership column is no longer read.
+- API: `GET`/`PUT /api/v1/me/diet`; setting allergens through the member endpoint keeps working and also changes the account.
 
 ## Consequences
 

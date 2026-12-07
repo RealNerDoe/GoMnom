@@ -53,19 +53,23 @@ test('household management behind the gear, tabs arranged per member', async ({ 
 test('own allergies have their own page in the user menu', async ({ page }) => {
   const problems = collectErrors(page)
   await signIn(page)
-  // A household of its own, so the allergy does not reach other tests' proposals.
-  const { body: hh } = await apiCall(page, 'POST', '/households', { name: `E2E-Allergien ${Date.now()}` })
-  await page.evaluate((id) => localStorage.setItem('gomnom.household', id), hh.id)
   await page.goto('/')
   await page.getByTestId('user-menu').locator('.menu-trigger').click()
   await page.getByTestId('menu-allergies').click()
   await expect(page).toHaveURL(/\/allergies$/)
+  // Allergies belong to the account (ADR 0012) and reach every household
+  // of the shared e2e user, so the test uses an allergen no test recipe
+  // contains and removes it again.
   const box = page.getByTestId('my-allergens')
-  await box.getByText(/Sellerie|Celery/).click()
-  await box.getByTestId('save-allergens').click()
-  await expect(box.getByRole('status')).toBeVisible()
+  await box.getByText(/Weichtiere|Molluscs/).click()
+  // One save button for allergens and excluded ingredients.
+  await page.getByTestId('save-allergens').click()
+  await expect(page.getByTestId('my-diet').getByRole('status')).toBeVisible()
   await page.reload()
-  await expect(box.locator('input[value=celery]')).toBeChecked()
+  await expect(box.locator('input[value=molluscs]')).toBeChecked()
+  await box.getByText(/Weichtiere|Molluscs/).click()
+  await page.getByTestId('save-allergens').click()
+  await expect(page.getByTestId('my-diet').getByRole('status')).toBeVisible()
   expect(problems, problems.join('\n')).toEqual([])
 })
 

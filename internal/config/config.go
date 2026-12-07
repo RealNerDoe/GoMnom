@@ -65,6 +65,19 @@ type Config struct {
 	// (hosting); off by default, then only invitations and the CLI do.
 	SignupEnabled bool
 	Quotas        Quotas
+	// MCPHTTPEnabled allows the remote MCP endpoint with its OAuth server
+	// (ADR 0013); see MCPHTTP for when it is actually on.
+	MCPHTTPEnabled bool
+}
+
+// MCPHTTP reports whether the remote MCP endpoint is on: it needs a public
+// https base URL (or a loopback one for local tests) as OAuth issuer and
+// a PWA for the consent page.
+func (c Config) MCPHTTP() bool {
+	if !c.MCPHTTPEnabled || c.PublicBaseURL == nil || (!c.UIEnabled && c.FrontendURL == nil) {
+		return false
+	}
+	return c.PublicBaseURL.Scheme == "https" || isLocalHost(c.PublicBaseURL.Hostname())
 }
 
 // Quotas limit accounts and households; 0 means no limit.
@@ -125,6 +138,10 @@ type URLImport struct {
 	// AllowedNetworks may be reached although not public, e.g. a recipe
 	// server in the LAN. Everything else non-public is always blocked.
 	AllowedNetworks []netip.Prefix
+	// Burst imports in a row per household, then one every Interval.
+	// Zero values mean the defaults (30 and 10 s).
+	Burst    int
+	Interval time.Duration
 }
 
 // OIDC configures the optional sign-in through an OpenID Connect provider.
@@ -144,6 +161,7 @@ var known = map[string]string{
 	"LISTEN_ADDR":                 ":8080",
 	"PUBLIC_BASE_URL":             "",
 	"UI_ENABLED":                  "true",
+	"MCP_HTTP_ENABLED":            "true",
 	"DB_PATH":                     "data/gomnom.db",
 	"BACKUP_DIR":                  "",
 	"DEFAULT_TIMEZONE":            "Europe/Berlin",
@@ -161,6 +179,8 @@ var known = map[string]string{
 	"OIDC_SCOPES":                 "openid email profile",
 	"URL_IMPORT_ENABLED":          "true",
 	"URL_IMPORT_ALLOWED_NETWORKS": "",
+	"URL_IMPORT_BURST":            "30",
+	"URL_IMPORT_INTERVAL":         "10s",
 	"AI_PROVIDER":                 AIProviderOpenAI,
 	"AI_BASE_URL":                 "",
 	"AI_API_KEY":                  "",
@@ -256,10 +276,13 @@ func Load(lookup LookupFunc, environ []string) (Result, error) {
 	c.MetricsListenAddr = p.addr("METRICS_LISTEN_ADDR", false)
 	c.ShutdownTimeout = p.duration("SHUTDOWN_TIMEOUT")
 	c.OIDC = p.oidc()
-	c.URLImport = URLImport{Enabled: p.boolean("URL_IMPORT_ENABLED"), AllowedNetworks: p.prefixes("URL_IMPORT_ALLOWED_NETWORKS")}
+	c.URLImport = URLImport{Enabled: p.boolean("URL_IMPORT_ENABLED"), AllowedNetworks: p.prefixes("URL_IMPORT_ALLOWED_NETWORKS"),
+		Burst: p.integer("URL_IMPORT_BURST", 1, 1000), Interval: p.duration("URL_IMPORT_INTERVAL")}
 	c.AI = p.ai(c.AIMode == AIModeInternalProvider)
 	c.SMTP = p.smtp()
+	res.Warnings = append(res.Warnings, smtpWarnings(c.SMTP)...)
 	c.SignupEnabled = p.boolean("SIGNUP_ENABLED")
+	c.MCPHTTPEnabled = p.boolean("MCP_HTTP_ENABLED")
 	c.Quotas = Quotas{HouseholdsPerUser: p.integer("QUOTA_HOUSEHOLDS_PER_USER", 0, 1000),
 		MembersPerHousehold: p.integer("QUOTA_MEMBERS_PER_HOUSEHOLD", 0, 1000), RecipesPerHousehold: p.integer("QUOTA_RECIPES_PER_HOUSEHOLD", 0, 100000)}
 	c.FrontendURL = p.baseURL("FRONTEND_URL")
@@ -495,6 +518,22 @@ func (p *parser) ai(required bool) AI {
 		p.fail("AI_API_KEY", "is required for the anthropic provider")
 	}
 	return a
+}
+
+// smtpWarnings flags port and TLS mode that do not fit together: port 465
+// speaks TLS from the start, 587 expects STARTTLS. The wrong pair ends in a
+// read timeout that does not say why. Only a warning: some providers use
+// other conventions.
+func smtpWarnings(s SMTP) []string {
+	switch {
+	case s.Host == "":
+		return nil
+	case s.Port == 465 && s.TLS == "starttls":
+		return []string{"GOMNOM_SMTP_PORT=465 usually needs GOMNOM_SMTP_TLS=tls (TLS from the start); with starttls the connection times out"}
+	case s.Port == 587 && s.TLS == "tls":
+		return []string{"GOMNOM_SMTP_PORT=587 usually needs GOMNOM_SMTP_TLS=starttls; with tls the connection fails"}
+	}
+	return nil
 }
 
 func (p *parser) smtp() SMTP {

@@ -88,7 +88,7 @@ func TestAgentGeneratesValidatedProposals(t *testing.T) {
 	e := newCycleEnv(t, 2, true)
 	e.enableAI(config.AIModeExternalAgent, nil, 0)
 	// A member is allergic to milk; the snapshot must not say who.
-	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE memberships SET allergens = '["milk"]' WHERE user_id = ?`, e.members[1]); err != nil {
+	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE users SET allergens = '["milk"]' WHERE id = ?`, e.members[1]); err != nil {
 		t.Fatal(err)
 	}
 	e.tick(at(2026, 12, 3, 10, 0))
@@ -281,7 +281,7 @@ func stubClient(p ai.Provider) *ai.Client {
 
 func TestInternalProviderCatchesInjection(t *testing.T) {
 	e := newCycleEnv(t, 2, true)
-	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE memberships SET allergens = '["milk"]' WHERE user_id = ?`, e.members[1]); err != nil {
+	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE users SET allergens = '["milk"]' WHERE id = ?`, e.members[1]); err != nil {
 		t.Fatal(err)
 	}
 	injected := lentils("single", recipe.Line{IngredientID: "milk", Name: "Milch", Amount: "200", Unit: "ml"})

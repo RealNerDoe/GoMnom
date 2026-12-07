@@ -42,6 +42,12 @@ func (a Actor) audit(e storage.AuditEvent) storage.AuditEvent {
 		if e.Details == nil {
 			e.Details = map[string]any{}
 		}
+		if a.Token.OnBehalfOf != "" {
+			e.ActorUserID = a.Token.OnBehalfOf
+			e.Details["via"] = a.Token.Account.Name
+			e.Details["oauthGrant"] = a.Token.Account.ID
+			return e
+		}
 		e.Details["serviceAccount"] = a.Token.Account.ID
 		return e
 	}
@@ -68,6 +74,11 @@ func (s *Service) access(ctx context.Context, q storage.Querier, a Actor, househ
 		}
 		if !slices.Contains(a.Token.Account.Scopes, scope) {
 			return ErrInsufficientScope
+		}
+		if a.Token.OnBehalfOf != "" {
+			// A delegated token never exceeds the person's role.
+			_, err := s.membership(ctx, q, householdID, a.Token.OnBehalfOf, perm)
+			return err
 		}
 		return nil
 	}
