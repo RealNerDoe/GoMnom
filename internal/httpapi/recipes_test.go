@@ -141,8 +141,12 @@ func TestRecipeLifecycle(t *testing.T) {
 		t.Fatalf("delete used ingredient: %d", rr.Code)
 	}
 
+	// Members do not delete recipes, not even their own (ADR 0011); owners and admins do.
+	if rr := ben.do("DELETE", base+"/"+gulasch.Id, nil, nil); rr.Code != 403 {
+		t.Fatalf("member deleting a recipe: %d", rr.Code)
+	}
 	// Deleting removes the recipe from the archive.
-	if rr := ben.do("DELETE", base+"/"+gulasch.Id, nil, nil); rr.Code != 204 {
+	if rr := anna.do("DELETE", base+"/"+gulasch.Id, nil, nil); rr.Code != 204 {
 		t.Fatalf("delete: %d", rr.Code)
 	}
 	if rr := ben.do("GET", base+"/"+gulasch.Id, nil, nil); rr.Code != 404 {

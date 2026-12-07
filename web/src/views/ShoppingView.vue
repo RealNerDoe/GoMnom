@@ -501,6 +501,8 @@ function go(delta: number): void {
       </RouterLink>
       <span
         class="hint live"
+        :class="{ polling: !shop.live }"
+        data-testid="shopping-live"
         :title="shop.live ? t('shopping.liveHint') : t('shopping.pollingHint')"
       >{{ shop.live ? t('shopping.live') : t('shopping.polling') }}</span>
     </div>
@@ -591,8 +593,16 @@ li.obsolete .name {
 .footer-actions {
   align-items: center;
   flex-wrap: wrap;
+  margin-top: 1rem;
 }
 .live {
   margin-left: auto;
+}
+.live::before {
+  content: "● ";
+  color: var(--success-text);
+}
+.live.polling::before {
+  color: var(--muted);
 }
 </style>

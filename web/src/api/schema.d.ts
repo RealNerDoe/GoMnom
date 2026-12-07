@@ -1017,8 +1017,8 @@ export interface paths {
         put: operations["updateRecipe"];
         post?: never;
         /**
-         * Remove a recipe from the archive.
-         * @description Bearer scope: `recipes:write`. Versions are kept for past plans.
+         * Remove a recipe from the archive (owners and admins).
+         * @description Members get 403 (ADR 0011). Bearer scope: `recipes:write`. Versions are kept for past plans.
          */
         delete: operations["deleteRecipe"];
         options?: never;
@@ -2404,7 +2404,7 @@ export interface paths {
         };
         /**
          * The household's shared data as one JSON document (owners and admins).
-         * @description Members' personal data stays out (e-mail addresses, votes, comments, preferences); ratings only as aggregates.
+         * @description Needs the permission `household:export` (ADR 0011). Members' personal data stays out (e-mail addresses, votes, comments, preferences); ratings only as aggregates.
          */
         get: operations["exportHousehold"];
         put?: never;

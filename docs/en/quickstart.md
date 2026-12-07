@@ -43,7 +43,7 @@ printf '%s\n' "$pw" | docker compose exec -T gomnom /gomnom user create-owner \
 
 - App: <http://localhost:8080>. `localhost` counts as a secure context, so passkeys and Web Push work without HTTPS.
 - Mail: <http://localhost:8025> (Mailpit) shows confirmation and invitation mails.
-- Add the starter recipes, set the schedule (gear next to the household → *Settings*), and invite a second member (*Members → Invite someone*); open the link from Mailpit in a private window.
+- Add the starter recipes, set the schedule (gear next to the household → *General*), and invite a second member (*Members → Invite someone*); open the link from Mailpit in a private window.
 
 ## Update and clean up
 

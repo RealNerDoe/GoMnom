@@ -4372,7 +4372,7 @@ type ServerInterface interface {
 	// ListRecipeTags Tags used in the archive, with counts.
 	// (GET /households/{householdId}/recipes/tags)
 	ListRecipeTags(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
-	// DeleteRecipe Remove a recipe from the archive.
+	// DeleteRecipe Remove a recipe from the archive (owners and admins).
 	// (DELETE /households/{householdId}/recipes/{recipeId})
 	DeleteRecipe(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
 	// GetRecipe The current version of a recipe, optionally scaled.
@@ -16946,7 +16946,7 @@ type StrictServerInterface interface {
 	// ListRecipeTags Tags used in the archive, with counts.
 	// (GET /households/{householdId}/recipes/tags)
 	ListRecipeTags(ctx context.Context, request ListRecipeTagsRequestObject) (ListRecipeTagsResponseObject, error)
-	// DeleteRecipe Remove a recipe from the archive.
+	// DeleteRecipe Remove a recipe from the archive (owners and admins).
 	// (DELETE /households/{householdId}/recipes/{recipeId})
 	DeleteRecipe(ctx context.Context, request DeleteRecipeRequestObject) (DeleteRecipeResponseObject, error)
 	// GetRecipe The current version of a recipe, optionally scaled.

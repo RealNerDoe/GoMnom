@@ -29,51 +29,51 @@ Die Konfiguration kommt aus Umgebungsvariablen. Zusätzlich wird eine optionale 
 
 Haushaltseinstellungen (Zeitpläne, Geräte, Ernährung, Benachrichtigungsziele) liegen in der Datenbank und werden in der PWA gepflegt, nicht hier.
 
-| Variable | Standard | Beschreibung |
-|---|---|---|
-| `GOMNOM_LISTEN_ADDR` | `:8080` | HTTP-Adresse. |
-| `GOMNOM_PUBLIC_BASE_URL` | – | Öffentliche URL für Links in Benachrichtigungen und Mails (nötig für Bestätigungs- und Einladungsmails) und als Relying Party der Passkeys. Absolute `http(s)`-URL ohne Query. |
-| `GOMNOM_UI_ENABLED` | `true` | PWA ausliefern. `false` entfernt alle UI-Routen (Manifest, Service Worker, Assets, SPA-Fallback); API, Health und Scheduler laufen weiter. Keine Sicherheitsgrenze. |
-| `GOMNOM_DB_PATH` | `data/gomnom.db` (`/data/gomnom.db` im Image) | SQLite-Datenbankdatei. |
-| `GOMNOM_BACKUP_DIR` | `<DB-Verzeichnis>/backups` | Ziel der automatischen Backups vor Migrationen. |
-| `GOMNOM_DEFAULT_TIMEZONE` | `Europe/Berlin` | IANA-Zeitzone für neue Haushalte. |
-| `GOMNOM_AI_MODE` | `external_agent` | `disabled`, `external_agent` oder `internal_provider`. |
-| `GOMNOM_NOTIFICATIONS_ENABLED` | `true` | Globaler Schalter für ausgehende Benachrichtigungen. |
-| `GOMNOM_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
-| `GOMNOM_LOG_FORMAT` | `json` | `json` oder `text`. |
-| `GOMNOM_TRUSTED_PROXIES` | – | Kommagetrennte IPs/CIDRs von Reverse Proxys, deren `X-Forwarded-For`/`-Proto` vertraut wird. Ohne Angabe gilt die direkte Gegenstelle. |
-| `GOMNOM_METRICS_LISTEN_ADDR` | – | Eigener Listener für Prometheus `/metrics`; leer = aus. Niemals öffentlich erreichbar machen. |
-| `GOMNOM_SHUTDOWN_TIMEOUT` | `20s` | Wartezeit für laufende Anfragen beim Beenden. |
-| `GOMNOM_OIDC_ISSUER_URL` | – | OpenID-Connect-Issuer (z. B. `https://id.example.org`); leer = OIDC aus. `https` Pflicht außer für localhost. |
-| `GOMNOM_OIDC_CLIENT_ID` | – | Beim Provider registrierte Client-ID (Pflicht mit Issuer). |
-| `GOMNOM_OIDC_CLIENT_SECRET` | – | Client-Secret; besser `GOMNOM_OIDC_CLIENT_SECRET_FILE`. Leer für öffentliche Clients (nur PKCE). |
-| `GOMNOM_OIDC_DISPLAY_NAME` | `Single sign-on` | Beschriftung des Anmelde-Buttons, z. B. `Pocket ID`. |
-| `GOMNOM_OIDC_SCOPES` | `openid email profile` | Angefragte Scopes (`openid` ist immer enthalten). |
-| `GOMNOM_URL_IMPORT_ENABLED` | `true` | Import von Rezepten aus Webseiten erlauben. |
-| `GOMNOM_URL_IMPORT_ALLOWED_NETWORKS` | leer | Kommagetrennte CIDRs, die der URL-Import erreichen darf, obwohl sie nicht öffentlich sind, z. B. `192.168.1.20/32` für einen Rezeptserver im LAN. Alle anderen privaten, Loopback- und Link-Local-Adressen bleiben immer gesperrt. |
-| `GOMNOM_AI_PROVIDER` | `openai` | Direkter Provider im Modus `internal_provider`: `openai` (jeder OpenAI-kompatible Server wie Ollama, llama.cpp, vLLM) oder `anthropic`. |
-| `GOMNOM_AI_BASE_URL` | – | Endpunkt des Providers, z. B. `http://ollama:11434/v1`; leer für die öffentliche API des Providers. |
-| `GOMNOM_AI_API_KEY` | – | Schlüssel des Providers; besser `GOMNOM_AI_API_KEY_FILE`. Für einen lokalen Server nicht nötig. |
-| `GOMNOM_AI_MODEL` | – (`claude-opus-5-5` für `anthropic`) | Modellname; Pflicht für `openai` im Modus `internal_provider`. |
-| `GOMNOM_AI_TIMEOUT` | `90s` | Timeout pro Provider-Anfrage. |
-| `GOMNOM_AI_MAX_RETRIES` | `2` | Wiederholungen bei Timeouts, 429 und 5xx (mit Backoff). |
-| `GOMNOM_AI_MAX_OUTPUT_TOKENS` | `16000` | Ausgabegrenze pro Anfrage. |
-| `GOMNOM_AI_PRICE_INPUT_CENTS` | `0` | Preis in Cent pro Million Eingabe-Tokens, für Budgets und Metriken (0 für lokale Modelle). |
-| `GOMNOM_AI_PRICE_OUTPUT_CENTS` | `0` | Preis in Cent pro Million Ausgabe-Tokens. |
-| `GOMNOM_SMTP_HOST` | – | SMTP-Server für E-Mail; leer = keine E-Mail (Einladungen dann nur als Link). |
-| `GOMNOM_SMTP_PORT` | `587` | SMTP-Port. |
-| `GOMNOM_SMTP_TLS` | `starttls` | `starttls` (Pflicht, Port 587), `tls` (Port 465) oder `none` (nur für lokale Testserver wie Mailpit). |
-| `GOMNOM_SMTP_USERNAME` | – | SMTP-Benutzer; leer = ohne Anmeldung. |
-| `GOMNOM_SMTP_PASSWORD` | – | SMTP-Passwort; besser `GOMNOM_SMTP_PASSWORD_FILE`. |
-| `GOMNOM_SMTP_FROM` | – | Absender, z. B. `GoMnom <gomnom@example.org>`; Pflicht mit Host. |
-| `GOMNOM_FRONTEND_URL` | – | Externe PWA für Links in Benachrichtigungen, wenn diese Instanz headless läuft. Ohne sie (und ohne UI mit öffentlicher URL) enthalten Nachrichten keine Links. |
-| `GOMNOM_VAPID_PRIVATE_KEY` | erzeugt | Web-Push-Schlüssel (base64url); besser `_FILE`. Ohne Angabe wird beim ersten Start einer erzeugt und in der Datenbank gespeichert. Ein Wechsel macht alle Push-Abos ungültig. |
-| `GOMNOM_VAPID_SUBJECT` | öffentliche URL oder `mailto:` des Absenders | Kontakt für Push-Dienste (`mailto:` oder `https://`). |
-| `GOMNOM_SIGNUP_ENABLED` | `false` | Jeder darf ein Konto mit eigenem Haushalt anlegen (Hosting). Aus: Konten nur über Einladungen und die CLI. |
-| `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER` | `10` | Haushalte pro Konto; `0` = unbegrenzt. |
-| `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD` | `20` | Mitglieder pro Haushalt; `0` = unbegrenzt. |
-| `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD` | `5000` | Rezepte pro Haushalt; `0` = das eingebaute Maximum (5000). |
-| `GOMNOM_ENV_FILE` | `.env` | Dotenv-Datei; eine fehlende Standarddatei wird ignoriert, eine fehlende explizit angegebene ist ein Fehler. |
+| Variable                             | Standard                                      | Beschreibung                                                                                                                                                                                                                       |
+| ------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOMNOM_LISTEN_ADDR`                 | `:8080`                                       | HTTP-Adresse.                                                                                                                                                                                                                      |
+| `GOMNOM_PUBLIC_BASE_URL`             | –                                             | Öffentliche URL für Links in Benachrichtigungen und Mails (nötig für Bestätigungs- und Einladungsmails) und als Relying Party der Passkeys. Absolute `http(s)`-URL ohne Query.                                                     |
+| `GOMNOM_UI_ENABLED`                  | `true`                                        | PWA ausliefern. `false` entfernt alle UI-Routen (Manifest, Service Worker, Assets, SPA-Fallback); API, Health und Scheduler laufen weiter. Keine Sicherheitsgrenze.                                                                |
+| `GOMNOM_DB_PATH`                     | `data/gomnom.db` (`/data/gomnom.db` im Image) | SQLite-Datenbankdatei.                                                                                                                                                                                                             |
+| `GOMNOM_BACKUP_DIR`                  | `<DB-Verzeichnis>/backups`                    | Ziel der automatischen Backups vor Migrationen.                                                                                                                                                                                    |
+| `GOMNOM_DEFAULT_TIMEZONE`            | `Europe/Berlin`                               | IANA-Zeitzone für neue Haushalte.                                                                                                                                                                                                  |
+| `GOMNOM_AI_MODE`                     | `external_agent`                              | `disabled`, `external_agent` oder `internal_provider`.                                                                                                                                                                             |
+| `GOMNOM_NOTIFICATIONS_ENABLED`       | `true`                                        | Globaler Schalter für ausgehende Benachrichtigungen.                                                                                                                                                                               |
+| `GOMNOM_LOG_LEVEL`                   | `info`                                        | `debug`, `info`, `warn`, `error`.                                                                                                                                                                                                  |
+| `GOMNOM_LOG_FORMAT`                  | `json`                                        | `json` oder `text`.                                                                                                                                                                                                                |
+| `GOMNOM_TRUSTED_PROXIES`             | –                                             | Kommagetrennte IPs/CIDRs von Reverse Proxys, deren `X-Forwarded-For`/`-Proto` vertraut wird. Ohne Angabe gilt die direkte Gegenstelle.                                                                                             |
+| `GOMNOM_METRICS_LISTEN_ADDR`         | –                                             | Eigener Listener für Prometheus `/metrics`; leer = aus. Niemals öffentlich erreichbar machen.                                                                                                                                      |
+| `GOMNOM_SHUTDOWN_TIMEOUT`            | `20s`                                         | Wartezeit für laufende Anfragen beim Beenden.                                                                                                                                                                                      |
+| `GOMNOM_OIDC_ISSUER_URL`             | –                                             | OpenID-Connect-Issuer (z. B. `https://id.example.org`); leer = OIDC aus. `https` Pflicht außer für localhost.                                                                                                                      |
+| `GOMNOM_OIDC_CLIENT_ID`              | –                                             | Beim Provider registrierte Client-ID (Pflicht mit Issuer).                                                                                                                                                                         |
+| `GOMNOM_OIDC_CLIENT_SECRET`          | –                                             | Client-Secret; besser `GOMNOM_OIDC_CLIENT_SECRET_FILE`. Leer für öffentliche Clients (nur PKCE).                                                                                                                                   |
+| `GOMNOM_OIDC_DISPLAY_NAME`           | `Single sign-on`                              | Beschriftung des Anmelde-Buttons, z. B. `Pocket ID`.                                                                                                                                                                               |
+| `GOMNOM_OIDC_SCOPES`                 | `openid email profile`                        | Angefragte Scopes (`openid` ist immer enthalten).                                                                                                                                                                                  |
+| `GOMNOM_URL_IMPORT_ENABLED`          | `true`                                        | Import von Rezepten aus Webseiten erlauben.                                                                                                                                                                                        |
+| `GOMNOM_URL_IMPORT_ALLOWED_NETWORKS` | leer                                          | Kommagetrennte CIDRs, die der URL-Import erreichen darf, obwohl sie nicht öffentlich sind, z. B. `192.168.1.20/32` für einen Rezeptserver im LAN. Alle anderen privaten, Loopback- und Link-Local-Adressen bleiben immer gesperrt. |
+| `GOMNOM_AI_PROVIDER`                 | `openai`                                      | Direkter Provider im Modus `internal_provider`: `openai` (jeder OpenAI-kompatible Server wie Ollama, llama.cpp, vLLM) oder `anthropic`.                                                                                            |
+| `GOMNOM_AI_BASE_URL`                 | –                                             | Endpunkt des Providers, z. B. `http://ollama:11434/v1`; leer für die öffentliche API des Providers.                                                                                                                                |
+| `GOMNOM_AI_API_KEY`                  | –                                             | Schlüssel des Providers; besser `GOMNOM_AI_API_KEY_FILE`. Für einen lokalen Server nicht nötig.                                                                                                                                    |
+| `GOMNOM_AI_MODEL`                    | – (`claude-opus-5-5` für `anthropic`)         | Modellname; Pflicht für `openai` im Modus `internal_provider`.                                                                                                                                                                     |
+| `GOMNOM_AI_TIMEOUT`                  | `90s`                                         | Timeout pro Provider-Anfrage.                                                                                                                                                                                                      |
+| `GOMNOM_AI_MAX_RETRIES`              | `2`                                           | Wiederholungen bei Timeouts, 429 und 5xx (mit Backoff).                                                                                                                                                                            |
+| `GOMNOM_AI_MAX_OUTPUT_TOKENS`        | `16000`                                       | Ausgabegrenze pro Anfrage.                                                                                                                                                                                                         |
+| `GOMNOM_AI_PRICE_INPUT_CENTS`        | `0`                                           | Preis in Cent pro Million Eingabe-Tokens, für Budgets und Metriken (0 für lokale Modelle).                                                                                                                                         |
+| `GOMNOM_AI_PRICE_OUTPUT_CENTS`       | `0`                                           | Preis in Cent pro Million Ausgabe-Tokens.                                                                                                                                                                                          |
+| `GOMNOM_SMTP_HOST`                   | –                                             | SMTP-Server für E-Mail; leer = keine E-Mail (Einladungen dann nur als Link).                                                                                                                                                       |
+| `GOMNOM_SMTP_PORT`                   | `587`                                         | SMTP-Port.                                                                                                                                                                                                                         |
+| `GOMNOM_SMTP_TLS`                    | `starttls`                                    | `starttls` (Pflicht, Port 587), `tls` (Port 465) oder `none` (nur für lokale Testserver wie Mailpit).                                                                                                                              |
+| `GOMNOM_SMTP_USERNAME`               | –                                             | SMTP-Benutzer; leer = ohne Anmeldung.                                                                                                                                                                                              |
+| `GOMNOM_SMTP_PASSWORD`               | –                                             | SMTP-Passwort; besser `GOMNOM_SMTP_PASSWORD_FILE`.                                                                                                                                                                                 |
+| `GOMNOM_SMTP_FROM`                   | –                                             | Absender, z. B. `GoMnom <gomnom@example.org>`; Pflicht mit Host.                                                                                                                                                                   |
+| `GOMNOM_FRONTEND_URL`                | –                                             | Externe PWA für Links in Benachrichtigungen, wenn diese Instanz headless läuft. Ohne sie (und ohne UI mit öffentlicher URL) enthalten Nachrichten keine Links.                                                                     |
+| `GOMNOM_VAPID_PRIVATE_KEY`           | erzeugt                                       | Web-Push-Schlüssel (base64url); besser `_FILE`. Ohne Angabe wird beim ersten Start einer erzeugt und in der Datenbank gespeichert. Ein Wechsel macht alle Push-Abos ungültig.                                                      |
+| `GOMNOM_VAPID_SUBJECT`               | öffentliche URL oder `mailto:` des Absenders  | Kontakt für Push-Dienste (`mailto:` oder `https://`).                                                                                                                                                                              |
+| `GOMNOM_SIGNUP_ENABLED`              | `false`                                       | Jeder darf ein Konto mit eigenem Haushalt anlegen (Hosting). Aus: Konten nur über Einladungen und die CLI.                                                                                                                         |
+| `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER`   | `10`                                          | Haushalte pro Konto; `0` = unbegrenzt.                                                                                                                                                                                             |
+| `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD` | `20`                                          | Mitglieder pro Haushalt; `0` = unbegrenzt.                                                                                                                                                                                         |
+| `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD` | `5000`                                        | Rezepte pro Haushalt; `0` = das eingebaute Maximum (5000).                                                                                                                                                                         |
+| `GOMNOM_ENV_FILE`                    | `.env`                                        | Dotenv-Datei; eine fehlende Standarddatei wird ignoriert, eine fehlende explizit angegebene ist ein Fehler.                                                                                                                        |
 
 ## Betrieb mit Docker Compose
 
@@ -97,7 +97,8 @@ gomnom migrate                 ausstehende Migrationen anwenden und beenden
 gomnom backup <datei>          konsistentes Backup, auch im laufenden Betrieb
 gomnom restore [--force] <datei>
                                Datenbank ersetzen (Server muss gestoppt sein)
-gomnom user create-owner --email <E-Mail> --name <Name> [--household <Name>] --password-stdin
+gomnom user create-owner --email <E-Mail> --name <Name> [--household <Name>]
+                  [--timezone <TZ>] [--locale de|en] --password-stdin
                                Benutzer mit neuem Haushalt anlegen
 gomnom user set-password --email <E-Mail> --password-stdin
                                Passwort zurücksetzen, überall abmelden
@@ -120,7 +121,9 @@ In Compose: `docker compose exec gomnom /gomnom <befehl>`.
 ## Navigation
 
 - **Haupt-Tabs**: Übersicht, Abstimmung, Wochenplan, Einkauf, Bewertungen. Jedes Mitglied wählt, welche davon erscheinen und in welcher Reihenfolge (*Konto → Navigation*); der erste Tab ist seine Startseite, ausgeblendete Seiten bleiben über Links erreichbar. Die Reihenfolge gehört zum Konto und gilt auf allen Geräten.
-- **Haushaltsverwaltung** (Zahnrad neben der Haushaltsauswahl): *Küche* mit Rezepten, Zutaten und Vorrat, *Haushalt* mit Einstellungen, Mitgliedern, KI und für Owner und Admins Integrationen und Aktivität. Alles dort gehört zum gewählten Haushalt.
+- **Haushaltsverwaltung** (Zahnrad neben der Haushaltsauswahl): *Küche* mit Rezepten, Zutaten und Vorrat, *Haushalt* mit Allgemein, Mitgliedern, Ernährungsziel, Empfehlungen, Benachrichtigungen, KI und für Owner und Admins Integrationen und Aktivität. Alles dort gehört zum gewählten Haushalt.
+- **Benutzermenü** (der Avatar oben rechts): *Konto* (Anmeldung, Benachrichtigungen, Kalender-Feed, Daten, Navigation), *Allergien und Unverträglichkeiten* (pro Haushalt, nur das Mitglied selbst sieht und ändert sie), Sprache, Abmelden.
+- Was welche Rolle (Owner, Admin, Mitglied) darf: [roles.md](roles.md).
 - Seitennamen in diesem Dokument (*Mitglieder*, *KI*, *Integrationen*, …) beziehen sich auf dieses Menü.
 
 ## Rezepte und Zutaten
@@ -282,15 +285,17 @@ docs/                Dokumentation (en/de), ADRs
 
 ## Architekturentscheidungen
 
-| ADR | Thema |
-|---|---|
-| [0001](adr/0001-names-and-conventions.md) | Namen und Konventionen |
-| [0002](adr/0002-sqlite-storage.md) | SQLite mit Schreib- und Lese-Pool |
-| [0003](adr/0003-spec-first-openapi.md) | Spec-first OpenAPI mit Codegenerierung |
-| [0004](adr/0004-trunk-branch-canon.md) | Trunk-Branch `canon` und Releases |
-| [0005](adr/0005-license-headers.md) | Lizenz, SPDX-Header, Inhaltslizenzen |
-| [0006](adr/0006-voting-rules.md) | Abstimmungs- und Auswahlregeln |
-| [0007](adr/0007-delivery-phases.md) | Umsetzung in Phasen, Veröffentlichung der Images |
-| [0008](adr/0008-notification-channels.md) | Benachrichtigungskanäle: Web Push und E-Mail |
-| [0009](adr/0009-authentication.md) | Authentifizierung |
-| [0010](adr/0010-upgrade-test-published-releases.md) | Upgrade-Test nur gegen veröffentlichte Releases (vorgeschlagen) |
+| ADR                                                       | Thema                                            |
+| --------------------------------------------------------- | ------------------------------------------------ |
+| [0001](adr/0001-names-and-conventions.md)                 | Namen und Konventionen                           |
+| [0002](adr/0002-sqlite-storage.md)                        | SQLite mit Schreib- und Lese-Pool                |
+| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI mit Codegenerierung           |
+| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk-Branch `canon` und Releases                |
+| [0005](adr/0005-license-headers.md)                       | Lizenz, SPDX-Header, Inhaltslizenzen             |
+| [0006](adr/0006-voting-rules.md)                          | Abstimmungs- und Auswahlregeln                   |
+| [0007](adr/0007-delivery-phases.md)                       | Umsetzung in Phasen, Veröffentlichung der Images |
+| [0008](adr/0008-notification-channels.md)                 | Benachrichtigungskanäle: Web Push und E-Mail     |
+| [0009](adr/0009-authentication.md)                        | Authentifizierung                                |
+| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade-Test nur gegen veröffentlichte Releases  |
+| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren         |
+| [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                   |

@@ -15,6 +15,8 @@ const { t, d, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+// Deleting recipes is for owners and admins (ADR 0011).
+const canDelete = computed(() => session.current?.role === 'owner' || session.current?.role === 'admin')
 const errorText = useErrorText()
 
 const recipe = ref<Recipe | null>(null)
@@ -426,26 +428,6 @@ function amountText(amount: string | undefined, unit: string): string {
 
       <section class="card">
         <div class="card-head">
-          <h2>{{ t('recipes.steps') }}</h2>
-        </div>
-        <ol class="steps">
-          <li
-            v-for="(s, i) in recipe.content.steps"
-            :key="i"
-          >
-            <p>{{ s.text }}</p>
-            <span
-              v-if="s.device"
-              class="badge device"
-            >{{ deviceText(s.device) }}</span>
-          </li>
-        </ol>
-      </section>
-    </div>
-
-    <div class="layout-split">
-      <section class="card">
-        <div class="card-head">
           <h2>{{ t('recipes.allergens') }} &amp; {{ t('recipes.diets') }}</h2>
         </div>
         <p class="chips">
@@ -476,6 +458,27 @@ function amountText(amount: string | undefined, unit: string): string {
         >
           {{ t('recipes.devices') }}: {{ recipe.content.devices.map((x) => t(`devices.${x}`)).join(', ') }}
         </p>
+      </section>
+    </div>
+
+    <!-- Steps, ratings and estimate in full width, one below the other. -->
+    <div class="recipe-stack">
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('recipes.steps') }}</h2>
+        </div>
+        <ol class="steps">
+          <li
+            v-for="(s, i) in recipe.content.steps"
+            :key="i"
+          >
+            <p>{{ s.text }}</p>
+            <span
+              v-if="s.device"
+              class="badge device"
+            >{{ deviceText(s.device) }}</span>
+          </li>
+        </ol>
       </section>
 
       <section
@@ -626,7 +629,7 @@ function amountText(amount: string | undefined, unit: string): string {
         </template>
       </p>
       <div
-        v-if="!versionParam"
+        v-if="!versionParam && canDelete"
         class="actions"
       >
         <button

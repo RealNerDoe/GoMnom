@@ -113,11 +113,12 @@ func (s *Service) ExportMe(ctx context.Context, userID string) (map[string]any, 
 	return data, nil
 }
 
-// ExportHousehold returns the household's shared data (owners and
-// admins). Members' personal data stays out: no e-mail addresses, votes,
-// comments or preferences; ratings only as aggregates.
+// ExportHousehold returns the household's shared data (household:export,
+// owners and admins; ADR 0011). Members' personal data stays out: no
+// e-mail addresses, votes, comments or preferences; ratings only as
+// aggregates.
 func (s *Service) ExportHousehold(ctx context.Context, userID, hh string) (map[string]any, error) {
-	if _, err := s.membership(ctx, s.db.R, hh, userID, household.PermUpdateProfile); err != nil {
+	if _, err := s.membership(ctx, s.db.R, hh, userID, household.PermExport); err != nil {
 		return nil, err
 	}
 	js := map[string]bool{"profile": true, "content": true, "settings": true, "plan": true, "summary": true, "computed": true, "decision": true, "target": true}

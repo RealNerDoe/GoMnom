@@ -108,7 +108,7 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
     class="card pantry-check"
     data-testid="pantry-check"
   >
-    <div class="card-head">
+    <div class="card-head row">
       <h2 id="pantry-check-title">
         {{ t('pantryCheck.title') }}
       </h2>
@@ -156,7 +156,13 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
           :class="{ done: done[it.id] }"
         >
           <div class="pantry-check-what">
-            <strong>{{ name(it) }}</strong>
+            <strong>
+              {{ name(it) }}
+              <span
+                v-if="done[it.id]"
+                class="badge accent"
+              >{{ t('pantryCheck.done') }}</span>
+            </strong>
             <small>{{ t('shopping.need', { q: qty(it.need, it.unit) }) }}</small>
           </div>
           <form
@@ -200,10 +206,6 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
               {{ t('pantryCheck.none') }}
             </button>
           </div>
-          <span
-            v-if="done[it.id]"
-            class="badge accent"
-          >{{ t('pantryCheck.done') }}</span>
         </li>
       </ul>
     </div>

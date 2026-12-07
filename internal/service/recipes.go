@@ -347,12 +347,13 @@ func (s *Service) RecipeTags(ctx context.Context, a Actor, householdID string) (
 	return storage.RecipeTags(ctx, s.db.R, householdID)
 }
 
-// DeleteRecipe removes a recipe from the archive. Its versions remain so
-// past plans stay reproducible.
+// DeleteRecipe removes a recipe from the archive (owners and admins, ADR
+// 0011; tokens with recipes:write). Its versions remain so past plans stay
+// reproducible.
 func (s *Service) DeleteRecipe(ctx context.Context, a Actor, householdID, id string) error {
 	now := s.now()
 	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if err := s.access(ctx, tx, a, householdID, household.PermRead, ScopeRecipesWrite); err != nil {
+		if err := s.access(ctx, tx, a, householdID, household.PermDeleteRecipes, ScopeRecipesWrite); err != nil {
 			return err
 		}
 		r, err := storage.GetRecipe(ctx, tx, householdID, id, "")

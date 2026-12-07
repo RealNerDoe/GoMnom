@@ -29,7 +29,7 @@ printf '%s\n' "$pw" | docker compose exec -T gomnom /gomnom user create-owner \
 Then sign in, add the starter recipes, set the household's schedule and invite the others (*Members → Invite someone*).
 
 - Data lives in `./volumes/gomnom`; the container runs as `GOMNOM_UID:GOMNOM_GID` (default 1000:1000) with a read-only root filesystem and no capabilities.
-- Images: `nerdoe/gomnom` (Docker Hub) and `ghcr.io/realnerdoe/gomnom`, both multi-arch (amd64, arm64) with SBOM and provenance. Pin a major version (`:1`) or an exact one (`:1.0.0`); `edge` follows the development branch.
+- Images: `nerdoe/gomnom` (Docker Hub) and `ghcr.io/realnerdoe/gomnom`, both multi-arch (amd64, arm64) with SBOM and provenance. Pin a major version (`:1`) or an exact one (`:1.0.0`); until `1.0.0` is out, pin the release candidate (e.g. `:1.0.0-rc1`), since `:1` does not exist yet. `edge` follows the development branch.
 
 ## Reverse proxy
 
@@ -39,6 +39,42 @@ The `proxy` profile starts Caddy with automatic HTTPS (ports 80 and 443 must be 
 - set `GOMNOM_TRUSTED_PROXIES` to the proxy's address, otherwise client addresses (rate limits) and HTTPS detection are wrong;
 - do not buffer `text/event-stream` responses (live shopping list): nginx `proxy_buffering off;` for `/api/v1/households/*/events`, Traefik needs nothing;
 - never expose the metrics listener.
+
+### nginx, for example in Plesk
+
+Start GoMnom without the `proxy` profile (`docker compose up -d`); it then listens on `127.0.0.1:8080` only (`GOMNOM_HOST_PORT` changes the port). The `GOMNOM_TRUSTED_PROXIES` default of `compose.yaml` (`172.16.0.0/12`) covers the Docker networks nginx connects through. Get the certificate from the panel (Let's Encrypt) and add to the domain's nginx directives (Plesk: *Apache & nginx Settings → Additional nginx directives*):
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- If Plesk reports a duplicate `location /`, turn off its proxy mode to Apache or use `location ~ ^/`.
+- GoMnom sends `X-Accel-Buffering: no` for live updates, so nginx does not buffer them.
+- Compression (gzip, brotli) is fine: nginx turns ETags into weak ones (`W/"v3"`), which GoMnom accepts as the same version.
+- Check afterwards: adding a passkey under *Account* works only if `X-Forwarded-Proto` arrives; the logs should show real client addresses, not the same Docker address for every request.
+
+## Secrets
+
+Every setting also accepts `<KEY>_FILE` with the path of a file **inside the container** that holds the value; a trailing line break is removed. Use it for `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY` and `GOMNOM_VAPID_PRIVATE_KEY`, for example with a Compose secret:
+
+```yaml
+services:
+  gomnom:
+    environment:
+      GOMNOM_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets: [smtp_password]
+
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password   # readable by GOMNOM_UID, e.g. chown 1000:1000 and chmod 600
+```
+
+Set either the value or `_FILE`: both at once, even an empty `GOMNOM_SMTP_PASSWORD=` in `.env`, stop the start with an error.
 
 ## Raspberry Pi
 
@@ -57,12 +93,12 @@ scrape_configs:
     static_configs: [{ targets: ["gomnom:9090"] }]
 ```
 
-| Metric | Meaning |
-|---|---|
-| `gomnom_build_info` | version and schema |
-| `gomnom_http_requests_total`, `gomnom_http_request_duration_seconds` | requests by route and status, latency |
-| `gomnom_ai_jobs_total`, `gomnom_ai_provider_requests_total`, `gomnom_ai_tokens_total`, `gomnom_ai_cost_cents_total` | AI jobs and provider usage |
-| Go runtime and process metrics | memory, goroutines, file descriptors |
+| Metric                                                                                                              | Meaning                               |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `gomnom_build_info`                                                                                                 | version and schema                    |
+| `gomnom_http_requests_total`, `gomnom_http_request_duration_seconds`                                                | requests by route and status, latency |
+| `gomnom_ai_jobs_total`, `gomnom_ai_provider_requests_total`, `gomnom_ai_tokens_total`, `gomnom_ai_cost_cents_total` | AI jobs and provider usage            |
+| Go runtime and process metrics                                                                                      | memory, goroutines, file descriptors  |
 
 Useful alerts: no successful scrape for 10 minutes; 5xx rate above a few percent; `gomnom_ai_provider_requests_total{outcome="error"}` rising. `/healthz` (process) and `/readyz` (database and schema) serve container health checks; the image has a `HEALTHCHECK`.
 
@@ -103,9 +139,9 @@ docker compose pull && docker compose up -d
 
 `scripts/loadtest/run.sh <image> [cpus] [memory] [users]` starts the image with a resource budget, prepares a household with a published plan and lets k6 users read the vote, plan, shopping list, recipes, pantry and ratings and check shopping items (one request every ~125 ms per user).
 
-| Budget | Users | Requests/s | p95 read | p95 write | Errors | Memory |
-|---|---|---|---|---|---|---|
-| 1 CPU (x86), 1 GiB | 20 | 147 | 8 ms | 4 ms | 0 % | 43 MiB |
-| 0.25 CPU (x86), 512 MiB | 50 | 113 | 690 ms | 1.4 s | 0 % | – |
+| Budget                  | Users | Requests/s | p95 read | p95 write | Errors | Memory |
+| ----------------------- | ----- | ---------- | -------- | --------- | ------ | ------ |
+| 1 CPU (x86), 1 GiB      | 20    | 147        | 8 ms     | 4 ms      | 0 %    | 43 MiB |
+| 0.25 CPU (x86), 512 MiB | 50    | 113        | 690 ms   | 1.4 s     | 0 %    | –      |
 
 A household produces a few requests per minute; even the quarter core handles far more than many households at once. These runs approximate a Pi with CPU limits on an x86 host; measurements on real Raspberry Pi hardware are still to be added.

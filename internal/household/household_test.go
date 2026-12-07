@@ -9,13 +9,13 @@ import (
 )
 
 func TestPermissions(t *testing.T) {
-	if !RoleMember.Can(PermRead) || RoleMember.Can(PermUpdateProfile) {
+	if !RoleMember.Can(PermRead) || RoleMember.Can(PermUpdateProfile) || RoleMember.Can(PermDeleteRecipes) || RoleMember.Can(PermExport) {
 		t.Error("member permissions wrong")
 	}
-	if !RoleAdmin.Can(PermManageMembers) || RoleAdmin.Can(PermDelete) || RoleAdmin.Can(PermTransfer) {
+	if !RoleAdmin.Can(PermManageMembers) || !RoleAdmin.Can(PermDeleteRecipes) || !RoleAdmin.Can(PermExport) || RoleAdmin.Can(PermDelete) || RoleAdmin.Can(PermTransfer) {
 		t.Error("admin permissions wrong")
 	}
-	for _, p := range []Permission{PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens, PermDelete, PermTransfer} {
+	for _, p := range []Permission{PermRead, PermUpdateProfile, PermManageMembers, PermReadAudit, PermManageTokens, PermDeleteRecipes, PermExport, PermDelete, PermTransfer} {
 		if !RoleOwner.Can(p) {
 			t.Errorf("owner lacks %s", p)
 		}

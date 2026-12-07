@@ -68,3 +68,22 @@ test('own allergies have their own page in the user menu', async ({ page }) => {
   await expect(box.locator('input[value=celery]')).toBeChecked()
   expect(problems, problems.join('\n')).toEqual([])
 })
+
+test('narrow screens pick the management page from one grouped select', async ({ page }) => {
+  const problems = collectErrors(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page)
+  await page.goto('/household')
+  await expect(page.getByTestId('manage-nav')).toBeHidden()
+  const select = page.getByTestId('manage-select')
+  await expect(select).toBeVisible()
+  await expect(select).toHaveValue('/household')
+  await expect(select.locator('optgroup')).toHaveCount(2)
+  await select.selectOption('/household/nutrition')
+  await expect(page).toHaveURL(/\/household\/nutrition$/)
+  await expect(select).toHaveValue('/household/nutrition')
+  // A sub-page keeps its section selected.
+  await page.goto('/recipes/new')
+  await expect(select).toHaveValue('/recipes')
+  expect(problems, problems.join('\n')).toEqual([])
+})

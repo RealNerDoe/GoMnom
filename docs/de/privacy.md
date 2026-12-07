@@ -4,20 +4,20 @@ GoMnom ist selbst gehostet: Alle Daten bleiben in der SQLite-Datenbank des Betre
 
 ## Was gespeichert wird
 
-| Daten | Zweck | Wer sie sieht |
-|---|---|---|
-| Konto: E-Mail, Name, Sprache, Passwort-Hash (Argon2id), Passkeys (öffentliche Schlüssel), Recovery-Codes (Hashes), OIDC-Verknüpfungen | Anmeldung | das Mitglied; die E-Mail auch Owner und Admins seiner Haushalte |
-| Sitzungen: Browser, Zeiten | Angemeldet bleiben | das Mitglied (*Konto*) |
-| Mitgliedschaften und Rollen | Haushalte | der Haushalt |
-| Allergene je Mitglied | Harte Regel bei der Auswahl (Gesundheitsdaten) | nur das Mitglied; andere sehen, dass ein Rezept ausgeschlossen ist, nie wessen Allergie |
-| Stimmen und Stichwahl | Wochenabstimmung | das Mitglied; während der Abstimmung sehen andere nur, wer fertig ist, danach nur Ergebnisse pro Gericht |
-| Abwesenheiten | Portionen | der Haushalt |
-| Bewertungen (Geschmack, Aufwand, Wiederholungswunsch) und private Kommentare | Empfehlungen | das Mitglied; der Haushalt sieht Zusammenfassungen ohne Namen; Kommentare bleiben privat |
-| Ausdrückliche Vorlieben | Empfehlungen | das Mitglied |
-| Rezepte, Pläne, Einkaufslisten, Vorrat, Preise | Planung | der Haushalt |
-| Benachrichtigungseinstellungen, Push-Geräte (Endpunkt und Schlüssel des Browsers), Zustellprotokoll | Benachrichtigungen | das Mitglied |
-| KI-Aufträge und Verbrauch | Vorschläge | der Haushalt |
-| Aktivitätsprotokoll (wer was geändert hat) | Nachvollziehbarkeit | Owner und Admins; kontobezogene Einträge bleiben beim Betreiber |
+| Daten                                                                                                                                 | Zweck                                          | Wer sie sieht                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Konto: E-Mail, Name, Sprache, Passwort-Hash (Argon2id), Passkeys (öffentliche Schlüssel), Recovery-Codes (Hashes), OIDC-Verknüpfungen | Anmeldung                                      | das Mitglied; die E-Mail auch Owner und Admins seiner Haushalte                                          |
+| Sitzungen: Browser, Zeiten                                                                                                            | Angemeldet bleiben                             | das Mitglied (*Konto*)                                                                                   |
+| Mitgliedschaften und Rollen                                                                                                           | Haushalte                                      | der Haushalt                                                                                             |
+| Allergene je Mitglied                                                                                                                 | Harte Regel bei der Auswahl (Gesundheitsdaten) | nur das Mitglied; andere sehen, dass ein Rezept ausgeschlossen ist, nie wessen Allergie                  |
+| Stimmen und Stichwahl                                                                                                                 | Wochenabstimmung                               | das Mitglied; während der Abstimmung sehen andere nur, wer fertig ist, danach nur Ergebnisse pro Gericht |
+| Abwesenheiten                                                                                                                         | Portionen                                      | der Haushalt                                                                                             |
+| Bewertungen (Geschmack, Aufwand, Wiederholungswunsch) und private Kommentare                                                          | Empfehlungen                                   | das Mitglied; der Haushalt sieht Zusammenfassungen ohne Namen; Kommentare bleiben privat                 |
+| Ausdrückliche Vorlieben                                                                                                               | Empfehlungen                                   | das Mitglied                                                                                             |
+| Rezepte, Pläne, Einkaufslisten, Vorrat, Preise                                                                                        | Planung                                        | der Haushalt                                                                                             |
+| Benachrichtigungseinstellungen, Push-Geräte (Endpunkt und Schlüssel des Browsers), Zustellprotokoll                                   | Benachrichtigungen                             | das Mitglied                                                                                             |
+| KI-Aufträge und Verbrauch                                                                                                             | Vorschläge                                     | der Haushalt                                                                                             |
+| Aktivitätsprotokoll (wer was geändert hat)                                                                                            | Nachvollziehbarkeit                            | Owner und Admins; kontobezogene Einträge bleiben beim Betreiber                                          |
 
 Server-Logs enthalten IP-Adressen, Pfade und Request-IDs, aber nie Tokens, Passwörter oder Vorlieben. Backups enthalten alles oben Genannte; verschlüsselt aufbewahren.
 

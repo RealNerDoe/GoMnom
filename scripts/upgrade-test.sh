@@ -9,32 +9,48 @@
 #
 # The previous version defaults to the newest release tag of the origin
 # (release candidates included) that comes before the version under test
-# (GOMNOM_VERSION_UNDER_TEST, a tag) or, for other builds, the newest one.
-# Without an earlier release there is nothing to upgrade from: skipped.
+# (GOMNOM_VERSION_UNDER_TEST, a tag) or, for other builds, the newest one,
+# and whose image is already published (ADR 0010): a tag pushed minutes ago
+# has no image until its own CI run is done. Without such a release there is
+# nothing to upgrade from: skipped.
 set -euo pipefail
 NEW=${1:?usage: upgrade-test.sh <new image> [previous version]}
+REPO=docker.io/nerdoe/gomnom
 
 # Version order with release candidates before their release (1.0.0-rc1 < 1.0.0).
 semver_sort() { sed 's/-/~/' | sort -V | sed 's/~/-/'; }
 
-previous_release() {
+# Earlier releases, newest first.
+previous_releases() {
   local tags under=${GOMNOM_VERSION_UNDER_TEST:-}
   tags=$(git ls-remote --tags --refs origin 2>/dev/null | sed 's#.*refs/tags/##' |
     grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || true)
   if [[ $under =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
     { printf '%s\n' "$tags"; echo "$under"; } | grep -v '^$' | sort -u | semver_sort |
-      grep -B1 -x -F "$under" | grep -v -x -F "$under" || true
+      awk -v u="$under" '$0 == u { exit } { print }' | tac
   else
-    printf '%s\n' "$tags" | grep -v '^$' | semver_sort | tail -1 || true
+    printf '%s\n' "$tags" | grep -v '^$' | semver_sort | tac
   fi
 }
 
-PREV=${2:-$(previous_release)}
+# The first release whose image is published.
+first_published() {
+  local v
+  while read -r v; do
+    if docker manifest inspect "$REPO:$v" >/dev/null 2>&1; then
+      echo "$v"
+      return
+    fi
+    echo "upgrade test: $v not published yet, trying an older release" >&2
+  done
+}
+
+PREV=${2:-$(previous_releases | first_published || true)}
 if [ -z "$PREV" ]; then
-  echo "upgrade test: no earlier release to upgrade from, skipped"
+  echo "upgrade test: no published earlier release to upgrade from, skipped"
   exit 0
 fi
-OLD=docker.io/nerdoe/gomnom:$PREV # Docker Hub holds every release
+OLD=$REPO:$PREV # Docker Hub holds every published release
 VOL=gomnom-upgrade-$$
 NAME=gomnom-upgrade-$$
 PORT=${UPGRADE_PORT:-18095}

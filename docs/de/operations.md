@@ -29,7 +29,7 @@ printf '%s\n' "$pw" | docker compose exec -T gomnom /gomnom user create-owner \
 Danach anmelden, die Startrezepte hinzufügen, den Zeitplan des Haushalts setzen und die anderen einladen (*Mitglieder → Jemanden einladen*).
 
 - Die Daten liegen in `./volumes/gomnom`; der Container läuft als `GOMNOM_UID:GOMNOM_GID` (Standard 1000:1000) mit schreibgeschütztem Dateisystem und ohne Capabilities.
-- Images: `nerdoe/gomnom` (Docker Hub) und `ghcr.io/realnerdoe/gomnom`, beide multi-arch (amd64, arm64) mit SBOM und Provenance. Eine Hauptversion (`:1`) oder eine genaue Version (`:1.0.0`) festlegen; `edge` folgt dem Entwicklungszweig.
+- Images: `nerdoe/gomnom` (Docker Hub) und `ghcr.io/realnerdoe/gomnom`, beide multi-arch (amd64, arm64) mit SBOM und Provenance. Eine Hauptversion (`:1`) oder eine genaue Version (`:1.0.0`) festlegen; bis `1.0.0` erschienen ist, den Release Candidate festlegen (z. B. `:1.0.0-rc1`), denn `:1` gibt es noch nicht. `edge` folgt dem Entwicklungszweig.
 
 ## Reverse Proxy
 
@@ -39,6 +39,42 @@ Das Profil `proxy` startet Caddy mit automatischem HTTPS (Ports 80 und 443 müss
 - `GOMNOM_TRUSTED_PROXIES` auf die Adresse des Proxys setzen, sonst stimmen Client-Adressen (Rate Limits) und HTTPS-Erkennung nicht;
 - `text/event-stream`-Antworten nicht puffern (Live-Einkaufsliste): nginx `proxy_buffering off;` für `/api/v1/households/*/events`, Traefik braucht nichts;
 - den Metrik-Listener nie öffentlich machen.
+
+### nginx, zum Beispiel in Plesk
+
+GoMnom ohne das Profil `proxy` starten (`docker compose up -d`); es lauscht dann nur auf `127.0.0.1:8080` (`GOMNOM_HOST_PORT` ändert den Port). Der Standard für `GOMNOM_TRUSTED_PROXIES` aus der `compose.yaml` (`172.16.0.0/12`) deckt die Docker-Netze ab, über die nginx verbindet. Das Zertifikat kommt aus dem Panel (Let's Encrypt); in die nginx-Direktiven der Domain (Plesk: *Apache & nginx Settings → Additional nginx directives*) kommt:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- Meldet Plesk ein doppeltes `location /`, den Proxy-Modus zu Apache ausschalten oder `location ~ ^/` verwenden.
+- GoMnom sendet für Live-Updates `X-Accel-Buffering: no`, nginx puffert sie also nicht.
+- Komprimierung (gzip, Brotli) ist kein Problem: nginx macht ETags dabei schwach (`W/"v3"`), GoMnom wertet sie als dieselbe Version.
+- Danach prüfen: Ein Passkey lässt sich unter *Konto* nur anlegen, wenn `X-Forwarded-Proto` ankommt; die Logs sollten echte Client-Adressen zeigen, nicht bei jeder Anfrage dieselbe Docker-Adresse.
+
+## Geheimnisse
+
+Jede Einstellung akzeptiert auch `<KEY>_FILE` mit dem Pfad einer Datei **im Container**, die den Wert enthält; ein Zeilenumbruch am Ende wird entfernt. Das gilt etwa für `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY` und `GOMNOM_VAPID_PRIVATE_KEY`, zum Beispiel mit einem Compose-Secret:
+
+```yaml
+services:
+  gomnom:
+    environment:
+      GOMNOM_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets: [smtp_password]
+
+secrets:
+  smtp_password:
+    file: ./secrets/smtp_password   # lesbar für GOMNOM_UID, z. B. chown 1000:1000 und chmod 600
+```
+
+Entweder den Wert oder `_FILE` setzen: beides zugleich, auch ein leeres `GOMNOM_SMTP_PASSWORD=` in der `.env`, bricht den Start mit einer Fehlermeldung ab.
 
 ## Raspberry Pi
 
@@ -57,12 +93,12 @@ scrape_configs:
     static_configs: [{ targets: ["gomnom:9090"] }]
 ```
 
-| Metrik | Bedeutung |
-|---|---|
-| `gomnom_build_info` | Version und Schema |
-| `gomnom_http_requests_total`, `gomnom_http_request_duration_seconds` | Anfragen nach Route und Status, Latenz |
-| `gomnom_ai_jobs_total`, `gomnom_ai_provider_requests_total`, `gomnom_ai_tokens_total`, `gomnom_ai_cost_cents_total` | KI-Aufträge und Provider-Nutzung |
-| Go-Laufzeit- und Prozessmetriken | Speicher, Goroutinen, Dateideskriptoren |
+| Metrik                                                                                                              | Bedeutung                               |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `gomnom_build_info`                                                                                                 | Version und Schema                      |
+| `gomnom_http_requests_total`, `gomnom_http_request_duration_seconds`                                                | Anfragen nach Route und Status, Latenz  |
+| `gomnom_ai_jobs_total`, `gomnom_ai_provider_requests_total`, `gomnom_ai_tokens_total`, `gomnom_ai_cost_cents_total` | KI-Aufträge und Provider-Nutzung        |
+| Go-Laufzeit- und Prozessmetriken                                                                                    | Speicher, Goroutinen, Dateideskriptoren |
 
 Sinnvolle Alarme: 10 Minuten ohne erfolgreichen Abruf; 5xx-Anteil über ein paar Prozent; steigende `gomnom_ai_provider_requests_total{outcome="error"}`. `/healthz` (Prozess) und `/readyz` (Datenbank und Schema) dienen Container-Healthchecks; das Image hat einen `HEALTHCHECK`.
 
@@ -103,9 +139,9 @@ docker compose pull && docker compose up -d
 
 `scripts/loadtest/run.sh <Image> [CPUs] [Speicher] [Nutzer]` startet das Image mit Ressourcengrenzen, bereitet einen Haushalt mit veröffentlichtem Plan vor und lässt k6-Nutzer Abstimmung, Plan, Einkaufsliste, Rezepte, Vorrat und Bewertungen lesen und Einträge abhaken (etwa eine Anfrage alle 125 ms pro Nutzer).
 
-| Budget | Nutzer | Anfragen/s | p95 lesen | p95 schreiben | Fehler | Speicher |
-|---|---|---|---|---|---|---|
-| 1 CPU (x86), 1 GiB | 20 | 147 | 8 ms | 4 ms | 0 % | 43 MiB |
-| 0,25 CPU (x86), 512 MiB | 50 | 113 | 690 ms | 1,4 s | 0 % | – |
+| Budget                  | Nutzer | Anfragen/s | p95 lesen | p95 schreiben | Fehler | Speicher |
+| ----------------------- | ------ | ---------- | --------- | ------------- | ------ | -------- |
+| 1 CPU (x86), 1 GiB      | 20     | 147        | 8 ms      | 4 ms          | 0 %    | 43 MiB   |
+| 0,25 CPU (x86), 512 MiB | 50     | 113        | 690 ms    | 1,4 s         | 0 %    | –        |
 
 Ein Haushalt erzeugt wenige Anfragen pro Minute; selbst der Viertelkern verkraftet weit mehr als viele Haushalte gleichzeitig. Diese Läufe nähern einen Pi mit CPU-Grenzen auf einem x86-Rechner an; Messungen auf echter Raspberry-Pi-Hardware stehen noch aus.

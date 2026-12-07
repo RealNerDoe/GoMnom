@@ -4,20 +4,20 @@ GoMnom is self-hosted: all data stays in the operator's SQLite database. There i
 
 ## What is stored
 
-| Data | Purpose | Who sees it |
-|---|---|---|
-| Account: e-mail, name, language, password hash (Argon2id), passkeys (public keys), recovery codes (hashes), OIDC links | Sign-in | the member; e-mail also owners and admins of their households |
-| Sessions: browser, times | Staying signed in | the member (*Account*) |
-| Memberships and roles | Households | the household |
-| Allergens per member | Hard rule when choosing dishes (health data) | only the member; others see that a recipe is excluded, never whose allergy |
-| Votes and runoff picks | The weekly vote | the member; during the vote others only see who is done, afterwards only results per dish |
-| Absences | Portions | the household |
-| Ratings (taste, effort, repeat wish) and private comments | Recommendations | the member; the household sees aggregates without names; comments stay private |
-| Explicit preferences | Recommendations | the member |
-| Recipes, plans, shopping lists, pantry, prices | Planning | the household |
-| Notification settings, push devices (endpoint and keys of the browser), delivery log | Notifications | the member |
-| AI jobs and usage | Suggestions | the household |
-| Activity log (who changed what) | Accountability | owners and admins; account-level entries stay with the operator |
+| Data                                                                                                                   | Purpose                                      | Who sees it                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Account: e-mail, name, language, password hash (Argon2id), passkeys (public keys), recovery codes (hashes), OIDC links | Sign-in                                      | the member; e-mail also owners and admins of their households                             |
+| Sessions: browser, times                                                                                               | Staying signed in                            | the member (*Account*)                                                                    |
+| Memberships and roles                                                                                                  | Households                                   | the household                                                                             |
+| Allergens per member                                                                                                   | Hard rule when choosing dishes (health data) | only the member; others see that a recipe is excluded, never whose allergy                |
+| Votes and runoff picks                                                                                                 | The weekly vote                              | the member; during the vote others only see who is done, afterwards only results per dish |
+| Absences                                                                                                               | Portions                                     | the household                                                                             |
+| Ratings (taste, effort, repeat wish) and private comments                                                              | Recommendations                              | the member; the household sees aggregates without names; comments stay private            |
+| Explicit preferences                                                                                                   | Recommendations                              | the member                                                                                |
+| Recipes, plans, shopping lists, pantry, prices                                                                         | Planning                                     | the household                                                                             |
+| Notification settings, push devices (endpoint and keys of the browser), delivery log                                   | Notifications                                | the member                                                                                |
+| AI jobs and usage                                                                                                      | Suggestions                                  | the household                                                                             |
+| Activity log (who changed what)                                                                                        | Accountability                               | owners and admins; account-level entries stay with the operator                           |
 
 Server logs contain IP addresses, paths and request IDs, but never tokens, passwords or preferences. Backups contain everything above; store them encrypted.
 
