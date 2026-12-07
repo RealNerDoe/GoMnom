@@ -5,6 +5,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"html"
@@ -279,8 +280,9 @@ func authorizeErrorPage(w http.ResponseWriter, msg string) {
 		`<p><code>`+html.EscapeString(msg)+`</code></p></body></html>`)
 }
 
-// clientIDFrom reads the client ID from the form or, for clients that
-// insist on it, from HTTP Basic authentication without a secret.
+// clientIDFrom reads the client ID: from the form, from HTTP Basic
+// authentication (the secret is ignored, every client is public) or from a
+// client assertion.
 func clientIDFrom(r *http.Request) string {
 	if id := r.PostForm.Get("client_id"); id != "" {
 		return id
@@ -288,6 +290,21 @@ func clientIDFrom(r *http.Request) string {
 	if user, _, ok := r.BasicAuth(); ok {
 		if u, err := url.QueryUnescape(user); err == nil {
 			return u
+		}
+	}
+	// private_key_jwt without client_id: the assertion's issuer is the
+	// client. The signature is not checked; PKCE binds the code anyway.
+	if a := r.PostForm.Get("client_assertion"); a != "" {
+		parts := strings.Split(a, ".")
+		if len(parts) == 3 {
+			if raw, err := base64.RawURLEncoding.DecodeString(parts[1]); err == nil {
+				var claims struct {
+					Iss string `json:"iss"`
+				}
+				if json.Unmarshal(raw, &claims) == nil {
+					return claims.Iss
+				}
+			}
 		}
 	}
 	return ""

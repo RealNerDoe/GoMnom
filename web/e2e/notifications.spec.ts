@@ -12,15 +12,22 @@ test('notification settings for members and the household', async ({ page }) => 
   await page.goto('/account')
   const section = page.getByTestId('notifications')
   await expect(section.getByTestId('email-status')).toContainText('e2e@example.org')
+  // Quiet hours apply to the shared e2e user and would hold back the mails
+  // other tests wait for, so the window always lies hours away from now.
+  const hhmm = (offsetHours: number) => {
+    const d = new Date(Date.now() + offsetHours * 3_600_000)
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
+  }
+  const quiet = { start: hhmm(8), end: hhmm(9) }
   await section.getByTestId('quiet-toggle').check()
-  await section.locator('input[name=quietStart]').fill('21:30')
-  await section.locator('input[name=quietEnd]').fill('06:45')
+  await section.locator('input[name=quietStart]').fill(quiet.start)
+  await section.locator('input[name=quietEnd]').fill(quiet.end)
   await section.getByTestId('notification-save').click()
   await expect(section.getByRole('status')).toContainText(/gespeichert|saved/)
   await section.getByTestId('notification-test').click()
   await expect(section.getByRole('status')).toContainText(/Kein Kanal|No channel|unterwegs|on its way/)
   const { body: mine } = await apiCall(page, 'GET', '/me/notifications')
-  expect(mine.quietHours).toEqual({ start: '21:30', end: '06:45' })
+  expect(mine.quietHours).toEqual(quiet)
 
   // Household: reminders also by e-mail, only for owners and admins.
   await page.goto('/household/notifications')

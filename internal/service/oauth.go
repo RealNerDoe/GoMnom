@@ -174,27 +174,35 @@ func cleanClientURI(raw string) string {
 	return u.String()
 }
 
-func checkClientMetadata(c ClientRegistration) error {
-	if len(c.RedirectURIs) == 0 || len(c.RedirectURIs) > maxRedirectURIs {
-		return oauthErr("invalid_redirect_uri", "between 1 and 10 redirect URIs are required")
-	}
-	for _, u := range c.RedirectURIs {
-		if !validRedirect(u) {
-			return oauthErr("invalid_redirect_uri", "redirect URIs must use https, or http on a loopback address")
+// usableRedirects keeps the redirect URIs GoMnom accepts. Clients often
+// list more (custom schemes for desktop apps); those are ignored instead
+// of rejecting the whole client.
+func usableRedirects(uris []string) []string {
+	out := []string{}
+	for _, u := range uris {
+		if validRedirect(u) && !slices.Contains(out, u) {
+			out = append(out, u)
+		}
+		if len(out) == maxRedirectURIs {
+			break
 		}
 	}
-	if m := c.TokenEndpointAuthMethod; m != "" && m != "none" {
-		return oauthErr("invalid_client_metadata", "only public clients (token_endpoint_auth_method none) are supported")
+	return out
+}
+
+// checkClientMetadata needs at least one usable redirect URI. Everything
+// else is GoMnom's decision (RFC 7591 section 3.2.1): every client is a
+// public client with PKCE (token_endpoint_auth_method none, grant types
+// authorization_code and refresh_token), whatever it declares. A declared
+// secret-based method only means the client would also authenticate;
+// PKCE already binds the code to the client that asked for it.
+func checkClientMetadata(c *ClientRegistration) error {
+	if len(c.RedirectURIs) > 100 {
+		return oauthErr("invalid_redirect_uri", "too many redirect URIs")
 	}
-	for _, g := range c.GrantTypes {
-		if g != "authorization_code" && g != "refresh_token" {
-			return oauthErr("invalid_client_metadata", "unsupported grant type "+g)
-		}
-	}
-	for _, r := range c.ResponseTypes {
-		if r != "code" {
-			return oauthErr("invalid_client_metadata", "unsupported response type "+r)
-		}
+	c.RedirectURIs = usableRedirects(c.RedirectURIs)
+	if len(c.RedirectURIs) == 0 {
+		return oauthErr("invalid_redirect_uri", "at least one redirect URI must use https, or http on a loopback address")
 	}
 	return nil
 }
@@ -204,7 +212,7 @@ func (s *Service) RegisterClient(ctx context.Context, c ClientRegistration) (sto
 	if !s.oauth.enabled {
 		return storage.OAuthClient{}, ErrOAuthDisabled
 	}
-	if err := checkClientMetadata(c); err != nil {
+	if err := checkClientMetadata(&c); err != nil {
 		return storage.OAuthClient{}, err
 	}
 	now := s.now()
@@ -252,7 +260,7 @@ func (s *Service) resolveClient(ctx context.Context, clientID string) (storage.O
 		s.log.WarnContext(ctx, "oauth client metadata", "client_id", clientID, "error", ferr.Error())
 		return storage.OAuthClient{}, oauthErr("invalid_client", "the client metadata document could not be loaded")
 	}
-	if err := checkClientMetadata(meta); err != nil {
+	if err := checkClientMetadata(&meta); err != nil {
 		var oe *OAuthError
 		desc := "invalid client metadata"
 		if errors.As(err, &oe) {
