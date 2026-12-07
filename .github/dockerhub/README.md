@@ -21,11 +21,13 @@ GoMnom runs the weekly cycle of a household:
 - **Shopping list:** quantities from the plan, minus the pantry, shared live and usable offline in the shop.
 - **Ratings:** after cooking, members rate taste and effort; the next suggestions learn from it.
 - **Nutrition target (optional):** energy split of protein, fat and carbs, fiber, salt and sugar per portion and food groups per week, shown against the plan. Estimates only, never a hard rule.
+- **AI apps (optional):** ChatGPT, Claude and Claude Code connect by address at `/mcp` (MCP with OAuth). They act on behalf of the person who connects them and can search recipes, add new ones from a chat or work on the household's AI jobs. GoMnom checks everything they deliver.
+- **Allergies and intolerances:** the 14 EU allergens and single ingredients per person, private and valid in every household of that person.
 - Notifications via Web Push and e-mail, quiet hours per member, German and English.
 
 Go · SQLite · Vue 3 PWA · one container, no external database or cloud account · REST API (OpenAPI 3.1) for agents and integrations · runs on a Raspberry Pi.
 
-> **Status:** release candidate `1.0.0-rc1`. Usable; expect small changes until `1.0.0`. Database migrations only go forward and keep your data across releases.
+> **Status:** release candidate `1.0.0-rc4`. Usable; expect small changes until `1.0.0`. Database migrations only go forward and keep your data across releases.
 
 **Source code and full documentation:** [github.com/RealNerDoe/GoMnom](https://github.com/RealNerDoe/GoMnom)
 
@@ -33,7 +35,7 @@ Go · SQLite · Vue 3 PWA · one container, no external database or cloud accoun
 
 | Tag         | Content                                                         |
 | ----------- | --------------------------------------------------------------- |
-| `1.0.0-rc1` | Release candidate for 1.0. Recommended until `1.0.0` is out     |
+| `1.0.0-rc4` | Release candidate for 1.0. Recommended until `1.0.0` is out     |
 | `edge`      | Latest untested state of the main branch, for test servers only |
 
 Release candidates get only their exact tag. From `1.0.0` on there are also `1` (recommended: all releases without breaking changes), `1.0` (latest patch release of a minor version), `1.0.0` (a fixed release) and `latest`.
@@ -49,7 +51,7 @@ GoMnom needs HTTPS on a real domain for passkeys and Web Push on phones. This se
 ```yaml
 services:
   gomnom:
-    image: nerdoe/gomnom:1.0.0-rc1
+    image: nerdoe/gomnom:1.0.0-rc4
     restart: unless-stopped
     user: "1000:1000"
     env_file: .env
@@ -105,7 +107,7 @@ docker run -d --name gomnom --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges:true \
   -v "$PWD/data:/data" -p 127.0.0.1:8080:8080 \
-  nerdoe/gomnom:1.0.0-rc1
+  nerdoe/gomnom:1.0.0-rc4
 printf '%s\n' 'a-long-test-password' | docker exec -i gomnom /gomnom user create-owner \
   --email you@example.org --name You --household Home --password-stdin
 ```
@@ -126,8 +128,12 @@ All settings are environment variables with the prefix `GOMNOM_`, validated at s
 | `GOMNOM_SIGNUP_ENABLED`                        | `false`                | `true` lets people create an account with their own household                                       |
 | `GOMNOM_DEFAULT_TIMEZONE`                      | `Europe/Berlin`        | Time zone of new households                                                                         |
 | `GOMNOM_AI_MODE`                               | `external_agent`       | AI only for households that opt in: a local agent fetches jobs via the API, or an internal provider |
+| `GOMNOM_MCP_HTTP_ENABLED`                      | `true`                 | MCP endpoint `/mcp` for AI apps; active with an https `GOMNOM_PUBLIC_BASE_URL`                      |
+| `GOMNOM_URL_IMPORT_BURST` / `_INTERVAL`        | `30` / `10s`           | Recipe imports from web pages per household in a row, then one per interval                         |
 | `GOMNOM_METRICS_LISTEN_ADDR`                   | –                      | Prometheus metrics, e.g. `:9090` (never expose publicly)                                            |
 | `GOMNOM_LOG_FORMAT`                            | `json`                 | `text` for humans                                                                                   |
+
+Connecting ChatGPT, Claude or Claude Code: [AI apps](https://github.com/RealNerDoe/GoMnom/blob/canon/docs/en/ai-apps.md). First steps in the app: [Getting started](https://github.com/RealNerDoe/GoMnom/blob/canon/docs/en/getting-started.md).
 
 All options: [Configuration](https://github.com/RealNerDoe/GoMnom/blob/canon/docs/en/README.md#configuration). Operation, proxies, Raspberry Pi and monitoring: [Operations](https://github.com/RealNerDoe/GoMnom/blob/canon/docs/en/operations.md).
 
