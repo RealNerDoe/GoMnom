@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Publishes the Docker Hub description of nerdoe/gomnom from
+# .github/dockerhub/ (README.md = full description, short-description.txt =
+# short description, max. 100 bytes).
+#
+# Inactive until the repository variable DOCKERHUB_ENABLED is "true" (the same
+# switch as the image push in ci.yml). Needs the repository secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN. Unlike pushing images, updating the
+# description needs a token with the scope read/write/delete and a user with
+# admin rights on the repository.
+name: dockerhub-description
+
+on:
+  push:
+    branches: [canon]
+    paths:
+      - .github/dockerhub/**
+      - .github/workflows/dockerhub-description.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  description:
+    if: vars.DOCKERHUB_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Short description
+        id: short
+        run: |
+          value="$(tr -d '\n' < .github/dockerhub/short-description.txt)"
+          if [ "$(printf '%s' "$value" | wc -c)" -gt 100 ]; then
+            echo "::error::short-description.txt has more than 100 bytes, Docker Hub allows 100."
+            exit 1
+          fi
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      # The leading HTML comment of the template is for maintainers only.
+      - name: Description
+        run: sed '1,/^-->$/d' .github/dockerhub/README.md | sed '/./,$!d' > "$RUNNER_TEMP/dockerhub-readme.md"
+
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: nerdoe/gomnom
+          readme-filepath: ${{ runner.temp }}/dockerhub-readme.md
+          short-description: ${{ steps.short.outputs.value }}

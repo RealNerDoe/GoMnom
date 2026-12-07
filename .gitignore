@@ -1,0 +1,36 @@
+# Local configuration and secrets (.env.example is committed)
+.env
+.env.local
+
+# Databases and backups
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+/data/
+/backup/
+
+# Container runtime data; only directory placeholders are tracked
+/volumes/**
+!/volumes/*/
+!/volumes/*/.gitkeep
+
+# Build output
+/gomnom
+/dist/
+node_modules/
+web/dist/
+web/coverage/
+web/test-results/
+web/playwright-report/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local tool caches (Go, npm)
+/.cache/

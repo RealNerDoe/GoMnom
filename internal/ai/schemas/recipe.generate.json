@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "recipe.generate result",
+  "type": "object",
+  "properties": {
+    "recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string",
+            "enum": [
+              "single",
+              "batch"
+            ]
+          },
+          "recipe": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "language": {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "en"
+                ]
+              },
+              "servings": {
+                "type": "integer"
+              },
+              "activeMinutes": {
+                "type": "integer"
+              },
+              "totalMinutes": {
+                "type": "integer"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "devices": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "stove",
+                    "oven",
+                    "microwave",
+                    "rice_cooker",
+                    "thermomix",
+                    "air_fryer",
+                    "pressure_cooker",
+                    "blender",
+                    "grill"
+                  ]
+                }
+              },
+              "batchSuitable": {
+                "type": "boolean"
+              },
+              "shelfLifeDays": {
+                "type": "integer"
+              },
+              "ingredients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ingredientId": {
+                      "type": "string",
+                      "description": "Required: an id from the job's catalog."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "As shown in the recipe, e.g. 'rote Linsen'."
+                    },
+                    "amount": {
+                      "type": "string",
+                      "description": "Exact decimal or fraction such as 2, 1.5 or 1/3; empty for to_taste."
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "g",
+                        "kg",
+                        "ml",
+                        "l",
+                        "tsp",
+                        "tbsp",
+                        "piece",
+                        "can",
+                        "pack",
+                        "bunch",
+                        "pinch",
+                        "to_taste"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "optional": {
+                      "type": "boolean"
+                    },
+                    "group": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ingredientId",
+                    "name",
+                    "amount",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "device": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "stove",
+                            "oven",
+                            "microwave",
+                            "rice_cooker",
+                            "thermomix",
+                            "air_fryer",
+                            "pressure_cooker",
+                            "blender",
+                            "grill"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "enum": [
+                            "tm5",
+                            "tm6",
+                            "tm7"
+                          ]
+                        },
+                        "temperatureC": {
+                          "type": "integer"
+                        },
+                        "speed": {
+                          "type": "string",
+                          "description": "Thermomix: spoon, 0.5 to 10 in steps of 0.5, or turbo"
+                        },
+                        "reverse": {
+                          "type": "boolean"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "description": "oven: top_bottom, convection, grill, steam; stove: low, medium, high; pressure_cooker: low, high; thermomix: knead, steam, high_temperature, sous_vide, fermentation"
+                        },
+                        "watts": {
+                          "type": "integer"
+                        },
+                        "seconds": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "title",
+              "language",
+              "servings",
+              "activeMinutes",
+              "totalMinutes",
+              "tags",
+              "devices",
+              "batchSuitable",
+              "shelfLifeDays",
+              "ingredients",
+              "steps"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "class",
+          "recipe"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reuse": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string",
+            "enum": [
+              "single",
+              "batch"
+            ]
+          },
+          "recipeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "recipeId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "recipes",
+    "reuse"
+  ],
+  "additionalProperties": false
+}

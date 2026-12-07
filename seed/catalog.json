@@ -1,0 +1,3609 @@
+{
+ "license": "CC0-1.0",
+ "note": "Built-in ingredient catalog of GoMnom. Weights per piece, densities and package sizes are rounded estimates.",
+ "version": 1,
+ "ingredients": [
+  {
+   "id": "onion",
+   "name": {
+    "de": "Zwiebel",
+    "en": "Onion"
+   },
+   "synonyms": [
+    "gemüsezwiebel",
+    "onions",
+    "yellow onion",
+    "zwiebeln"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "110",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "red_onion",
+   "name": {
+    "de": "Rote Zwiebel",
+    "en": "Red onion"
+   },
+   "synonyms": [
+    "red onions",
+    "rote zwiebeln"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "110",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "shallot",
+   "name": {
+    "de": "Schalotte",
+    "en": "Shallot"
+   },
+   "synonyms": [
+    "schalotten",
+    "shallots"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "30",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "spring_onion",
+   "name": {
+    "de": "Frühlingszwiebel",
+    "en": "Spring onion"
+   },
+   "synonyms": [
+    "frühlingszwiebeln",
+    "green onion",
+    "lauchzwiebel",
+    "lauchzwiebeln",
+    "scallion",
+    "scallions"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "15",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "100",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "garlic",
+   "name": {
+    "de": "Knoblauchzehe",
+    "en": "Garlic clove"
+   },
+   "synonyms": [
+    "garlic",
+    "garlic cloves",
+    "knoblauch",
+    "knoblauchzehen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "4",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "ginger",
+   "name": {
+    "de": "Ingwer",
+    "en": "Ginger"
+   },
+   "synonyms": [
+    "fresh ginger",
+    "frischer ingwer"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "carrot",
+   "name": {
+    "de": "Möhre",
+    "en": "Carrot"
+   },
+   "synonyms": [
+    "carrots",
+    "karotte",
+    "karotten",
+    "möhren"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "80",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "potato",
+   "name": {
+    "de": "Kartoffel",
+    "en": "Potato"
+   },
+   "synonyms": [
+    "festkochende kartoffeln",
+    "kartoffeln",
+    "mehligkochende kartoffeln",
+    "potatoes"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "150",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "sweet_potato",
+   "name": {
+    "de": "Süßkartoffel",
+    "en": "Sweet potato"
+   },
+   "synonyms": [
+    "sweet potatoes",
+    "süßkartoffeln"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "300",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "bell_pepper",
+   "name": {
+    "de": "Paprikaschote",
+    "en": "Bell pepper"
+   },
+   "synonyms": [
+    "bell peppers",
+    "gelbe paprika",
+    "paprika",
+    "paprikaschoten",
+    "red pepper",
+    "rote paprika"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "160",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "zucchini",
+   "name": {
+    "de": "Zucchini",
+    "en": "Zucchini"
+   },
+   "synonyms": [
+    "courgette",
+    "zucchinis"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "250",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "eggplant",
+   "name": {
+    "de": "Aubergine",
+    "en": "Eggplant"
+   },
+   "synonyms": [
+    "aubergine",
+    "auberginen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "300",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "tomato",
+   "name": {
+    "de": "Tomate",
+    "en": "Tomato"
+   },
+   "synonyms": [
+    "tomaten",
+    "tomatoes"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "100",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cherry_tomato",
+   "name": {
+    "de": "Kirschtomate",
+    "en": "Cherry tomato"
+   },
+   "synonyms": [
+    "cherry tomatoes",
+    "cocktailtomaten",
+    "kirschtomaten"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "15",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cucumber",
+   "name": {
+    "de": "Salatgurke",
+    "en": "Cucumber"
+   },
+   "synonyms": [
+    "cucumbers",
+    "gurke",
+    "gurken"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "400",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "broccoli",
+   "name": {
+    "de": "Brokkoli",
+    "en": "Broccoli"
+   },
+   "synonyms": [
+    "broccoli"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "400",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cauliflower",
+   "name": {
+    "de": "Blumenkohl",
+    "en": "Cauliflower"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "800",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "spinach",
+   "name": {
+    "de": "Spinat",
+    "en": "Spinach"
+   },
+   "synonyms": [
+    "baby spinach",
+    "babyspinat",
+    "blattspinat",
+    "frischer spinat"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "leek",
+   "name": {
+    "de": "Lauch",
+    "en": "Leek"
+   },
+   "synonyms": [
+    "lauchstange",
+    "leeks",
+    "porree"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "250",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "celery",
+   "name": {
+    "de": "Staudensellerie",
+    "en": "Celery"
+   },
+   "synonyms": [
+    "celery stalk",
+    "celery stalks",
+    "selleriestange",
+    "selleriestangen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "40",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "celery"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "celeriac",
+   "name": {
+    "de": "Knollensellerie",
+    "en": "Celeriac"
+   },
+   "synonyms": [
+    "sellerie",
+    "sellerieknolle"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "600",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "celery"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "mushroom",
+   "name": {
+    "de": "Champignons",
+    "en": "Mushrooms"
+   },
+   "synonyms": [
+    "braune champignons",
+    "champignon",
+    "mushroom",
+    "pilze"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "20",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "pumpkin",
+   "name": {
+    "de": "Hokkaido-Kürbis",
+    "en": "Hokkaido pumpkin"
+   },
+   "synonyms": [
+    "hokkaido",
+    "kürbis",
+    "pumpkin",
+    "squash"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "1000",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cabbage",
+   "name": {
+    "de": "Weißkohl",
+    "en": "White cabbage"
+   },
+   "synonyms": [
+    "cabbage",
+    "kohl",
+    "weißkraut"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "1000",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "red_cabbage",
+   "name": {
+    "de": "Rotkohl",
+    "en": "Red cabbage"
+   },
+   "synonyms": [
+    "blaukraut",
+    "rotkraut"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": "1000",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "kale",
+   "name": {
+    "de": "Grünkohl",
+    "en": "Kale"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "lettuce",
+   "name": {
+    "de": "Kopfsalat",
+    "en": "Lettuce"
+   },
+   "synonyms": [
+    "blattsalat",
+    "lettuce leaves",
+    "salat"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "300",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "avocado",
+   "name": {
+    "de": "Avocado",
+    "en": "Avocado"
+   },
+   "synonyms": [
+    "avocados"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "150",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "lemon",
+   "name": {
+    "de": "Zitrone",
+    "en": "Lemon"
+   },
+   "synonyms": [
+    "lemons",
+    "zitronen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "100",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "lime",
+   "name": {
+    "de": "Limette",
+    "en": "Lime"
+   },
+   "synonyms": [
+    "limes",
+    "limetten"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "60",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "apple",
+   "name": {
+    "de": "Apfel",
+    "en": "Apple"
+   },
+   "synonyms": [
+    "apples",
+    "äpfel"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "150",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "banana",
+   "name": {
+    "de": "Banane",
+    "en": "Banana"
+   },
+   "synonyms": [
+    "bananas",
+    "bananen"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "120",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "chili",
+   "name": {
+    "de": "Chilischote",
+    "en": "Chili pepper"
+   },
+   "synonyms": [
+    "chili",
+    "peperoni",
+    "rote chili"
+   ],
+   "dimension": "count",
+   "category": "produce",
+   "gramsPerPiece": "10",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "parsley",
+   "name": {
+    "de": "Petersilie",
+    "en": "Parsley"
+   },
+   "synonyms": [
+    "glatte petersilie",
+    "krause petersilie"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "30",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cilantro",
+   "name": {
+    "de": "Koriandergrün",
+    "en": "Cilantro"
+   },
+   "synonyms": [
+    "coriander",
+    "coriander leaves",
+    "frischer koriander",
+    "koriander"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "30",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "basil",
+   "name": {
+    "de": "Basilikum",
+    "en": "Basil"
+   },
+   "synonyms": [
+    "frisches basilikum"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "20",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "chives",
+   "name": {
+    "de": "Schnittlauch",
+    "en": "Chives"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "30",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "dill",
+   "name": {
+    "de": "Dill",
+    "en": "Dill"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "30",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "mint",
+   "name": {
+    "de": "Minze",
+    "en": "Mint"
+   },
+   "synonyms": [
+    "frische minze"
+   ],
+   "dimension": "mass",
+   "category": "produce",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "bunch",
+     "amount": "20",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "peas_frozen",
+   "name": {
+    "de": "Erbsen (TK)",
+    "en": "Peas (frozen)"
+   },
+   "synonyms": [
+    "erbsen",
+    "frozen peas",
+    "peas",
+    "tk-erbsen"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "450",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "spinach_frozen",
+   "name": {
+    "de": "Blattspinat (TK)",
+    "en": "Spinach (frozen)"
+   },
+   "synonyms": [
+    "frozen spinach",
+    "rahmspinat",
+    "tk-spinat"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "450",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "edamame",
+   "name": {
+    "de": "Edamame (TK)",
+    "en": "Edamame (frozen)"
+   },
+   "synonyms": [
+    "edamame",
+    "sojabohnen"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "400",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "soybeans"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "vegetable_mix_frozen",
+   "name": {
+    "de": "Gemüsemischung (TK)",
+    "en": "Mixed vegetables (frozen)"
+   },
+   "synonyms": [
+    "asia-gemüse",
+    "frozen vegetables",
+    "tk-gemüse"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "750",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "corn_frozen",
+   "name": {
+    "de": "Mais (TK)",
+    "en": "Sweetcorn (frozen)"
+   },
+   "synonyms": [
+    "tk-mais"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "450",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "canned_tomatoes",
+   "name": {
+    "de": "Gehackte Tomaten",
+    "en": "Chopped tomatoes"
+   },
+   "synonyms": [
+    "canned tomatoes",
+    "diced tomatoes",
+    "dosentomaten",
+    "stückige tomaten",
+    "tomaten aus der dose"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "400",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "passata",
+   "name": {
+    "de": "Passierte Tomaten",
+    "en": "Passata"
+   },
+   "synonyms": [
+    "passierte tomaten",
+    "tomatenpassata",
+    "tomato passata"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": "21/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "tomato_paste",
+   "name": {
+    "de": "Tomatenmark",
+    "en": "Tomato paste"
+   },
+   "synonyms": [
+    "tomatenmark 2-fach konzentriert",
+    "tomato puree"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "coconut_milk",
+   "name": {
+    "de": "Kokosmilch",
+    "en": "Coconut milk"
+   },
+   "synonyms": [
+    "kokosnussmilch"
+   ],
+   "dimension": "volume",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "400",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "chickpeas",
+   "name": {
+    "de": "Kichererbsen (Dose)",
+    "en": "Chickpeas (canned)"
+   },
+   "synonyms": [
+    "chickpeas",
+    "garbanzo beans",
+    "kichererbsen"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "240",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "kidney_beans",
+   "name": {
+    "de": "Kidneybohnen (Dose)",
+    "en": "Kidney beans (canned)"
+   },
+   "synonyms": [
+    "kidney beans",
+    "kidneybohnen",
+    "rote bohnen"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "white_beans",
+   "name": {
+    "de": "Weiße Bohnen (Dose)",
+    "en": "White beans (canned)"
+   },
+   "synonyms": [
+    "cannellini beans",
+    "cannellini-bohnen",
+    "weiße bohnen",
+    "white beans"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "black_beans",
+   "name": {
+    "de": "Schwarze Bohnen (Dose)",
+    "en": "Black beans (canned)"
+   },
+   "synonyms": [
+    "black beans",
+    "schwarze bohnen"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "corn_canned",
+   "name": {
+    "de": "Mais (Dose)",
+    "en": "Sweetcorn (canned)"
+   },
+   "synonyms": [
+    "corn",
+    "gemüsemais",
+    "mais",
+    "sweetcorn"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "285",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "red_lentils",
+   "name": {
+    "de": "Rote Linsen",
+    "en": "Red lentils"
+   },
+   "synonyms": [
+    "red lentils",
+    "rote linsen"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "brown_lentils",
+   "name": {
+    "de": "Tellerlinsen",
+    "en": "Brown lentils"
+   },
+   "synonyms": [
+    "berglinsen",
+    "braune linsen",
+    "green lentils",
+    "lentils",
+    "linsen"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "rice",
+   "name": {
+    "de": "Reis",
+    "en": "Rice"
+   },
+   "synonyms": [
+    "basmati rice",
+    "basmatireis",
+    "jasmine rice",
+    "jasminreis",
+    "langkornreis",
+    "long grain rice"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "risotto_rice",
+   "name": {
+    "de": "Risottoreis",
+    "en": "Risotto rice"
+   },
+   "synonyms": [
+    "arborio",
+    "arborio rice",
+    "arborioreis"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "pasta",
+   "name": {
+    "de": "Nudeln",
+    "en": "Pasta"
+   },
+   "synonyms": [
+    "farfalle",
+    "fusilli",
+    "linguine",
+    "makkaroni",
+    "noodles",
+    "pasta",
+    "penne",
+    "spaghetti"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "wholewheat_pasta",
+   "name": {
+    "de": "Vollkornnudeln",
+    "en": "Wholewheat pasta"
+   },
+   "synonyms": [
+    "vollkornpenne",
+    "vollkornspaghetti",
+    "whole wheat pasta",
+    "wholemeal pasta"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "rice_noodles",
+   "name": {
+    "de": "Reisnudeln",
+    "en": "Rice noodles"
+   },
+   "synonyms": [
+    "glasnudeln",
+    "rice vermicelli"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "couscous",
+   "name": {
+    "de": "Couscous",
+    "en": "Couscous"
+   },
+   "synonyms": [
+    "kuskus"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "7/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "bulgur",
+   "name": {
+    "de": "Bulgur",
+    "en": "Bulgur"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "7/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "quinoa",
+   "name": {
+    "de": "Quinoa",
+    "en": "Quinoa"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "polenta",
+   "name": {
+    "de": "Polenta",
+    "en": "Polenta"
+   },
+   "synonyms": [
+    "cornmeal",
+    "maisgrieß"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "7/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "oats",
+   "name": {
+    "de": "Haferflocken",
+    "en": "Rolled oats"
+   },
+   "synonyms": [
+    "hafer",
+    "oatmeal",
+    "oats"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "2/5",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "flour",
+   "name": {
+    "de": "Weizenmehl",
+    "en": "Wheat flour"
+   },
+   "synonyms": [
+    "all-purpose flour",
+    "flour",
+    "mehl",
+    "mehl type 405"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "cornstarch",
+   "name": {
+    "de": "Speisestärke",
+    "en": "Cornstarch"
+   },
+   "synonyms": [
+    "corn starch",
+    "cornflour",
+    "maisstärke",
+    "stärke"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "3/5",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "400",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "breadcrumbs",
+   "name": {
+    "de": "Paniermehl",
+    "en": "Breadcrumbs"
+   },
+   "synonyms": [
+    "panko",
+    "semmelbrösel"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "2/5",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "400",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "sugar",
+   "name": {
+    "de": "Zucker",
+    "en": "Sugar"
+   },
+   "synonyms": [
+    "brauner zucker",
+    "brown sugar",
+    "rohrzucker"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "17/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "peanut_butter",
+   "name": {
+    "de": "Erdnussbutter",
+    "en": "Peanut butter"
+   },
+   "synonyms": [
+    "erdnussmus",
+    "peanut paste"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "350",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "peanuts"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "peanuts",
+   "name": {
+    "de": "Erdnüsse",
+    "en": "Peanuts"
+   },
+   "synonyms": [
+    "geröstete erdnüsse",
+    "roasted peanuts"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "peanuts"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "walnuts",
+   "name": {
+    "de": "Walnüsse",
+    "en": "Walnuts"
+   },
+   "synonyms": [
+    "walnusskerne",
+    "walnut"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "nuts"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cashews",
+   "name": {
+    "de": "Cashewkerne",
+    "en": "Cashews"
+   },
+   "synonyms": [
+    "cashew nuts",
+    "cashewnüsse",
+    "cashews"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "nuts"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "almonds",
+   "name": {
+    "de": "Mandeln",
+    "en": "Almonds"
+   },
+   "synonyms": [
+    "flaked almonds",
+    "gemahlene mandeln",
+    "ground almonds",
+    "mandelblättchen"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "nuts"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "pine_nuts",
+   "name": {
+    "de": "Pinienkerne",
+    "en": "Pine nuts"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "50",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "sesame_seeds",
+   "name": {
+    "de": "Sesam",
+    "en": "Sesame seeds"
+   },
+   "synonyms": [
+    "sesame",
+    "sesamsaat"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "3/5",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "sesame"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "sunflower_seeds",
+   "name": {
+    "de": "Sonnenblumenkerne",
+    "en": "Sunflower seeds"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "raisins",
+   "name": {
+    "de": "Rosinen",
+    "en": "Raisins"
+   },
+   "synonyms": [
+    "sultaninen"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "sulphites"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "tofu",
+   "name": {
+    "de": "Tofu",
+    "en": "Tofu"
+   },
+   "synonyms": [
+    "fester tofu",
+    "firm tofu",
+    "tofu natur"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "soybeans"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "smoked_tofu",
+   "name": {
+    "de": "Räuchertofu",
+    "en": "Smoked tofu"
+   },
+   "synonyms": [
+    "geräucherter tofu"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "soybeans"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "tempeh",
+   "name": {
+    "de": "Tempeh",
+    "en": "Tempeh"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "soybeans"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "milk",
+   "name": {
+    "de": "Milch",
+    "en": "Milk"
+   },
+   "synonyms": [
+    "fettarme milch",
+    "vollmilch",
+    "whole milk"
+   ],
+   "dimension": "volume",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "103/100",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "oat_drink",
+   "name": {
+    "de": "Haferdrink",
+    "en": "Oat drink"
+   },
+   "synonyms": [
+    "hafermilch",
+    "oat milk"
+   ],
+   "dimension": "volume",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "soy_drink",
+   "name": {
+    "de": "Sojadrink",
+    "en": "Soy drink"
+   },
+   "synonyms": [
+    "sojamilch",
+    "soy milk"
+   ],
+   "dimension": "volume",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "soybeans"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cream",
+   "name": {
+    "de": "Sahne",
+    "en": "Cream"
+   },
+   "synonyms": [
+    "heavy cream",
+    "kochsahne",
+    "schlagobers",
+    "schlagsahne",
+    "whipping cream"
+   ],
+   "dimension": "volume",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "creme_fraiche",
+   "name": {
+    "de": "Crème fraîche",
+    "en": "Crème fraîche"
+   },
+   "synonyms": [
+    "creme fraiche",
+    "crème légère"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "sour_cream",
+   "name": {
+    "de": "Schmand",
+    "en": "Sour cream"
+   },
+   "synonyms": [
+    "sauerrahm",
+    "saure sahne"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "yogurt",
+   "name": {
+    "de": "Naturjoghurt",
+    "en": "Plain yogurt"
+   },
+   "synonyms": [
+    "greek yogurt",
+    "griechischer joghurt",
+    "joghurt",
+    "yoghurt"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "21/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "quark",
+   "name": {
+    "de": "Magerquark",
+    "en": "Quark"
+   },
+   "synonyms": [
+    "quark",
+    "speisequark"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "butter",
+   "name": {
+    "de": "Butter",
+    "en": "Butter"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": "91/100",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "parmesan",
+   "name": {
+    "de": "Parmesan",
+    "en": "Parmesan"
+   },
+   "synonyms": [
+    "grana padano",
+    "parmigiano",
+    "parmigiano reggiano"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "100",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "hard_cheese_veg",
+   "name": {
+    "de": "Hartkäse (vegetarisch)",
+    "en": "Hard cheese (vegetarian)"
+   },
+   "synonyms": [
+    "hartkäse",
+    "pecorino style cheese",
+    "vegetarian hard cheese",
+    "vegetarischer hartkäse"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "100",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "grated_cheese",
+   "name": {
+    "de": "Reibekäse",
+    "en": "Grated cheese"
+   },
+   "synonyms": [
+    "emmentaler gerieben",
+    "geriebener käse",
+    "gouda gerieben",
+    "grated gouda",
+    "shredded cheese"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "mozzarella",
+   "name": {
+    "de": "Mozzarella",
+    "en": "Mozzarella"
+   },
+   "synonyms": [
+    "büffelmozzarella"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "125",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "feta",
+   "name": {
+    "de": "Feta",
+    "en": "Feta"
+   },
+   "synonyms": [
+    "feta cheese",
+    "hirtenkäse",
+    "schafskäse"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "halloumi",
+   "name": {
+    "de": "Halloumi",
+    "en": "Halloumi"
+   },
+   "synonyms": [
+    "grillkäse"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "225",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "cream_cheese",
+   "name": {
+    "de": "Frischkäse",
+    "en": "Cream cheese"
+   },
+   "synonyms": [
+    "doppelrahmfrischkäse"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "ricotta",
+   "name": {
+    "de": "Ricotta",
+    "en": "Ricotta"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "eggs",
+   "name": {
+    "de": "Ei",
+    "en": "Egg"
+   },
+   "synonyms": [
+    "egg",
+    "eggs",
+    "eier"
+   ],
+   "dimension": "count",
+   "category": "chilled",
+   "gramsPerPiece": "60",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "6",
+     "contentUnit": "piece"
+    }
+   ],
+   "allergens": [
+    "eggs"
+   ],
+   "excludesDiets": [
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "bread",
+   "name": {
+    "de": "Brot",
+    "en": "Bread"
+   },
+   "synonyms": [
+    "baguette",
+    "mischbrot",
+    "vollkornbrot"
+   ],
+   "dimension": "mass",
+   "category": "bakery",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "tortilla",
+   "name": {
+    "de": "Weizentortilla",
+    "en": "Wheat tortilla"
+   },
+   "synonyms": [
+    "tortilla",
+    "tortillas",
+    "wrap",
+    "wraps"
+   ],
+   "dimension": "count",
+   "category": "bakery",
+   "gramsPerPiece": "40",
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "8",
+     "contentUnit": "piece"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "flatbread",
+   "name": {
+    "de": "Fladenbrot",
+    "en": "Flatbread"
+   },
+   "synonyms": [
+    "naan",
+    "pita",
+    "pita bread",
+    "pitabrot"
+   ],
+   "dimension": "count",
+   "category": "bakery",
+   "gramsPerPiece": "150",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "puff_pastry",
+   "name": {
+    "de": "Blätterteig",
+    "en": "Puff pastry"
+   },
+   "synonyms": [
+    "blätterteig aus dem kühlregal"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "275",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "gluten"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "olive_oil",
+   "name": {
+    "de": "Olivenöl",
+    "en": "Olive oil"
+   },
+   "synonyms": [
+    "extra virgin olive oil",
+    "natives olivenöl"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "vegetable_oil",
+   "name": {
+    "de": "Rapsöl",
+    "en": "Vegetable oil"
+   },
+   "synonyms": [
+    "neutrales öl",
+    "oil",
+    "pflanzenöl",
+    "rapeseed oil",
+    "sonnenblumenöl",
+    "sunflower oil",
+    "öl"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "sesame_oil",
+   "name": {
+    "de": "Sesamöl",
+    "en": "Sesame oil"
+   },
+   "synonyms": [
+    "geröstetes sesamöl",
+    "toasted sesame oil"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "sesame"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "vinegar",
+   "name": {
+    "de": "Weißweinessig",
+    "en": "White wine vinegar"
+   },
+   "synonyms": [
+    "apfelessig",
+    "cider vinegar",
+    "essig",
+    "vinegar"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "sulphites"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "balsamic",
+   "name": {
+    "de": "Aceto balsamico",
+    "en": "Balsamic vinegar"
+   },
+   "synonyms": [
+    "balsamessig",
+    "balsamico"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "27/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "sulphites"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "soy_sauce",
+   "name": {
+    "de": "Sojasauce",
+    "en": "Soy sauce"
+   },
+   "synonyms": [
+    "shoyu",
+    "sojasoße",
+    "soy"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "gluten",
+    "soybeans"
+   ],
+   "excludesDiets": [
+    "gluten_free"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "vegetable_broth",
+   "name": {
+    "de": "Gemüsebrühe",
+    "en": "Vegetable broth"
+   },
+   "synonyms": [
+    "brühe",
+    "gemüsebrühe (zubereitet)",
+    "gemüsefond",
+    "stock",
+    "vegetable stock"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "1000",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "celery"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "mustard",
+   "name": {
+    "de": "Senf",
+    "en": "Mustard"
+   },
+   "synonyms": [
+    "dijon mustard",
+    "dijonsenf",
+    "mittelscharfer senf"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "mustard"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "mayonnaise",
+   "name": {
+    "de": "Mayonnaise",
+    "en": "Mayonnaise"
+   },
+   "synonyms": [
+    "mayo"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [
+    "eggs",
+    "mustard"
+   ],
+   "excludesDiets": [
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "ketchup",
+   "name": {
+    "de": "Ketchup",
+    "en": "Ketchup"
+   },
+   "synonyms": [
+    "tomatenketchup"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/20",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "honey",
+   "name": {
+    "de": "Honig",
+    "en": "Honey"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "7/5",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "maple_syrup",
+   "name": {
+    "de": "Ahornsirup",
+    "en": "Maple syrup"
+   },
+   "synonyms": [],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "33/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "250",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "lemon_juice",
+   "name": {
+    "de": "Zitronensaft",
+    "en": "Lemon juice"
+   },
+   "synonyms": [
+    "saft einer zitrone"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "tahini",
+   "name": {
+    "de": "Tahini",
+    "en": "Tahini"
+   },
+   "synonyms": [
+    "sesame paste",
+    "sesammus",
+    "tahin"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "300",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "sesame"
+   ],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "curry_paste_vegan",
+   "name": {
+    "de": "Rote Currypaste (vegan)",
+    "en": "Red curry paste (vegan)"
+   },
+   "synonyms": [
+    "curry paste",
+    "currypaste",
+    "red curry paste",
+    "rote currypaste"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "100",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "pesto_veg",
+   "name": {
+    "de": "Pesto (vegetarisch)",
+    "en": "Pesto (vegetarian)"
+   },
+   "synonyms": [
+    "basilikumpesto",
+    "pesto",
+    "pesto genovese"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "23/25",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "190",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "milk",
+    "nuts"
+   ],
+   "excludesDiets": [
+    "lactose_free",
+    "vegan"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "sriracha",
+   "name": {
+    "de": "Sriracha",
+    "en": "Sriracha"
+   },
+   "synonyms": [
+    "chili sauce",
+    "chilisauce",
+    "hot sauce"
+   ],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "11/10",
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "200",
+     "contentUnit": "ml"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "salt",
+   "name": {
+    "de": "Salz",
+    "en": "Salt"
+   },
+   "synonyms": [
+    "meersalz",
+    "sea salt"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "6/5",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "pepper",
+   "name": {
+    "de": "Pfeffer",
+    "en": "Black pepper"
+   },
+   "synonyms": [
+    "pepper",
+    "schwarzer pfeffer"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "paprika_powder",
+   "name": {
+    "de": "Paprikapulver",
+    "en": "Paprika"
+   },
+   "synonyms": [
+    "paprika edelsüß",
+    "paprikapulver edelsüß",
+    "sweet paprika"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "smoked_paprika",
+   "name": {
+    "de": "Geräuchertes Paprikapulver",
+    "en": "Smoked paprika"
+   },
+   "synonyms": [
+    "paprika geräuchert",
+    "pimentón de la vera"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cumin",
+   "name": {
+    "de": "Kreuzkümmel",
+    "en": "Cumin"
+   },
+   "synonyms": [
+    "cumin",
+    "gemahlener kreuzkümmel",
+    "ground cumin"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "curry_powder",
+   "name": {
+    "de": "Currypulver",
+    "en": "Curry powder"
+   },
+   "synonyms": [
+    "curry"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "turmeric",
+   "name": {
+    "de": "Kurkuma",
+    "en": "Turmeric"
+   },
+   "synonyms": [
+    "gelbwurz"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "cinnamon",
+   "name": {
+    "de": "Zimt",
+    "en": "Cinnamon"
+   },
+   "synonyms": [
+    "gemahlener zimt"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "chili_flakes",
+   "name": {
+    "de": "Chiliflocken",
+    "en": "Chili flakes"
+   },
+   "synonyms": [
+    "cayenne",
+    "cayennepfeffer",
+    "chili powder",
+    "chilipulver",
+    "red pepper flakes"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "oregano",
+   "name": {
+    "de": "Oregano",
+    "en": "Oregano"
+   },
+   "synonyms": [
+    "dried oregano",
+    "getrockneter oregano"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "thyme",
+   "name": {
+    "de": "Thymian",
+    "en": "Thyme"
+   },
+   "synonyms": [
+    "dried thyme",
+    "getrockneter thymian"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "italian_herbs",
+   "name": {
+    "de": "Italienische Kräuter",
+    "en": "Italian herbs"
+   },
+   "synonyms": [
+    "herbes de provence",
+    "italian seasoning",
+    "kräuter der provence"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "garam_masala",
+   "name": {
+    "de": "Garam Masala",
+    "en": "Garam masala"
+   },
+   "synonyms": [],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "coriander_ground",
+   "name": {
+    "de": "Gemahlener Koriander",
+    "en": "Ground coriander"
+   },
+   "synonyms": [
+    "koriander gemahlen"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "nutmeg",
+   "name": {
+    "de": "Muskatnuss",
+    "en": "Nutmeg"
+   },
+   "synonyms": [
+    "geriebene muskatnuss",
+    "muskat"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "garlic_powder",
+   "name": {
+    "de": "Knoblauchpulver",
+    "en": "Garlic powder"
+   },
+   "synonyms": [
+    "knoblauchgranulat"
+   ],
+   "dimension": "mass",
+   "category": "spices",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1/2",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "bay_leaf",
+   "name": {
+    "de": "Lorbeerblatt",
+    "en": "Bay leaf"
+   },
+   "synonyms": [
+    "bay leaves",
+    "lorbeerblätter"
+   ],
+   "dimension": "count",
+   "category": "spices",
+   "gramsPerPiece": "1/5",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": true
+  },
+  {
+   "id": "chicken_breast",
+   "name": {
+    "de": "Hähnchenbrustfilet",
+    "en": "Chicken breast"
+   },
+   "synonyms": [
+    "chicken",
+    "hähnchen",
+    "hähnchenbrust",
+    "hühnchen"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": "200",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [
+    "pescatarian",
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "ground_beef",
+   "name": {
+    "de": "Rinderhackfleisch",
+    "en": "Ground beef"
+   },
+   "synonyms": [
+    "hackfleisch",
+    "mince",
+    "minced beef",
+    "rinderhack"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "500",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [
+    "pescatarian",
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "bacon",
+   "name": {
+    "de": "Speck",
+    "en": "Bacon"
+   },
+   "synonyms": [
+    "bacon",
+    "pancetta",
+    "speckwürfel"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "pack",
+     "amount": "125",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [],
+   "excludesDiets": [
+    "pescatarian",
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "gelatin",
+   "name": {
+    "de": "Gelatine",
+    "en": "Gelatin"
+   },
+   "synonyms": [
+    "blattgelatine",
+    "gelatine"
+   ],
+   "dimension": "mass",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [
+    "pescatarian",
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "salmon",
+   "name": {
+    "de": "Lachsfilet",
+    "en": "Salmon fillet"
+   },
+   "synonyms": [
+    "lachs",
+    "salmon"
+   ],
+   "dimension": "mass",
+   "category": "chilled",
+   "gramsPerPiece": "125",
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "fish"
+   ],
+   "excludesDiets": [
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "tuna_canned",
+   "name": {
+    "de": "Thunfisch (Dose)",
+    "en": "Tuna (canned)"
+   },
+   "synonyms": [
+    "thunfisch",
+    "tuna"
+   ],
+   "dimension": "mass",
+   "category": "canned",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [
+    {
+     "unit": "can",
+     "amount": "150",
+     "contentUnit": "g"
+    }
+   ],
+   "allergens": [
+    "fish"
+   ],
+   "excludesDiets": [
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "shrimp",
+   "name": {
+    "de": "Garnelen",
+    "en": "Shrimp"
+   },
+   "synonyms": [
+    "krabben",
+    "prawns",
+    "shrimps"
+   ],
+   "dimension": "mass",
+   "category": "frozen",
+   "gramsPerPiece": null,
+   "densityGPerMl": null,
+   "packages": [],
+   "allergens": [
+    "crustaceans"
+   ],
+   "excludesDiets": [
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "fish_sauce",
+   "name": {
+    "de": "Fischsauce",
+    "en": "Fish sauce"
+   },
+   "synonyms": [],
+   "dimension": "volume",
+   "category": "dry",
+   "gramsPerPiece": null,
+   "densityGPerMl": "6/5",
+   "packages": [],
+   "allergens": [
+    "fish"
+   ],
+   "excludesDiets": [
+    "vegan",
+    "vegetarian"
+   ],
+   "purchased": true
+  },
+  {
+   "id": "water",
+   "name": {
+    "de": "Wasser",
+    "en": "Water"
+   },
+   "synonyms": [
+    "heißes wasser",
+    "kaltes wasser"
+   ],
+   "dimension": "volume",
+   "category": "other",
+   "gramsPerPiece": null,
+   "densityGPerMl": "1",
+   "packages": [],
+   "allergens": [],
+   "excludesDiets": [],
+   "purchased": false
+  }
+ ]
+}

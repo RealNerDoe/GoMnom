@@ -1,0 +1,21 @@
+# Only what the Dockerfile copies explicitly is needed.
+.git
+.github
+.idea
+.vscode
+.cache
+.env
+.env.*
+*.db
+*.db-*
+data
+volumes
+backup
+docs
+scripts
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+Projektplan.md
+Umsetzungsplan.md

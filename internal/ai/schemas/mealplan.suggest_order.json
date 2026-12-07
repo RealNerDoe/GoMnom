@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mealplan.suggest_order result",
+  "type": "object",
+  "properties": {
+    "assignment": {
+      "type": "object",
+      "description": "Slot index (as a string) to dish id, for every slot.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "reason": {
+      "type": "string",
+      "description": "One or two sentences why this order is better."
+    }
+  },
+  "required": [
+    "assignment",
+    "reason"
+  ],
+  "additionalProperties": false
+}

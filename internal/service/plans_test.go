@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: MPL-2.0
+
+package service
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/RealNerDoe/GoMnom/internal/household"
+	"github.com/RealNerDoe/GoMnom/internal/selection"
+	"github.com/RealNerDoe/GoMnom/internal/storage"
+)
+
+func (e *cycleEnv) publish() {
+	e.t.Helper()
+	e.tick(at(2026, 12, 6, 9, 0))
+	e.voteAll(week, selection.Like)
+	e.tick(at(2026, 12, 8, 18, 0))
+	// Two members vote equally: lottery, no runoff.
+	if c := e.cycle(week); c.Status != storage.CyclePublished {
+		e.t.Fatalf("status %s (%s)", c.Status, c.Attention)
+	}
+}
+
+func (e *cycleEnv) plan(version int) PlanView {
+	e.t.Helper()
+	v, err := e.svc.MealPlan(e.ctx, UserActor(e.members[0]), e.hh, week, version)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return v
+}
+
+func TestPlanAtPublish(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	v := e.plan(0)
+	if v.Plan.Version != 1 || v.Plan.Reason != PlanPublished || len(v.Content.Meals) != 7 || len(v.Content.Cookings) != 5 {
+		t.Fatalf("plan: %+v", v.Plan)
+	}
+	if v.Content.Dates[0] != "2026-12-14" || v.Content.Dates[6] != "2026-12-20" {
+		t.Fatalf("dates: %v", v.Content.Dates)
+	}
+	for _, ck := range v.Content.Cookings {
+		want := 2 * ck.Slot.MealsCovered
+		if ck.Servings != want {
+			t.Fatalf("%s: %d servings, want %d", ck.Dish.Title, ck.Servings, want)
+		}
+		if ck.Slot.MealsCovered > 1 && len(v.Content.Hints[ck.Dish.ID]) == 0 {
+			t.Fatalf("leftovers of %s without food safety hints", ck.Dish.Title)
+		}
+	}
+	// The stored version cannot be changed.
+	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE meal_plans SET reason = 'change'`); err == nil {
+		t.Fatal("plan version was changed")
+	}
+}
+
+func TestAbsenceAdjustsPortions(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	before := e.plan(0)
+	e.clock.Set(at(2026, 12, 10, 12, 0))
+	if err := e.svc.SetAbsence(e.ctx, e.members[1], e.hh, "2026-12-15", true); err != nil { // Tuesday
+		t.Fatal(err)
+	}
+	after := e.plan(0)
+	if after.Plan.Version != 2 || after.Plan.Reason != PlanAbsence || after.Content.Eaters[1] != 1 || len(after.Content.Absent[1]) != 1 {
+		t.Fatalf("after absence: v%d %s eaters %v", after.Plan.Version, after.Plan.Reason, after.Content.Eaters)
+	}
+	// Dishes stay where they were; only the Monday batch shrinks to 3.
+	if currentAssignmentString(before.Content) != currentAssignmentString(after.Content) {
+		t.Fatal("absence moved dishes")
+	}
+	if after.Content.Cookings[0].Servings != 3 {
+		t.Fatalf("Monday batch servings %d", after.Content.Cookings[0].Servings)
+	}
+	var verr *ValidationError
+	if err := e.svc.SetAbsence(e.ctx, e.members[1], e.hh, "2026-12-01", true); !errors.As(err, &verr) {
+		t.Fatalf("absence in the past: %v", err)
+	}
+	if list, err := e.svc.Absences(e.ctx, e.members[0], e.hh, "2026-12-14", "2026-12-20"); err != nil || len(list) != 1 {
+		t.Fatalf("absences: %v %v", list, err)
+	}
+	if n := e.outbox("plan.changed"); n != 1 {
+		t.Fatalf("plan.changed events: %d", n)
+	}
+}
+
+func currentAssignmentString(sp StoredPlan) string {
+	b, _ := json.Marshal(currentAssignment(sp))
+	return string(b)
+}
+
+func TestChangePlan(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	v := e.plan(0)
+	var batch []string
+	for _, ck := range v.Content.Cookings {
+		if ck.Slot.Class == "batch" {
+			batch = append(batch, ck.Dish.ID)
+		}
+	}
+	// Swap the two batch dishes: Monday's goes to Thursday.
+	swap := map[int]string{0: batch[1], 2: batch[0]}
+	if _, err := e.svc.ChangePlan(e.ctx, e.members[1], e.hh, week, Precondition{Version: 1}, swap); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("member changes the plan: %v", err)
+	}
+	if _, err := e.svc.ChangePlan(e.ctx, e.members[0], e.hh, week, Precondition{Version: 7}, swap); !errors.Is(err, ErrVersionMismatch) {
+		t.Fatalf("stale version: %v", err)
+	}
+	got, err := e.svc.ChangePlan(e.ctx, e.members[0], e.hh, week, Precondition{Version: 1}, swap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Plan.Version != 2 || got.Plan.Reason != PlanChange || currentAssignment(got.Content)[0] != batch[1] || len(got.Versions) != 2 {
+		t.Fatalf("changed plan: %+v", got.Plan)
+	}
+	// The first version stays readable.
+	if old := e.plan(1); currentAssignment(old.Content)[0] != batch[0] {
+		t.Fatal("version 1 changed")
+	}
+	// A single dish cannot go to a batch slot.
+	var verr *ValidationError
+	if _, err := e.svc.ChangePlan(e.ctx, e.members[0], e.hh, week, Precondition{Any: true}, map[int]string{0: currentAssignment(got.Content)[1]}); !errors.As(err, &verr) {
+		t.Fatalf("wrong class: %v", err)
+	}
+}
+
+func TestUnsolvablePlanNeedsAttention(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.tick(at(2026, 12, 6, 9, 0))
+	e.voteAll(week, selection.Like)
+	// After the vote opened, the stove becomes unavailable on both batch days.
+	h, _ := storage.GetHousehold(e.ctx, e.db.R, e.hh)
+	var p household.Profile
+	_ = json.Unmarshal(h.Profile, &p)
+	p.Days = map[string]household.DayRules{"monday": {UnavailableDevices: []string{"stove"}}, "thursday": {UnavailableDevices: []string{"stove"}}}
+	h.Profile, _ = json.Marshal(p)
+	if _, err := storage.UpdateHousehold(e.ctx, e.db.W, h, h.Version, e.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(at(2026, 12, 8, 18, 0))
+	c := e.cycle(week)
+	if c.Status != storage.CycleNeedsAttention || c.Attention != AttentionPlanUnsolvable {
+		t.Fatalf("status %s %s", c.Status, c.Attention)
+	}
+	if _, err := e.svc.MealPlan(e.ctx, UserActor(e.members[0]), e.hh, week, 0); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("no plan may exist: %v", err)
+	}
+	// Overriding with the same winners does not help: it is explained.
+	v := e.view(e.members[0], week)
+	winners := map[string][]string{}
+	for class, d := range v.Decisions {
+		winners[class] = d.Winners
+	}
+	var verr *ValidationError
+	if _, err := e.svc.OverrideWinners(e.ctx, e.members[0], e.hh, week, winners, "trotzdem"); !errors.As(err, &verr) {
+		t.Fatalf("override into an unsolvable plan: %v", err)
+	}
+}

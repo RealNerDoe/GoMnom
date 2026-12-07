@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Server code generation for internal/httpapi (run: make generate).
+package: httpapi
+output: api.gen.go # relative to internal/httpapi, where go generate runs
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: true

@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+#   docker compose up -d                      # GoMnom only (port 8080 on localhost)
+#   docker compose --profile proxy up -d      # plus Caddy with automatic HTTPS
+#   docker compose --profile dev up -d        # plus Mailpit catching e-mail (UI on port 8025)
+#
+# Settings come from .env (see .env.example). Data lives in ./volumes.
+
+services:
+  gomnom:
+    image: ${GOMNOM_IMAGE:-ghcr.io/realnerdoe/gomnom:edge}
+    build: .
+    restart: unless-stopped
+    user: "${GOMNOM_UID:-1000}:${GOMNOM_GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GOMNOM_DB_PATH: /data/gomnom.db
+      GOMNOM_ENV_FILE: /dev/null
+      # Caddy's address range inside the compose network.
+      GOMNOM_TRUSTED_PROXIES: ${GOMNOM_TRUSTED_PROXIES:-172.16.0.0/12}
+    volumes:
+      - ./volumes/gomnom:/data
+    # Reachable from the host for local use and for a proxy outside compose;
+    # not exposed to other machines.
+    ports:
+      - "127.0.0.1:${GOMNOM_HOST_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  caddy:
+    image: caddy:2.10.2
+    profiles: [proxy]
+    restart: unless-stopped
+    depends_on: [gomnom]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      GOMNOM_DOMAIN: ${GOMNOM_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./volumes/caddy/data:/data
+      - ./volumes/caddy/config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Development only: catches all e-mail. Set in .env:
+  # GOMNOM_SMTP_HOST=mailpit, GOMNOM_SMTP_PORT=1025, GOMNOM_SMTP_TLS=none,
+  # GOMNOM_SMTP_FROM=GoMnom <gomnom@localhost>
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: [dev]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+# Reverse proxy for GoMnom with automatic HTTPS (Let's Encrypt).
+# Ports 80/443 of this host must be reachable for the ACME challenge.
+# GOMNOM_DOMAIN defaults to localhost (self-signed) when unset.
+{$GOMNOM_DOMAIN} {
+	encode zstd gzip
+	# The metrics listener is never proxied; /metrics does not exist on :8080.
+	reverse_proxy gomnom:8080 {
+		# Server-sent events must not be buffered.
+		flush_interval -1
+	}
+}

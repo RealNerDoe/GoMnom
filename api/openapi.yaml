@@ -1,0 +1,6440 @@
+# SPDX-License-Identifier: MPL-2.0
+openapi: 3.1.0
+info:
+  title: GoMnom API
+  version: 0.20.0
+  summary: Self-hosted, collaborative meal planning.
+  description: |
+    The REST API is the binding contract of GoMnom. The PWA uses only this API.
+
+    Conventions:
+    - JSON request and response bodies; errors use RFC 9457 Problem Details
+      (`application/problem+json`).
+    - Instants are RFC 3339 in UTC; local calendar days are ISO dates.
+    - IDs are opaque strings.
+    - Lists use cursor pagination (`cursor`, `limit`, `nextCursor`).
+    - Write operations that are marked so accept an `Idempotency-Key` header;
+      a retry with the same key and body returns the stored response,
+      a different body returns 422.
+    - Updates of versioned resources require `If-Match` with the current ETag
+      (412 on mismatch, 428 when missing).
+    - Every response carries `X-Request-ID`.
+
+    Authentication: browsers use the session cookie set by a login endpoint.
+    Every request with an unsafe method (POST, PUT, PATCH, DELETE) that is
+    authenticated by the cookie must send the session's CSRF token in the
+    `X-CSRF-Token` header (returned by `GET /me` and the login endpoints) and
+    must come from the same origin.
+
+    Service accounts (agents, integrations) authenticate with
+    `Authorization: Bearer gmn_…`. A request with that header never uses
+    cookies and needs no CSRF token. A token works only for its own
+    household and only on operations whose description names one of its
+    scopes ("Bearer scope: …"); everything else answers 403.
+
+    Status codes: 400 malformed request, 401 not signed in, 403 signed in but
+    not allowed, 404 unknown or not visible (also for households the caller
+    is not a member of), 409 conflict, 412/428 version checks, 422 validation,
+    413 request body too large (1 MiB, 4 MiB for recipe imports), 429 rate
+    limited (see `Retry-After`).
+  license:
+    name: MPL-2.0
+    identifier: MPL-2.0
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: system
+    description: Service metadata.
+  - name: auth
+    description: Sign-in and sessions.
+  - name: account
+    description: The signed-in user.
+  - name: households
+    description: Households, profiles and members.
+  - name: integrations
+    description: Service accounts for agents and other integrations.
+  - name: ingredients
+    description: Ingredient catalog and matching of ingredient texts.
+  - name: recipes
+    description: Recipe archive with immutable versions, favorites and recurring dishes.
+  - name: prices
+    description: Household prices, nutrition data and recipe estimates.
+  - name: cycles
+    description: The weekly planning cycle and its vote.
+  - name: plans
+    description: Meal plans with versions, absences and the calendar feed.
+  - name: shopping
+    description: Shopping list, pantry, costs and live changes.
+  - name: ratings
+    description: |
+      Ratings after eating, preferences and recommendation settings. A
+      member sees their own ratings in detail; the household only sees
+      aggregates. Feedback never changes allergies or other hard rules.
+  - name: notifications
+    description: |
+      Web Push and e-mail. Members manage their devices, e-mail and quiet
+      hours; owners and admins choose channels and audience per event.
+      Messages carry week and deadline only, never preferences or tokens.
+  - name: ai
+    description: |
+      AI jobs. A local agent (service account with `jobs:claim` and
+      `jobs:complete`) or the internal provider worker produces recipe
+      proposals, plan orders and ingredient mappings. Results are untrusted:
+      the core validates every one of them and owns all decisions.
+paths:
+  /system/info:
+    get:
+      operationId: getSystemInfo
+      security: [] # public, no authentication
+      tags: [system]
+      summary: Version and capabilities of this instance.
+      responses:
+        "200":
+          description: Instance information.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemInfo"
+        default:
+          $ref: "#/components/responses/Problem"
+  /openapi.yaml:
+    get:
+      operationId: getOpenAPISpec
+      security: [] # public, no authentication
+      tags: [system]
+      summary: This API description.
+      responses:
+        "200":
+          description: The OpenAPI document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/password-login:
+    post:
+      operationId: passwordLogin
+      security: [] # this endpoint creates the session
+      tags: [auth]
+      summary: Sign in with e-mail and password.
+      description: |
+        Sets the session cookie. Wrong e-mail and wrong password are not
+        distinguished. Attempts are rate limited per client address and per
+        account (429 with `Retry-After`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLogin"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/methods:
+    get:
+      operationId: getAuthMethods
+      security: []
+      tags: [auth]
+      summary: Sign-in methods offered by this instance.
+      responses:
+        "200":
+          description: Methods.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/oidc/start:
+    post:
+      operationId: startOIDCLogin
+      security: []
+      tags: [auth]
+      summary: Start a sign-in with the configured OpenID Connect provider.
+      description: |
+        Returns the provider URL to navigate to and sets a short-lived cookie
+        that binds the request to this browser. Only identities linked under
+        Account can sign in; accounts are never matched by e-mail address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCStart"
+      responses:
+        "200":
+          description: Redirect target.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedirectURL"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/oidc/callback:
+    get:
+      operationId: oidcCallback
+      security: []
+      tags: [auth]
+      summary: Redirect target of the identity provider (browser navigation).
+      description: |
+        Always answers with a redirect into the PWA: the requested page after a
+        sign-in, `/account?oidc=linked` after linking, or `/login?oidc=<reason>` /
+        `/account?oidc=<reason>` with reason `unlinked`, `taken`, `unavailable` or `failed`.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 2048
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "302":
+          description: Redirect into the PWA.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/passkey-login/options:
+    post:
+      operationId: beginPasskeyLogin
+      security: []
+      tags: [auth]
+      summary: Start a passkey sign-in (no e-mail needed).
+      description: |
+        Returns a ceremony ID and the options for `navigator.credentials.get()`
+        (WebAuthn JSON encoding, base64url). The ceremony expires after five
+        minutes and can be completed once.
+      responses:
+        "200":
+          description: Ceremony started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAuthnCeremony"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/passkey-login:
+    post:
+      operationId: passkeyLogin
+      security: []
+      tags: [auth]
+      summary: Finish a passkey sign-in.
+      description: Sets the session cookie. A failed verification answers 401 `passkey-failed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAuthnResult"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/recovery-login:
+    post:
+      operationId: recoveryLogin
+      security: []
+      tags: [auth]
+      summary: Sign in with a one-time recovery code.
+      description: The code is used up. Rate limited like the password sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoveryLogin"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/reauthenticate:
+    post:
+      operationId: reauthenticate
+      tags: [auth]
+      summary: Confirm the password for sensitive actions.
+      description: |
+        Adding or removing passkeys and creating recovery codes require a
+        sign-in within the last ten minutes (403 `reauthentication-required`).
+        This endpoint refreshes that time with the password; a passkey sign-in
+        does the same.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reauthenticate"
+      responses:
+        "204":
+          description: Confirmed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /invitations/preview:
+    post:
+      operationId: previewInvitation
+      security: []
+      tags: [households]
+      summary: Show the household behind an invitation token.
+      description: The token is sent in the body, never in the URL. Unknown, used, revoked or expired tokens answer 410 `invitation-invalid`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+      responses:
+        "200":
+          description: Valid invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /invitations/accept:
+    post:
+      operationId: acceptInvitation
+      tags: [households]
+      summary: Join the household as the signed-in user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+      responses:
+        "200":
+          description: Joined; the updated account including the new household.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /invitations/register:
+    post:
+      operationId: registerWithInvitation
+      security: []
+      tags: [households]
+      summary: Create an account through an invitation and sign in.
+      description: The only way to create an account besides the CLI. The invitation is used up.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRegistration"
+      responses:
+        "200":
+          description: Account created and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: End the current session.
+      description: Clears the session cookie and asks the browser to clear cached data (`Clear-Site-Data`).
+      responses:
+        "204":
+          description: Signed out.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [account]
+      summary: The signed-in user, their households and the CSRF token.
+      responses:
+        "200":
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateMe
+      tags: [account]
+      summary: Change display name or language.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeUpdate"
+      responses:
+        "200":
+          description: Updated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMe
+      tags: [account]
+      summary: Delete my account (recent sign-in required).
+      description: |
+        Deletes the account with everything personal: memberships, votes,
+        ratings, preferences, devices, sessions. Households where I am the
+        only member are deleted too; where I am the last owner and others
+        remain, 409 asks to hand over ownership first. Shared content
+        (recipes, plans) stays with the household.
+      responses:
+        "204":
+          description: Deleted and signed out.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/export:
+    get:
+      operationId: exportMe
+      tags: [account]
+      summary: Everything stored about me, as one JSON document (no secrets).
+      responses:
+        "200":
+          description: Export.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/password:
+    put:
+      operationId: changePassword
+      tags: [account]
+      summary: Change the password.
+      description: >-
+        Requires the current password (rate limited per account); accounts without a password need a recent
+        sign-in to set one. All other sessions are signed out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: Password changed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/sessions:
+    get:
+      operationId: listMySessions
+      tags: [account]
+      summary: Active sessions (devices) of the signed-in user.
+      responses:
+        "200":
+          description: Sessions, most recently used first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/sessions/{sessionId}:
+    parameters:
+      - $ref: "#/components/parameters/SessionId"
+    delete:
+      operationId: revokeMySession
+      tags: [account]
+      summary: Sign out one session.
+      responses:
+        "204":
+          description: Session ended.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me/passkeys:
+    get:
+      operationId: listPasskeys
+      tags: [account]
+      summary: Passkeys and sign-in methods of the signed-in user.
+      responses:
+        "200":
+          description: Passkeys, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: addPasskey
+      tags: [account]
+      summary: Finish registering a new passkey (recent sign-in required).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyRegistration"
+      responses:
+        "201":
+          description: Passkey added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/passkeys/options:
+    post:
+      operationId: beginPasskeyRegistration
+      tags: [account]
+      summary: Start registering a passkey (recent sign-in required).
+      description: Returns the options for `navigator.credentials.create()`.
+      responses:
+        "200":
+          description: Ceremony started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAuthnCeremony"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/passkeys/{passkeyId}:
+    parameters:
+      - $ref: "#/components/parameters/PasskeyId"
+    patch:
+      operationId: renamePasskey
+      tags: [account]
+      summary: Rename a passkey.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyRename"
+      responses:
+        "200":
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deletePasskey
+      tags: [account]
+      summary: Remove a passkey (recent sign-in required).
+      description: The last way to sign in (no password, no other passkey) cannot be removed (409 `last-credential`).
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/identities:
+    get:
+      operationId: listIdentities
+      tags: [account]
+      summary: External identities (OpenID Connect) linked to the account.
+      responses:
+        "200":
+          description: Linked identities.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: startIdentityLink
+      tags: [account]
+      summary: Start linking the OpenID Connect identity (recent sign-in required).
+      responses:
+        "200":
+          description: Provider URL to navigate to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedirectURL"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/identities/{identityId}:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+    delete:
+      operationId: unlinkIdentity
+      tags: [account]
+      summary: Unlink an identity (recent sign-in required; not the last way to sign in).
+      responses:
+        "204":
+          description: Unlinked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/recovery-codes:
+    get:
+      operationId: getRecoveryCodeStatus
+      tags: [account]
+      summary: How many unused recovery codes remain.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodeStatus"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createRecoveryCodes
+      tags: [account]
+      summary: Create ten new recovery codes (recent sign-in required).
+      description: Replaces all previous codes. The codes are shown only in this response.
+      responses:
+        "201":
+          description: New codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /households:
+    get:
+      operationId: listHouseholds
+      tags: [households]
+      summary: Households of the signed-in user.
+      responses:
+        "200":
+          description: Households, by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdSummaryList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createHousehold
+      tags: [households]
+      summary: Create a household; the caller becomes its owner.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdCreate"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Household"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getHousehold
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [households]
+      summary: Household with profile.
+      description: "Bearer scope: `household:read`. `myRole` is omitted for service accounts."
+      responses:
+        "200":
+          description: Household.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Household"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteHousehold
+      tags: [households]
+      summary: Delete the household with all its data (owners, recent sign-in required).
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateHousehold
+      tags: [households]
+      summary: Change name, time zone or profile (owners and admins).
+      description: A given `profile` replaces the whole profile.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdUpdate"
+      responses:
+        "200":
+          description: Updated household.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Household"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/service-accounts:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listServiceAccounts
+      tags: [integrations]
+      summary: Service accounts of the household (owners and admins).
+      responses:
+        "200":
+          description: Accounts by name; tokens are never shown again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createServiceAccount
+      tags: [integrations]
+      summary: Create a service account with a token (recent sign-in required).
+      description: The token is returned only in this response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountCreate"
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountWithToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/service-accounts/{serviceAccountId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/ServiceAccountId"
+    patch:
+      operationId: updateServiceAccount
+      tags: [integrations]
+      summary: Rename or change scopes (scope changes need a recent sign-in).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAccountUpdate"
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccount"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteServiceAccount
+      tags: [integrations]
+      summary: Delete the account; its token stops working immediately.
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/service-accounts/{serviceAccountId}/rotate:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/ServiceAccountId"
+    post:
+      operationId: rotateServiceToken
+      tags: [integrations]
+      summary: Replace the token (recent sign-in required); the old one stops working.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRotation"
+      responses:
+        "200":
+          description: New token, shown only now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountWithToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /service-accounts/me:
+    get:
+      operationId: getServiceAccountSelf
+      security:
+        - bearerAuth: []
+      tags: [integrations]
+      summary: The service account behind the bearer token (for agents).
+      responses:
+        "200":
+          description: Account, household and scopes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceAccountSelf"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/members:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listMembers
+      tags: [households]
+      summary: Members of the household.
+      description: E-mail addresses are visible to owners, admins and the member themselves; allergens only to the member.
+      responses:
+        "200":
+          description: Members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/transfer-ownership:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: transferOwnership
+      tags: [households]
+      summary: Make another member owner; the caller becomes admin (recent sign-in required).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnershipTransfer"
+      responses:
+        "204":
+          description: Transferred.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listInvitations
+      tags: [households]
+      summary: Open invitations (owners and admins).
+      responses:
+        "200":
+          description: Invitations that can still be used, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createInvitation
+      tags: [households]
+      summary: Create a one-time invitation link (owners any role, admins members only).
+      description: The token and link are returned only in this response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationCreate"
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationCreated"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/invitations/{invitationId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/InvitationId"
+    delete:
+      operationId: revokeInvitation
+      tags: [households]
+      summary: Revoke an open invitation.
+      responses:
+        "204":
+          description: Revoked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/UserId"
+    patch:
+      operationId: updateMember
+      tags: [households]
+      summary: Change a member's role (owners, admins) or one's own allergens.
+      description: |
+        Owners can change every role; admins can only manage plain members.
+        The last owner cannot be demoted (409). Allergens can only be set by
+        the member themselves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberUpdate"
+      responses:
+        "200":
+          description: Updated member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeMember
+      tags: [households]
+      summary: Remove a member, or leave the household when userId is oneself.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/audit-events:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listAuditEvents
+      tags: [households]
+      summary: Audit log of the household (owners and admins), newest first.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEventList"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /households/{householdId}/ingredients:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listIngredients
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: Built-in catalog and the household's own ingredients.
+      description: |
+        Bearer scope: `recipes:read`. The catalog is small and bounded
+        (built-ins plus at most 500 own ingredients), so this list is not
+        paginated. Retired built-ins are left out.
+      responses:
+        "200":
+          description: Own ingredients first, then built-ins.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createIngredient
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: Add an own ingredient to the household.
+      description: "Bearer scope: `recipes:write`. Any member may add ingredients."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientInput"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/match:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: matchIngredients
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: Match free-text ingredient names to catalog entries.
+      description: |
+        Bearer scope: `recipes:read`. Read-only; POST only because the
+        request carries up to 100 texts. Pass the unit when known: it
+        separates "Paprika" in pieces (bell pepper) from "paprika" in
+        teaspoons (the spice). `confident` marks a result that can be used
+        without asking the user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientMatchRequest"
+      responses:
+        "200":
+          description: One result per item, in request order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientMatchResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/{ingredientId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+    get:
+      operationId: getIngredient
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: One ingredient (also retired built-ins).
+      description: "Bearer scope: `recipes:read`."
+      responses:
+        "200":
+          description: Ingredient.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateIngredient
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: Change an own ingredient (built-ins are read-only, 409).
+      description: "Bearer scope: `recipes:write`."
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngredientUpdate"
+      responses:
+        "200":
+          description: Updated.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteIngredient
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [ingredients]
+      summary: Delete an own ingredient (built-ins are read-only, 409).
+      description: "Bearer scope: `recipes:write`."
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listRecipes
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: The recipe archive, by title.
+      description: |
+        Bearer scope: `recipes:read`. `q` searches titles, tags and
+        ingredients (every word as prefix, all words must match, accents
+        are ignored). Filters combine with AND.
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+        - name: tag
+          in: query
+          description: Up to 5 tags; all must be present.
+          schema:
+            type: array
+            maxItems: 5
+            items:
+              type: string
+              maxLength: 40
+        - name: device
+          in: query
+          schema:
+            $ref: "#/components/schemas/Device"
+        - name: favorites
+          in: query
+          description: Only the caller's favorites (members only).
+          schema:
+            type: boolean
+        - name: batch
+          in: query
+          description: Only recipes suitable for batch cooking.
+          schema:
+            type: boolean
+        - name: maxTotalMinutes
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2880
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of recipes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeSummaryList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createRecipe
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Add a recipe (first version).
+      description: |
+        Bearer scope: `recipes:write`. Lines without `ingredientId` are
+        kept as unmapped and listed in `derived.issues`; an unknown
+        `ingredientId` is rejected.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeWrite"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/starter:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: addStarterRecipes
+      tags: [recipes]
+      summary: Add the vegetarian starter recipes (owners and admins).
+      description: |
+        About 30 CC0 recipes that ship with GoMnom. Recipes already added
+        (same title) are skipped, so this can be repeated after updates.
+      responses:
+        "200":
+          description: What was added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StarterResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/import:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: importRecipes
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Import recipes from a GoMnom export (all or nothing).
+      description: |
+        Bearer scope: `recipes:write`. Up to 200 recipes and 4 MiB per
+        request. Ingredient IDs that do not exist in this household are
+        dropped; lines without an ID are matched by name where the match
+        is unambiguous, otherwise kept unmapped. Validation errors point
+        into the request (`/recipes/3/content/title`).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeExport"
+      responses:
+        "201":
+          description: Imported.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/import-url:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    post:
+      operationId: importRecipeFromUrl
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Import a recipe from a web page (schema.org JSON-LD).
+      description: |
+        Bearer scope: `recipes:write`. The page is fetched by the server,
+        read from its schema.org Recipe data and stored for this household
+        only, with the page as source. Only public http(s) addresses on
+        ports 80 and 443 are fetched (private networks only if the operator
+        allows them); redirects are checked the same way, responses are
+        limited to 2 MiB and 10 seconds. Failures answer 422
+        `import-failed` with a reason. A page imported before answers 409.
+        Rate limit: 10 imports, then one per minute per household.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UrlImportRequest"
+      responses:
+        "201":
+          description: Imported.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UrlImportResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/export:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: exportRecipes
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: All recipes (current versions) as a GoMnom export.
+      description: "Bearer scope: `recipes:read`. The result can be imported elsewhere."
+      responses:
+        "200":
+          description: Export.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeExport"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/tags:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listRecipeTags
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Tags used in the archive, with counts.
+      description: "Bearer scope: `recipes:read`."
+      responses:
+        "200":
+          description: Tags by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeTagList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    get:
+      operationId: getRecipe
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: The current version of a recipe, optionally scaled.
+      description: "Bearer scope: `recipes:read`. The ETag names the current version."
+      parameters:
+        - $ref: "#/components/parameters/Servings"
+      responses:
+        "200":
+          description: Recipe.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateRecipe
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Save a new version.
+      description: |
+        Bearer scope: `recipes:write`. Requires `If-Match` with the current
+        version's ETag. Earlier versions stay unchanged and readable.
+        Content identical to the current version creates no new version.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeWrite"
+      responses:
+        "200":
+          description: The new current version.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteRecipe
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Remove a recipe from the archive.
+      description: "Bearer scope: `recipes:write`. Versions are kept for past plans."
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    get:
+      operationId: listRecipeVersions
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Version history, newest first.
+      description: "Bearer scope: `recipes:read`."
+      responses:
+        "200":
+          description: Versions without content.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeVersionList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      operationId: getRecipeVersion
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: One version of a recipe, exactly as it was saved.
+      description: "Bearer scope: `recipes:read`. Derived facts use today's catalog."
+      parameters:
+        - $ref: "#/components/parameters/Servings"
+      responses:
+        "200":
+          description: Recipe at that version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipe"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/favorite:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    put:
+      operationId: addFavorite
+      tags: [recipes]
+      summary: Mark as one of my favorites.
+      responses:
+        "204":
+          description: Marked.
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeFavorite
+      tags: [recipes]
+      summary: Unmark as favorite.
+      responses:
+        "204":
+          description: Unmarked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/recurrence:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    put:
+      operationId: setRecurrence
+      tags: [recipes]
+      summary: Suggest this recipe again every N weeks.
+      description: |
+        A due rule adds the recipe as a marked suggestion to the household's
+        vote; it never bypasses the vote.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Recurrence"
+      responses:
+        "204":
+          description: Saved.
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteRecurrence
+      tags: [recipes]
+      summary: Stop suggesting this recipe regularly.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/prices:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listPrices
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: The newest price per ingredient.
+      description: "Bearer scope: `recipes:read`. Ingredients without a price are not listed; their price is unknown, not 0."
+      responses:
+        "200":
+          description: Current prices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/prices/{priceId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - name: priceId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    delete:
+      operationId: deletePrice
+      tags: [prices]
+      summary: Remove a price observation.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/{ingredientId}/prices:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+    get:
+      operationId: listIngredientPrices
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Price history of an ingredient, newest first.
+      description: "Bearer scope: `recipes:read`."
+      responses:
+        "200":
+          description: Up to 100 observations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: addPrice
+      tags: [prices]
+      summary: Record what the household paid (any member).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceInput"
+      responses:
+        "201":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Price"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/nutrition:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listNutrition
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Nutrition data per ingredient (household values over instance data).
+      description: "Bearer scope: `recipes:read`. Estimates, not medical advice."
+      responses:
+        "200":
+          description: Data per 100 g.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/{ingredientId}/nutrition:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+    put:
+      operationId: setNutrition
+      tags: [prices]
+      summary: Set the household's own values per 100 g (any member).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NutritionInput"
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionData"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteNutrition
+      tags: [prices]
+      summary: Remove the household's own values (instance data applies again).
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/estimate:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    get:
+      operationId: estimateRecipe
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Estimated cost and nutrition of the current version.
+      description: |
+        Bearer scope: `recipes:read`. A total is `null` (unknown) as soon as
+        one counted line lacks data; `missing` names those lines and
+        `knownCents` is the partial sum. Optional lines, seasoning "to
+        taste" or by the pinch and tap water are not counted. Estimates,
+        not medical advice.
+      parameters:
+        - $ref: "#/components/parameters/Servings"
+      responses:
+        "200":
+          description: Estimate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeEstimate"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listCycles
+      tags: [cycles]
+      summary: Recent planning cycles, newest week first.
+      responses:
+        "200":
+          description: Up to 12 cycles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CycleSummaryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/current:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getCurrentCycle
+      tags: [cycles]
+      summary: The cycle of the week being planned now.
+      description: |
+        Created on demand. Results (scores, winners) appear once the vote is
+        closed; during the vote everyone sees only who is done, never how
+        others voted.
+      responses:
+        "200":
+          description: Cycle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    get:
+      operationId: getCycle
+      tags: [cycles]
+      summary: One cycle.
+      responses:
+        "200":
+          description: Cycle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/votes:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    put:
+      operationId: setVotes
+      tags: [cycles]
+      summary: Store my votes (partial updates; an empty vote removes one).
+      description: |
+        Accepted only while the vote is open and strictly before its close
+        (a vote exactly at the deadline answers 409 `voting-closed`). At most
+        `vetoBudget` vetoes. The response is the stored state (server
+        confirmation).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VotesInput"
+      responses:
+        "200":
+          description: Cycle after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/submitted:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    put:
+      operationId: setSubmitted
+      tags: [cycles]
+      summary: Mark myself as done (or not) in the current round.
+      description: When every member is done, the round closes early.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmittedInput"
+      responses:
+        "200":
+          description: Cycle after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/runoff/{class}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+      - name: class
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/CookingClass"
+    put:
+      operationId: setRunoffPicks
+      tags: [cycles]
+      summary: Choose up to `pick` of the runoff candidates of a class.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunoffPicksInput"
+      responses:
+        "200":
+          description: Cycle after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/skip:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: skipWeek
+      tags: [cycles]
+      summary: Skip the week (owners and admins), also in advance.
+      description: "No plan for this week, e.g. holidays (E10). Allowed up to 26 weeks ahead; audited."
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: cancelVote
+      tags: [cycles]
+      summary: Cancel a running vote (owners and admins).
+      description: "The week gets no plan from it; audited. 409 `cycle-state` if no vote is running."
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/retry:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: retryCycle
+      tags: [cycles]
+      summary: Fill the proposals again after the archive was too small.
+      description: "Owners and admins; from needs-attention with reason too-few-recipes."
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/proposals:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: addProposal
+      tags: [cycles]
+      summary: Add a recipe to a running vote (owners and admins).
+      description: "The household rules still apply. When every class has enough candidates again before the deadline, a vote that needed attention resumes."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProposalInput"
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/proposals/{proposalId}/remove:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    post:
+      operationId: removeProposal
+      tags: [cycles]
+      summary: Take a proposal out of a running vote (owners and admins).
+      description: "Votes on it no longer count; replacements follow when a class runs short."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoveProposalInput"
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/cycles/{week}/override:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: overrideWinners
+      tags: [cycles]
+      summary: Choose the winners of a cycle that needs attention (owners and admins).
+      description: "Exactly the number of slots per class, from the active proposals; a reason is required and audited."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OverrideInput"
+      responses:
+        "200":
+          description: Cycle after the action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cycle"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/plans/{week}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    get:
+      operationId: getMealPlan
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [plans]
+      summary: The meal plan of a week (latest version or a given one).
+      description: "Bearer scope: `calendar:read`. The ETag names the version."
+      parameters:
+        - name: version
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Plan.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPlan"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: changeMealPlan
+      tags: [plans]
+      summary: Move dishes to other slots of their class (owners and admins).
+      description: |
+        Stores version n+1 (If-Match with the current version). Slots not
+        named are placed by the planner again; the hard rules still apply
+        and an impossible assignment answers 422 with the reason.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanChange"
+      responses:
+        "200":
+          description: The new version.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPlan"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/absences:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listAbsences
+      tags: [plans]
+      summary: Days members do not eat at home.
+      description: Defaults to today and the following 6 weeks.
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            maxLength: 10
+            description: YYYY-MM-DD
+        - name: to
+          in: query
+          schema:
+            type: string
+            maxLength: 10
+            description: YYYY-MM-DD
+      responses:
+        "200":
+          description: Absences by day.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbsenceList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/absences/{day}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - name: day
+        in: path
+        required: true
+        description: YYYY-MM-DD
+        schema:
+          type: string
+          maxLength: 10
+    put:
+      operationId: addAbsence
+      tags: [plans]
+      summary: I do not eat at home on this day.
+      description: A published plan of that week gets a new version with adjusted portions; dishes stay where they are.
+      responses:
+        "204":
+          description: Recorded.
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeAbsence
+      tags: [plans]
+      summary: I do eat at home on this day after all.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/calendar-feed:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getCalendarFeed
+      tags: [plans]
+      summary: My calendar feed for this household.
+      responses:
+        "200":
+          description: Feed (without its secret URL); `active` is false if I have none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarFeed"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createCalendarFeed
+      tags: [plans]
+      summary: Create or replace my calendar feed (E19).
+      description: |
+        Returns a secret URL that calendar apps can subscribe to; it is
+        shown only now. Anyone with the URL can read the dish names of the
+        plans (nothing else). Creating it again replaces the old URL.
+      responses:
+        "201":
+          description: Feed with its URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarFeedCreated"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: revokeCalendarFeed
+      tags: [plans]
+      summary: Revoke my calendar feed; the URL stops working.
+      responses:
+        "204":
+          description: Revoked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /calendar/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: The secret from the feed URL, ending in `.ics`.
+        schema:
+          type: string
+          maxLength: 140
+    get:
+      operationId: getCalendarICS
+      security: [] # the URL is the secret (E19)
+      tags: [plans]
+      summary: iCalendar feed (RFC 5545) with the dishes of the plans.
+      description: All-day events with dish names only, for the weeks around today. Unknown or revoked feeds answer 404.
+      responses:
+        "200":
+          description: Calendar.
+          content:
+            text/calendar:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/plans/{week}/cookings/{slot}/cooked:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+      - name: slot
+        in: path
+        required: true
+        description: Slot index of the cooking.
+        schema:
+          type: string
+          maxLength: 4
+    post:
+      operationId: markCooked
+      tags: [shopping]
+      summary: The dish was cooked; book its ingredients out of the pantry.
+      description: Counts once per slot (a second call answers 409). Stock never goes below zero.
+      responses:
+        "204":
+          description: Recorded.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping/{week}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    get:
+      operationId: getShoppingList
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [shopping]
+      summary: The shopping list of a week.
+      description: |
+        Bearer scope: `shopping:read`. Computed from the latest plan version,
+        the pantry and the household's prices; it follows every change of
+        them. Checked state and manual items survive the recomputation. The
+        ETag names the list version, which changes with every edit.
+      responses:
+        "200":
+          description: List.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping/{week}/text:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    get:
+      operationId: getShoppingText
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [shopping]
+      summary: What is still to buy, as plain text for copying.
+      description: "Bearer scope: `shopping:read`. Checked and obsolete items are left out."
+      parameters:
+        - name: lang
+          in: query
+          schema:
+            $ref: "#/components/schemas/Locale"
+      responses:
+        "200":
+          description: Text.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping/{week}/items:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: addShoppingItem
+      tags: [shopping]
+      summary: Add a manual item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShoppingItemCreate"
+      responses:
+        "201":
+          description: Item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingItem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping/{week}/ops:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: applyShoppingOps
+      tags: [shopping]
+      summary: Apply changes made offline, in order.
+      description: |
+        Checking is last-writer-wins. An amount change based on an old item
+        version is not applied: it comes back as `conflict` with the current
+        item. Items deleted meanwhile come back as `gone`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShoppingOps"
+      responses:
+        "200":
+          description: One result per operation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingOpResults"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping-items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    patch:
+      operationId: changeShoppingItem
+      tags: [shopping]
+      summary: Check, uncheck, acknowledge a conflict or edit a manual item.
+      description: |
+        Checking needs no If-Match (last writer wins). Changing name or
+        amount of a manual item needs If-Match with the item version; a
+        stale version answers 412.
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShoppingItemChange"
+      responses:
+        "200":
+          description: Item.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingItem"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteShoppingItem
+      tags: [shopping]
+      summary: Delete a manual or an obsolete item.
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/pantry:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listPantry
+      tags: [shopping]
+      summary: The household's stock.
+      responses:
+        "200":
+          description: Stock.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PantryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/pantry/{ingredientId}/{unit}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+      - name: unit
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/PantryUnit"
+    put:
+      operationId: setPantryItem
+      tags: [shopping]
+      summary: Set the stock of an ingredient (a logged correction).
+      description: Shopping lists of this and later weeks follow.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PantryItemSet"
+      responses:
+        "200":
+          description: Stock entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PantryItem"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deletePantryItem
+      tags: [shopping]
+      summary: Remove a stock entry.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/events:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: streamEvents
+      tags: [shopping]
+      summary: Live changes of the household (server-sent events).
+      description: |
+        Each event names what changed (`shopping`) with the week and the new
+        version; clients then fetch the list. A comment line keeps the
+        connection open every 25 seconds. Clients without SSE poll the list.
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/jobs/claim:
+    post:
+      operationId: claimAgentJob
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: Lease the oldest open job of the token's household.
+      description: |
+        Bearer scope: `jobs:claim`. The lease lasts five minutes; extend it
+        with heartbeats. The lease token is returned only here. Each claim
+        counts as an attempt; a job is tried at most three times.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentClaim"
+      responses:
+        "200":
+          description: The leased job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentJob"
+        "204":
+          description: No job is waiting.
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/jobs/{jobId}:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    get:
+      operationId: getAgentJob
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: A job with its input (without the lease token).
+      description: "Bearer scope: `jobs:claim`."
+      responses:
+        "200":
+          description: Job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentJob"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/jobs/{jobId}/heartbeat:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: heartbeatAgentJob
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: Extend the lease by five minutes from now (server time).
+      description: "Bearer scope: `jobs:claim`. 409 when the lease was lost."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentLease"
+      responses:
+        "200":
+          description: The extended lease.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentJobState"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/jobs/{jobId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: completeAgentJob
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: Deliver the result.
+      description: |
+        Bearer scope: `jobs:complete`. The result must match the kind's
+        schema (`GET /agent/schemas/{kind}`). A rejected result answers 422
+        with the field errors and `remainingCorrections`; send a corrected
+        result with the same lease. A repeated complete with the same lease
+        returns the stored state. A result after the deadline, or after the
+        cycle or plan moved on, is discarded and logged: the answer is 200
+        with status `expired`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentResult"
+      responses:
+        "200":
+          description: The job's state after the result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentJobState"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/jobs/{jobId}/fail:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: failAgentJob
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: Give the job back with a reason; it is retried while attempts remain.
+      description: "Bearer scope: `jobs:complete`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentFailure"
+      responses:
+        "200":
+          description: The job's state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentJobState"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent/schemas/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/JobKind"
+    get:
+      operationId: getAgentJobSchema
+      security:
+        - bearerAuth: []
+      tags: [ai]
+      summary: JSON Schema of a job kind's result.
+      description: "Bearer scope: `jobs:claim`."
+      responses:
+        "200":
+          description: JSON Schema (draft 2020-12).
+          content:
+            application/schema+json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ai:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getAIStatus
+      tags: [ai]
+      summary: AI settings, this month's usage and the household's agents.
+      responses:
+        "200":
+          description: Status.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIStatus"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAISettings
+      tags: [ai]
+      summary: Opt in or out and set the monthly budget (owners and admins).
+      description: |
+        Needs If-Match with the settings version (`"v0"` before the first
+        save). Switching AI off cancels open jobs.
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AISettingsUpdate"
+      responses:
+        "200":
+          description: Status.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIStatus"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ai/jobs:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listAIJobs
+      tags: [ai]
+      summary: The household's AI jobs, newest first.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/JobKind"
+        - name: subject
+          in: query
+          required: false
+          description: Prefix of the subject, e.g. a recipe ID.
+          schema:
+            type: string
+            maxLength: 64
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIJobList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ai/jobs/{jobId}/apply:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: applyAISuggestion
+      tags: [ai]
+      summary: Apply a suggestion.
+      description: |
+        A plan order becomes a new plan version (owners and admins; 412 when
+        the plan changed since). Ingredient mappings become a new recipe
+        version (412 when the recipe changed since).
+      responses:
+        "200":
+          description: The resolved job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIJob"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ai/jobs/{jobId}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: dismissAISuggestion
+      tags: [ai]
+      summary: Hide a suggestion.
+      responses:
+        "200":
+          description: The resolved job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIJob"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/notifications:
+    get:
+      operationId: getMyNotifications
+      tags: [notifications]
+      summary: My channels, quiet hours, devices and recent deliveries.
+      responses:
+        "200":
+          description: Settings and status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyNotifications"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setMyNotifications
+      tags: [notifications]
+      summary: Switch e-mail notifications and set quiet hours.
+      description: |
+        Quiet hours (local time of the household that notifies) postpone
+        deliveries until they end; nothing is dropped. Omit both times for
+        none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyNotificationsUpdate"
+      responses:
+        "200":
+          description: Settings and status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyNotifications"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/notifications/test:
+    post:
+      operationId: sendTestNotification
+      tags: [notifications]
+      summary: Send a test message to all my channels now (also during quiet hours).
+      responses:
+        "200":
+          description: Number of queued deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestNotificationResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/email-verification:
+    post:
+      operationId: requestEmailVerification
+      tags: [notifications]
+      summary: Mail a link that confirms my address for notifications.
+      description: The link is valid for 24 hours and confirms the address only; it does not sign in. 409 when e-mail is not configured.
+      responses:
+        "204":
+          description: Sent.
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/email-verification/confirm:
+    post:
+      operationId: confirmEmail
+      security: []
+      tags: [notifications]
+      summary: Confirm an e-mail address with the token from the link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirmation"
+      responses:
+        "204":
+          description: Confirmed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push-devices:
+    post:
+      operationId: addPushDevice
+      tags: [notifications]
+      summary: Register this browser's push subscription.
+      description: An endpoint registered again replaces the old registration. Endpoints must be https.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDeviceCreate"
+      responses:
+        "201":
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushDevice"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push-devices/{deviceId}:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    delete:
+      operationId: deletePushDevice
+      tags: [notifications]
+      summary: Remove a device.
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/notifications:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getHouseholdNotifications
+      tags: [notifications]
+      summary: Channels and audience per event.
+      responses:
+        "200":
+          description: Settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdNotifications"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setHouseholdNotifications
+      tags: [notifications]
+      summary: Change channels and audience per event (owners and admins).
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdNotificationsUpdate"
+      responses:
+        "200":
+          description: Settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdNotifications"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ratings:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listMyRatings
+      tags: [ratings]
+      summary: Cookings I can still rate (14 days after cooking) and my ratings.
+      responses:
+        "200":
+          description: Open cookings and history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyRatings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ratings/{week}/{slot}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+      - name: slot
+        in: path
+        required: true
+        description: Slot index of the cooking.
+        schema:
+          type: string
+          maxLength: 4
+    put:
+      operationId: rateCooking
+      tags: [ratings]
+      summary: Rate a cooking (one rating per person and cooking; leftovers included).
+      description: |
+        Only after someone marked it cooked (409 before) and only for members
+        who were not away that day. Everything is optional; `skip` records
+        that the member does not want to rate. The comment is private.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RatingInput"
+      responses:
+        "200":
+          description: My rating.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rating"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/rating-summary:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    get:
+      operationId: getRecipeRatingSummary
+      tags: [ratings]
+      summary: What the household thinks of a recipe (aggregated, without names or comments).
+      responses:
+        "200":
+          description: Summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingSummary"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/preferences:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getMyPreferences
+      tags: [ratings]
+      summary: My explicit likes and dislikes and what my ratings suggest.
+      responses:
+        "200":
+          description: Preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyPreferences"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setMyPreferences
+      tags: [ratings]
+      summary: Replace my explicit likes and dislikes (they influence suggestions softly).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencesUpdate"
+      responses:
+        "200":
+          description: Preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyPreferences"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recommendations:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getRecommendationSettings
+      tags: [ratings]
+      summary: Weights, mix and data threshold of the archive selection.
+      responses:
+        "200":
+          description: Settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setRecommendationSettings
+      tags: [ratings]
+      summary: Change weights, mix and threshold (owners and admins; versioned).
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendationSettingsUpdate"
+      responses:
+        "200":
+          description: Settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/nutrition-target:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: getNutritionTarget
+      tags: [plans]
+      summary: Target for the energy split of the planned meals.
+      description: >-
+        Protein, fat and carbs as shares of the energy with tolerances in
+        percentage points for the week and the day, fiber, salt and sugar
+        per portion, and weekly goals for food groups. Off by default. A soft goal only: it feeds the archive selection
+        and the AI and is shown with the plan; it never changes a plan.
+      responses:
+        "200":
+          description: Target.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionTarget"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setNutritionTarget
+      tags: [plans]
+      summary: Change the target (owners and admins; versioned).
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NutritionTargetUpdate"
+      responses:
+        "200":
+          description: Target.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionTarget"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/signup:
+    post:
+      operationId: signup
+      security: []
+      tags: [auth]
+      summary: Create an account with its own household (only when self-registration is enabled).
+      description: 403 when the instance does not allow self-registration. Rate-limited like sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Signup"
+      responses:
+        "201":
+          description: Account created and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/export:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: exportHousehold
+      tags: [households]
+      summary: The household's shared data as one JSON document (owners and admins).
+      description: Members' personal data stays out (e-mail addresses, votes, comments, preferences); ratings only as aggregates.
+      responses:
+        "200":
+          description: Export.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-gomnom_session
+      description: |
+        Session cookie set by the login endpoints (`gomnom_session` without the
+        `__Host-` prefix when the instance is served over plain HTTP).
+        Unsafe methods additionally require the `X-CSRF-Token` header.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Service account token (`gmn_…`), bound to one household and a set of scopes.
+  headers:
+    RequestID:
+      description: Correlation ID of the request, also written to the server log.
+      schema:
+        type: string
+    ETag:
+      description: Entity tag of the returned version; send it as `If-Match` when updating.
+      schema:
+        type: string
+    Location:
+      description: URL of the created resource.
+      schema:
+        type: string
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from a previous page's `nextCursor`.
+      schema:
+        type: string
+        maxLength: 512
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-chosen key (1–255 printable ASCII characters) that makes a write safe to retry for 24 hours.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    IfMatch:
+      name: If-Match
+      in: header
+      # Declared optional so the server can answer a missing header with 428
+      # (Precondition Required) instead of a generic 400.
+      required: false
+      description: ETag of the version the client wants to change. Required; a missing header is answered with 428, a stale one with 412.
+      schema:
+        type: string
+    HouseholdId:
+      name: householdId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    ServiceAccountId:
+      name: serviceAccountId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    IngredientId:
+      name: ingredientId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    RecipeId:
+      name: recipeId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    Servings:
+      name: servings
+      in: query
+      required: false
+      description: Scale all amounts exactly to this many servings.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+    Week:
+      name: week
+      in: path
+      required: true
+      description: ISO week, e.g. 2026-W53.
+      schema:
+        type: string
+        pattern: '^[0-9]{4}-W[0-9]{2}$'
+        maxLength: 8
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    IdentityId:
+      name: identityId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    PasskeyId:
+      name: passkeyId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+  responses:
+    Problem:
+      description: Error as RFC 9457 Problem Details.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestID"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    SystemInfo:
+      type: object
+      additionalProperties: false
+      required: [version, apiVersion, schemaVersion, uiEnabled]
+      properties:
+        version:
+          type: string
+          description: Version of the running build, e.g. 0.1.0 or edge-1a2b3c4.
+          examples: ["0.1.0"]
+        apiVersion:
+          type: string
+          description: Version of this API contract.
+          examples: ["0.2.0"]
+        schemaVersion:
+          type: integer
+          description: Applied database schema version.
+          examples: [2]
+        uiEnabled:
+          type: boolean
+          description: Whether this instance serves the PWA.
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: URI identifying the problem type.
+          examples: ["urn:gomnom:problem:not-found"]
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        requestId:
+          type: string
+        errors:
+          type: array
+          description: Field-level validation errors.
+          items:
+            $ref: "#/components/schemas/FieldError"
+        remainingCorrections:
+          type: integer
+          description: For rejected agent results, how many corrections the lease still allows.
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: JSON pointer or parameter name.
+        message:
+          type: string
+
+    Locale:
+      type: string
+      enum: [de, en]
+    Role:
+      type: string
+      enum: [owner, admin, member]
+    PasswordLogin:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 1024
+    User:
+      type: object
+      required: [id, email, displayName, locale, navTabs]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: string
+        locale:
+          $ref: "#/components/schemas/Locale"
+        navTabs:
+          type: array
+          description: Main tabs of the PWA this user shows, in their order (the default set if never changed). The first one is the start page.
+          items:
+            $ref: "#/components/schemas/NavTab"
+    NavTab:
+      type: string
+      enum: [overview, vote, plan, shopping, ratings]
+      x-enum-varnames: [NavTabOverview, NavTabVote, NavTabPlan, NavTabShopping, NavTabRatings]
+    Me:
+      type: object
+      required: [user, households, csrfToken]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        households:
+          type: array
+          items:
+            $ref: "#/components/schemas/HouseholdSummary"
+        csrfToken:
+          type: string
+          description: Send as `X-CSRF-Token` with every unsafe request of this session.
+    MeUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        locale:
+          $ref: "#/components/schemas/Locale"
+        navTabs:
+          type: array
+          description: Tabs to show, in order; at least one, each at most once. Omitted tabs are hidden.
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/NavTab"
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [newPassword]
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 1024
+        newPassword:
+          type: string
+          minLength: 12
+          maxLength: 256
+    SessionInfo:
+      type: object
+      required: [id, method, userAgent, createdAt, lastSeenAt, expiresAt, current]
+      properties:
+        id:
+          type: string
+        method:
+          type: string
+          enum: [password, passkey, recovery, oidc]
+        userAgent:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    AuthMethods:
+      type: object
+      required: [password, signup]
+      properties:
+        password:
+          type: boolean
+        signup:
+          type: boolean
+          description: Whether anyone may create an account with a household (GOMNOM_SIGNUP_ENABLED).
+        oidc:
+          type: object
+          description: Present when OpenID Connect sign-in is configured.
+          required: [name]
+          properties:
+            name:
+              type: string
+              examples: ["Pocket ID"]
+    OIDCStart:
+      type: object
+      additionalProperties: false
+      properties:
+        next:
+          type: string
+          maxLength: 512
+          description: Local path to return to after signing in.
+    RedirectURL:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+    Identity:
+      type: object
+      required: [id, provider, createdAt]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+          description: Display name of the identity provider.
+        email:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    IdentityList:
+      type: object
+      required: [items, available]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Identity"
+        available:
+          type: boolean
+          description: Whether OIDC is configured, i.e. linking is possible.
+    WebAuthnCeremony:
+      type: object
+      required: [ceremonyId, options]
+      properties:
+        ceremonyId:
+          type: string
+        options:
+          type: object
+          description: |
+            `publicKey` options in the WebAuthn JSON encoding (binary values as
+            base64url), suitable for `PublicKeyCredential.parseCreationOptionsFromJSON`
+            or `parseRequestOptionsFromJSON`.
+          additionalProperties: true
+    WebAuthnResult:
+      type: object
+      required: [ceremonyId, credential]
+      properties:
+        ceremonyId:
+          type: string
+          maxLength: 64
+        credential:
+          type: object
+          description: Result of `PublicKeyCredential.toJSON()`.
+          additionalProperties: true
+    PasskeyRegistration:
+      type: object
+      required: [ceremonyId, credential, name]
+      properties:
+        ceremonyId:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Label chosen by the user, e.g. "Phone".
+        credential:
+          type: object
+          additionalProperties: true
+    PasskeyRename:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+    Passkey:
+      type: object
+      required: [id, name, createdAt, backedUp]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        backedUp:
+          type: boolean
+          description: Synced passkey (e.g. in a password manager or platform account).
+    PasskeyList:
+      type: object
+      required: [items, hasPassword]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passkey"
+        hasPassword:
+          type: boolean
+    RecoveryLogin:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        code:
+          type: string
+          maxLength: 64
+    Reauthenticate:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          maxLength: 1024
+    RecoveryCodeStatus:
+      type: object
+      required: [remaining]
+      properties:
+        remaining:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    RecoveryCodes:
+      type: object
+      required: [codes]
+      properties:
+        codes:
+          type: array
+          items:
+            type: string
+            examples: ["7KQ2-M9XA-P4TD-3WHB"]
+    SessionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionInfo"
+
+    HouseholdSummary:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+    HouseholdSummaryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HouseholdSummary"
+    HouseholdCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        timezone:
+          type: string
+          description: IANA time zone; defaults to the instance default.
+    HouseholdUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        timezone:
+          type: string
+        profile:
+          $ref: "#/components/schemas/HouseholdProfile"
+    Household:
+      type: object
+      required: [id, name, timezone, profile, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        timezone:
+          type: string
+          examples: ["Europe/Berlin"]
+        profile:
+          $ref: "#/components/schemas/HouseholdProfile"
+        version:
+          type: integer
+          description: Increases with every change; the ETag is derived from it.
+        myRole:
+          $ref: "#/components/schemas/Role"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    HouseholdProfile:
+      type: object
+      additionalProperties: false
+      required: [dietTags, devices, defaultServings, targets, slotTemplate, schedule]
+      properties:
+        dietTags:
+          type: array
+          description: Hard dietary rules for the whole household.
+          items:
+            type: string
+            enum: [vegetarian, vegan, pescatarian, gluten_free, lactose_free]
+        devices:
+          type: array
+          items:
+            type: string
+            enum: [stove, oven, microwave, rice_cooker, thermomix, air_fryer, pressure_cooker, blender, grill]
+        defaultServings:
+          type: integer
+          minimum: 1
+          maximum: 20
+        targets:
+          $ref: "#/components/schemas/Targets"
+        slotTemplate:
+          type: array
+          description: Cooking events of a week; batches cover consecutive days.
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/Slot"
+        schedule:
+          $ref: "#/components/schemas/Schedule"
+        days:
+          type: object
+          description: Wishes and limits per weekday (monday … sunday) for the meal plan.
+          additionalProperties:
+            $ref: "#/components/schemas/DayRules"
+        leftoverCapDays:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: How long leftovers may be planned; 0 means the default of 2 days. Rice is always capped at 1 day.
+    DayRules:
+      type: object
+      properties:
+        maxActiveMinutes:
+          type: integer
+          minimum: 0
+          maximum: 600
+          description: Prefer dishes with at most this much active time (soft).
+        unavailableDevices:
+          type: array
+          description: Appliances that cannot be used on this day (hard).
+          items:
+            type: string
+            enum: [stove, oven, microwave, rice_cooker, thermomix, air_fryer, pressure_cooker, blender, grill]
+    Targets:
+      type: object
+      description: Soft goals for suggestions (estimates).
+      required: [activeMinutesMax, totalMinutesMax, costPerServingMinCents, costPerServingMaxCents]
+      properties:
+        activeMinutesMax:
+          type: integer
+        totalMinutesMax:
+          type: integer
+        costPerServingMinCents:
+          type: integer
+        costPerServingMaxCents:
+          type: integer
+    Weekday:
+      type: string
+      enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+    Slot:
+      type: object
+      required: [weekday, class, mealsCovered]
+      properties:
+        weekday:
+          $ref: "#/components/schemas/Weekday"
+        class:
+          type: string
+          enum: [single, batch]
+        mealsCovered:
+          type: integer
+          minimum: 1
+          maximum: 3
+    Deadline:
+      type: object
+      description: Point in time relative to the start (Monday 00:00 local time) of the planned week.
+      required: [daysBefore, time]
+      properties:
+        daysBefore:
+          type: integer
+          minimum: 1
+          maximum: 14
+        time:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          examples: ["18:00"]
+    Schedule:
+      type: object
+      required: [generationDeadline, votingOpens, votingCloses, finalization]
+      properties:
+        generationDeadline:
+          $ref: "#/components/schemas/Deadline"
+        votingOpens:
+          $ref: "#/components/schemas/Deadline"
+        votingCloses:
+          $ref: "#/components/schemas/Deadline"
+        finalization:
+          $ref: "#/components/schemas/Deadline"
+
+    Scope:
+      type: string
+      enum: ["household:read", "recipes:read", "recipes:write", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read"]
+    ServiceAccount:
+      type: object
+      required: [id, name, scopes, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        createdAt:
+          type: string
+          format: date-time
+        tokenHint:
+          type: string
+          description: First characters of the current token, to recognize it.
+          examples: ["gmn_Ab3dE9"]
+        expiresAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    ServiceAccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceAccount"
+    ServiceAccountCreate:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        scopes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Scope"
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 90
+    ServiceAccountUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        scopes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Scope"
+    TokenRotation:
+      type: object
+      additionalProperties: false
+      properties:
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 90
+    ServiceAccountWithToken:
+      type: object
+      required: [serviceAccount, token]
+      properties:
+        serviceAccount:
+          $ref: "#/components/schemas/ServiceAccount"
+        token:
+          type: string
+          description: Bearer token, shown only once.
+    ServiceAccountSelf:
+      type: object
+      required: [id, name, householdId, scopes, expiresAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        householdId:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+    InvitationPreview:
+      type: object
+      required: [householdName, role, invitedBy, expiresAt]
+      properties:
+        householdName:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        invitedBy:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationRegistration:
+      type: object
+      additionalProperties: false
+      required: [token, email, displayName, password]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+        email:
+          type: string
+          maxLength: 254
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        password:
+          type: string
+          minLength: 12
+          maxLength: 256
+        locale:
+          $ref: "#/components/schemas/Locale"
+    InvitationCreate:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        label:
+          type: string
+          maxLength: 40
+          description: Note for the inviter, e.g. the invitee's first name.
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Also send the link to this address (needs e-mail on the instance).
+    Invitation:
+      type: object
+      required: [id, role, label, createdBy, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        label:
+          type: string
+        createdBy:
+          type: string
+          description: Display name of the inviter.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    InvitationCreated:
+      type: object
+      required: [invitation, token, url]
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+        token:
+          type: string
+        url:
+          type: string
+          description: Link to share; the token is in the fragment, so it never reaches server logs.
+        emailSent:
+          type: boolean
+          description: Whether the link was mailed (only when an address was given).
+        emailError:
+          type: string
+          description: Why the mail could not be sent; the invitation exists anyway.
+    InvitationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invitation"
+    OwnershipTransfer:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          maxLength: 64
+    Allergen:
+      type: string
+      enum: [gluten, crustaceans, eggs, fish, peanuts, soybeans, milk, nuts, celery, mustard, sesame, sulphites, lupin, molluscs]
+    Member:
+      type: object
+      required: [userId, displayName, role, joinedAt]
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          description: Only visible to owners, admins and the member.
+        role:
+          $ref: "#/components/schemas/Role"
+        allergens:
+          type: array
+          description: Only visible to the member.
+          items:
+            $ref: "#/components/schemas/Allergen"
+        joinedAt:
+          type: string
+          format: date-time
+    MemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+    MemberUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        allergens:
+          type: array
+          maxItems: 14
+          items:
+            $ref: "#/components/schemas/Allergen"
+    AuditEvent:
+      type: object
+      required: [id, action, result, createdAt]
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+          examples: ["member.updated"]
+        actorUserId:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        result:
+          type: string
+          enum: [success, failure]
+        details:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    AuditEventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEvent"
+        nextCursor:
+          type: string
+    DietTag:
+      type: string
+      enum: [vegetarian, vegan, pescatarian, gluten_free, lactose_free]
+    Unit:
+      type: string
+      description: |
+        Canonical unit. g/kg (mass), ml/l/tsp/tbsp (volume, 1 tsp = 5 ml,
+        1 tbsp = 15 ml), piece (count), can/pack/bunch (package units that
+        convert via the ingredient's package sizes), pinch and to_taste
+        (no shopping amount).
+      enum: [g, kg, ml, l, tsp, tbsp, piece, can, pack, bunch, pinch, to_taste]
+    Factor:
+      type: string
+      description: Exact positive number as decimal or fraction ("110", "0.92", "23/25").
+      pattern: '^[0-9]+([./][0-9]+)?$'
+      maxLength: 32
+    FactorOrEmpty:
+      type: string
+      description: A Factor, or an empty string to clear the value.
+      pattern: '^([0-9]+([./][0-9]+)?)?$'
+      maxLength: 32
+    IngredientNames:
+      type: object
+      description: At least one name; the other language falls back to it.
+      properties:
+        de:
+          type: string
+          maxLength: 80
+        en:
+          type: string
+          maxLength: 80
+    IngredientCategory:
+      type: string
+      description: Shopping-list section.
+      enum: [produce, bakery, chilled, frozen, dry, canned, spices, other]
+    IngredientDimension:
+      type: string
+      description: How the ingredient is measured on shopping lists.
+      enum: [mass, volume, count]
+    IngredientPackage:
+      type: object
+      description: |
+        A sales size, e.g. one can holds 400 g. An ingredient may list
+        several sizes per unit; the first one is the default that
+        "1 pack" in a recipe refers to.
+      required: [unit, amount, contentUnit]
+      properties:
+        unit:
+          type: string
+          enum: [can, pack, bunch]
+        amount:
+          $ref: "#/components/schemas/Factor"
+        contentUnit:
+          type: string
+          enum: [g, ml, piece]
+    Ingredient:
+      type: object
+      required: [id, builtin, name, synonyms, dimension, category, packages, allergens, excludesDiets, purchased, retired, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        builtin:
+          type: boolean
+          description: Ships with GoMnom (read-only).
+        name:
+          $ref: "#/components/schemas/IngredientNames"
+        synonyms:
+          type: array
+          items:
+            type: string
+        dimension:
+          $ref: "#/components/schemas/IngredientDimension"
+        category:
+          $ref: "#/components/schemas/IngredientCategory"
+        gramsPerPiece:
+          $ref: "#/components/schemas/Factor"
+        densityGPerMl:
+          $ref: "#/components/schemas/Factor"
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientPackage"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excludesDiets:
+          type: array
+          description: Diet tags the ingredient violates (hard rules).
+          items:
+            $ref: "#/components/schemas/DietTag"
+        purchased:
+          type: boolean
+          description: False for things that are never bought, like tap water.
+        retired:
+          type: boolean
+          description: Built-in removed from the catalog; kept for older recipes.
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    IngredientList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ingredient"
+    IngredientInput:
+      type: object
+      required: [name, dimension, category]
+      properties:
+        name:
+          $ref: "#/components/schemas/IngredientNames"
+        synonyms:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 80
+        dimension:
+          $ref: "#/components/schemas/IngredientDimension"
+        category:
+          $ref: "#/components/schemas/IngredientCategory"
+        gramsPerPiece:
+          $ref: "#/components/schemas/Factor"
+        densityGPerMl:
+          $ref: "#/components/schemas/Factor"
+        packages:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/IngredientPackage"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excludesDiets:
+          type: array
+          items:
+            $ref: "#/components/schemas/DietTag"
+        purchased:
+          type: boolean
+          default: true
+    IngredientUpdate:
+      type: object
+      description: Fields to change. Send an empty string for gramsPerPiece or densityGPerMl to clear them.
+      properties:
+        name:
+          $ref: "#/components/schemas/IngredientNames"
+        synonyms:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 80
+        dimension:
+          $ref: "#/components/schemas/IngredientDimension"
+        category:
+          $ref: "#/components/schemas/IngredientCategory"
+        gramsPerPiece:
+          $ref: "#/components/schemas/FactorOrEmpty"
+        densityGPerMl:
+          $ref: "#/components/schemas/FactorOrEmpty"
+        packages:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/IngredientPackage"
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        excludesDiets:
+          type: array
+          items:
+            $ref: "#/components/schemas/DietTag"
+        purchased:
+          type: boolean
+    IngredientMatchRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [text]
+            properties:
+              text:
+                type: string
+                maxLength: 200
+                description: Ingredient name without amount, e.g. "rote Zwiebeln".
+              unit:
+                $ref: "#/components/schemas/Unit"
+    IngredientMatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientMatch"
+    IngredientMatch:
+      type: object
+      required: [candidates, confident]
+      properties:
+        confident:
+          type: boolean
+        candidates:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [ingredient, score]
+            properties:
+              ingredient:
+                $ref: "#/components/schemas/Ingredient"
+              score:
+                type: integer
+                description: 100 exact, 90 plural forms, lower for partial matches.
+    Device:
+      type: string
+      enum: [stove, oven, microwave, rice_cooker, thermomix, air_fryer, pressure_cooker, blender, grill]
+    Suitability:
+      type: string
+      description: "`unknown` when unmapped ingredients prevent a guarantee."
+      enum: ["yes", "no", unknown]
+    RecipeLine:
+      type: object
+      required: [name, unit]
+      properties:
+        ingredientId:
+          type: string
+          maxLength: 64
+          description: Catalog ingredient; omit to keep the line unmapped.
+        name:
+          type: string
+          maxLength: 120
+          description: As written; defaults to the catalog name.
+        amount:
+          type: string
+          maxLength: 32
+          description: |
+            Exact amount. Input accepts "2", "1.5", "1,5", "1/2", "1 1/2" and
+            "½"; responses use reduced fractions ("3/2"). Omitted for
+            `to_taste`.
+        unit:
+          $ref: "#/components/schemas/Unit"
+        note:
+          type: string
+          maxLength: 200
+        optional:
+          type: boolean
+        group:
+          type: string
+          maxLength: 60
+          description: Sub-heading such as "Dressing".
+    ApplianceSetting:
+      type: object
+      description: |
+        Settings are checked against safety limits, e.g. a Thermomix runs
+        at speed 6 or lower above 60 °C, turbo only without heat in pulses
+        of up to 10 seconds, and above 120 °C only on a TM6 or TM7.
+      required: [kind]
+      properties:
+        kind:
+          $ref: "#/components/schemas/Device"
+        model:
+          type: string
+          enum: [tm5, tm6, tm7]
+        temperatureC:
+          type: integer
+        speed:
+          type: string
+          description: "Thermomix: spoon, 0.5 to 10 in steps of 0.5, or turbo."
+          maxLength: 8
+        reverse:
+          type: boolean
+        mode:
+          type: string
+          description: |
+            oven: top_bottom, convection, grill, steam; stove: low, medium,
+            high; pressure_cooker: low, high; thermomix: knead, steam,
+            high_temperature, sous_vide, fermentation.
+          maxLength: 32
+        watts:
+          type: integer
+        seconds:
+          type: integer
+          minimum: 0
+          maximum: 43200
+    RecipeStep:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+        device:
+          $ref: "#/components/schemas/ApplianceSetting"
+    RecipeSource:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          maxLength: 2000
+        license:
+          type: string
+          maxLength: 120
+    RecipeContent:
+      type: object
+      required: [title, servings, activeMinutes, totalMinutes, ingredients, steps]
+      properties:
+        title:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        language:
+          type: string
+          enum: [de, en]
+          default: de
+        servings:
+          type: integer
+          minimum: 1
+          maximum: 50
+        activeMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2880
+        totalMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2880
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 40
+        devices:
+          type: array
+          description: Required appliances; appliances used in steps are added automatically.
+          items:
+            $ref: "#/components/schemas/Device"
+        batchSuitable:
+          type: boolean
+          description: Can be cooked once for several days.
+        shelfLifeDays:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: Days it keeps in the fridge.
+        ingredients:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/RecipeLine"
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items:
+            $ref: "#/components/schemas/RecipeStep"
+        source:
+          $ref: "#/components/schemas/RecipeSource"
+    RecipeWrite:
+      type: object
+      required: [content]
+      properties:
+        content:
+          $ref: "#/components/schemas/RecipeContent"
+        note:
+          type: string
+          maxLength: 200
+          description: What changed (shown in the version history).
+    RecipeIssue:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: JSON pointer into `content`.
+        code:
+          type: string
+          enum: [unmapped, unit_not_convertible, retired]
+    RecipeDerived:
+      type: object
+      description: Computed from today's catalog when the recipe is read.
+      required: [allergens, diets, issues]
+      properties:
+        allergens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergen"
+        diets:
+          type: object
+          required: [vegetarian, vegan, pescatarian, gluten_free, lactose_free]
+          properties:
+            vegetarian:
+              $ref: "#/components/schemas/Suitability"
+            vegan:
+              $ref: "#/components/schemas/Suitability"
+            pescatarian:
+              $ref: "#/components/schemas/Suitability"
+            gluten_free:
+              $ref: "#/components/schemas/Suitability"
+            lactose_free:
+              $ref: "#/components/schemas/Suitability"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeIssue"
+    Recipe:
+      type: object
+      required: [id, currentVersion, version, origin, favorite, createdAt, updatedAt, versionCreatedAt, content, derived]
+      properties:
+        id:
+          type: string
+        currentVersion:
+          type: integer
+        version:
+          type: integer
+          description: The version shown (equals currentVersion unless an older one was requested).
+        versionNote:
+          type: string
+        versionCreatedAt:
+          type: string
+          format: date-time
+        origin:
+          type: string
+          enum: [manual, seed, import, url, agent]
+        sourceUrl:
+          type: string
+        favorite:
+          type: boolean
+          description: The caller's favorite; always false for service accounts.
+        everyWeeks:
+          type: integer
+          description: Recurring favorite rule, if set.
+        scaledFrom:
+          type: integer
+          description: Servings as written, when the amounts were scaled.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        content:
+          $ref: "#/components/schemas/RecipeContent"
+        derived:
+          $ref: "#/components/schemas/RecipeDerived"
+    RecipeSummary:
+      type: object
+      required: [id, title, tags, servings, activeMinutes, totalMinutes, batchSuitable, unmappedCount, favorite, currentVersion, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        servings:
+          type: integer
+        activeMinutes:
+          type: integer
+        totalMinutes:
+          type: integer
+        batchSuitable:
+          type: boolean
+        unmappedCount:
+          type: integer
+        favorite:
+          type: boolean
+        everyWeeks:
+          type: integer
+        currentVersion:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+    RecipeSummaryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeSummary"
+        nextCursor:
+          type: string
+    RecipeTagList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [tag, count]
+            properties:
+              tag:
+                type: string
+              count:
+                type: integer
+    RecipeVersionInfo:
+      type: object
+      required: [version, note, createdAt]
+      properties:
+        version:
+          type: integer
+        note:
+          type: string
+        createdByUserId:
+          type: string
+        createdByServiceAccountId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    RecipeVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeVersionInfo"
+    Recurrence:
+      type: object
+      required: [everyWeeks]
+      properties:
+        everyWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+    StarterResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created:
+          type: integer
+        skipped:
+          type: integer
+    RecipeExport:
+      type: object
+      required: [format, version, recipes]
+      properties:
+        format:
+          type: string
+          enum: [gomnom.recipes]
+        version:
+          type: integer
+          enum: [1]
+        recipes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [content]
+            properties:
+              content:
+                $ref: "#/components/schemas/RecipeContent"
+    ImportResult:
+      type: object
+      required: [items, remapped]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeSummary"
+        remapped:
+          type: integer
+          description: Lines matched to a catalog ingredient by name.
+    UrlImportRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          maxLength: 2000
+    UrlImportResult:
+      type: object
+      required: [recipe, warnings, remapped]
+      properties:
+        recipe:
+          $ref: "#/components/schemas/Recipe"
+        warnings:
+          type: array
+          description: What the page lacked, e.g. no servings stated.
+          items:
+            type: string
+        remapped:
+          type: integer
+          description: Lines matched to a catalog ingredient by name.
+    PriceUnit:
+      type: string
+      enum: [g, kg, ml, l, piece, can, pack, bunch]
+    PriceInput:
+      type: object
+      required: [priceCents, amount, unit]
+      properties:
+        priceCents:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Price in euro cents for `amount` `unit`.
+        amount:
+          type: string
+          maxLength: 32
+          description: E.g. "500" for 500 g.
+        unit:
+          $ref: "#/components/schemas/PriceUnit"
+        store:
+          type: string
+          maxLength: 60
+        observedOn:
+          type: string
+          format: date
+          description: Defaults to today.
+    Price:
+      type: object
+      required: [id, ingredientId, priceCents, currency, amount, unit, store, observedOn, createdAt]
+      properties:
+        id:
+          type: string
+        ingredientId:
+          type: string
+        priceCents:
+          type: integer
+        currency:
+          type: string
+          enum: [EUR]
+        amount:
+          type: string
+        unit:
+          $ref: "#/components/schemas/PriceUnit"
+        store:
+          type: string
+        observedOn:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+    PriceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Price"
+    Nutrients:
+      type: object
+      description: Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+      properties:
+        kcal:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 900
+        protein:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        fat:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        carbs:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        sugar:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        fiber:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        salt:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+    NutritionInput:
+      type: object
+      required: [per100g, source]
+      properties:
+        per100g:
+          $ref: "#/components/schemas/Nutrients"
+        source:
+          type: string
+          maxLength: 80
+          description: Where the values come from, e.g. "Packung".
+        sourceRef:
+          type: string
+          maxLength: 80
+        asOf:
+          type: string
+          maxLength: 10
+          description: YYYY-MM-DD or YYYY-MM.
+    NutritionData:
+      type: object
+      required: [ingredientId, per100g, source, sourceRef, asOf, household]
+      properties:
+        ingredientId:
+          type: string
+        per100g:
+          $ref: "#/components/schemas/Nutrients"
+        source:
+          type: string
+        sourceRef:
+          type: string
+        asOf:
+          type: string
+        household:
+          type: boolean
+          description: The household's own values (otherwise instance data).
+    NutritionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NutritionData"
+    EstimateMissing:
+      type: object
+      required: [field, reason]
+      properties:
+        field:
+          type: string
+          description: JSON pointer into the recipe content.
+        reason:
+          type: string
+          enum: [unmapped, no_price, no_nutrition, not_convertible]
+    RecipeEstimate:
+      type: object
+      required: [servings, currency, cost, nutrition]
+      properties:
+        servings:
+          type: integer
+        currency:
+          type: string
+          enum: [EUR]
+        cost:
+          type: object
+          required: [totalCents, perServingCents, knownCents, missing]
+          properties:
+            totalCents:
+              type: [integer, "null"]
+            perServingCents:
+              type: [integer, "null"]
+            knownCents:
+              type: integer
+            oldestPrice:
+              type: string
+              format: date
+            missing:
+              type: array
+              items:
+                $ref: "#/components/schemas/EstimateMissing"
+        nutrition:
+          type: object
+          required: [perServing, missing, sources]
+          properties:
+            perServing:
+              $ref: "#/components/schemas/Nutrients"
+            missing:
+              type: array
+              items:
+                $ref: "#/components/schemas/EstimateMissing"
+            sources:
+              type: array
+              items:
+                type: string
+    CookingClass:
+      type: string
+      description: single = cooked for one meal, batch = cooked for several days.
+      enum: [single, batch]
+    CycleStatus:
+      type: string
+      enum: [scheduled, generating, voting, runoff, finalizing, published, needs_attention, skipped, canceled]
+    Vote:
+      type: string
+      enum: [love, like, neutral, dislike, veto]
+    CycleSummary:
+      type: object
+      required: [week, status, votingOpensAt, votingClosesAt, finalizationAt]
+      properties:
+        week:
+          type: string
+        status:
+          $ref: "#/components/schemas/CycleStatus"
+        votingOpensAt:
+          type: string
+          format: date-time
+        votingClosesAt:
+          type: string
+          format: date-time
+        finalizationAt:
+          type: string
+          format: date-time
+    CycleSummaryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CycleSummary"
+    ProposalScore:
+      type: object
+      required: [sum, min, loves, dislikes, votes, missing, vetoed]
+      properties:
+        sum:
+          type: integer
+        min:
+          type: integer
+        loves:
+          type: integer
+        dislikes:
+          type: integer
+        votes:
+          type: integer
+          description: Votes cast, neutral included.
+        missing:
+          type: integer
+          description: Members who did not vote on it (counted as 0, shown apart from neutral).
+        vetoed:
+          type: boolean
+    Proposal:
+      type: object
+      required: [id, class, recipeId, recipeVersion, title, source, marked, removed, winner, filler]
+      properties:
+        id:
+          type: string
+        class:
+          $ref: "#/components/schemas/CookingClass"
+        recipeId:
+          type: string
+        recipeVersion:
+          type: integer
+        title:
+          type: string
+        source:
+          type: string
+          enum: [archive, recurring, agent, manual, replacement]
+        marked:
+          type: boolean
+          description: Recurring favorite (E18).
+        removed:
+          type: boolean
+        removedReason:
+          type: string
+        myVote:
+          $ref: "#/components/schemas/Vote"
+        winner:
+          type: boolean
+        filler:
+          type: boolean
+          description: Won only to fill a slot (negative sum or a dislike).
+        score:
+          $ref: "#/components/schemas/ProposalScore"
+        explanation:
+          $ref: "#/components/schemas/ProposalExplanation"
+    ProposalExplanation:
+      type: object
+      description: Why the archive proposed this recipe ("suggested because …"), from the ranking's score terms.
+      required: [bucket, satisfaction, fairness, repeat, recency, score, ratings]
+      properties:
+        bucket:
+          type: string
+          enum: [proven, variation, new, cold_start, recurring]
+        satisfaction:
+          type: number
+          description: Average smoothed satisfaction of the members (0..1).
+        fairness:
+          type: number
+          description: Satisfaction of the least satisfied member (0..1).
+        repeat:
+          type: number
+          description: Repeat wishes (0 no … 1 yes, 0.5 neutral).
+        recency:
+          type: number
+          description: Time since the last use (1 = long ago or never).
+        nutrition:
+          type: number
+          description: Fit to the household's energy split (0..1); absent while its target is off or the nutrition is unknown.
+        score:
+          type: number
+        ratings:
+          type: integer
+    Participant:
+      type: object
+      required: [userId, displayName, state, votes]
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: string
+        state:
+          type: string
+          enum: [done, voting, not_started]
+        votes:
+          type: integer
+          description: Number of proposals voted on.
+    ClassDecision:
+      type: object
+      required: [round, stage, winners, incomplete]
+      properties:
+        round:
+          type: integer
+        stage:
+          type: string
+          enum: [none, maximin, dislikes, loves, lottery, runoff, fallback, override]
+        fallback:
+          type: string
+        winners:
+          type: array
+          items:
+            type: string
+        drawn:
+          type: array
+          items:
+            type: string
+        incomplete:
+          type: boolean
+    Runoff:
+      type: object
+      required: [class, candidates, fixed, pick, myPicks]
+      properties:
+        class:
+          $ref: "#/components/schemas/CookingClass"
+        candidates:
+          type: array
+          items:
+            type: string
+        fixed:
+          type: array
+          items:
+            type: string
+        pick:
+          type: integer
+        myPicks:
+          type: array
+          items:
+            type: string
+    Cycle:
+      type: object
+      required: [week, status, generationAt, votingOpensAt, votingClosesAt, finalizationAt, closedEarly, slots, vetoBudget, vetosUsed,
+        submitted, proposals, participation, decisions, runoffs]
+      properties:
+        week:
+          type: string
+        status:
+          $ref: "#/components/schemas/CycleStatus"
+        generationAt:
+          type: string
+          format: date-time
+        votingOpensAt:
+          type: string
+          format: date-time
+        votingClosesAt:
+          type: string
+          format: date-time
+        finalizationAt:
+          type: string
+          format: date-time
+        runoffClosesAt:
+          type: string
+          format: date-time
+        attention:
+          type: string
+          description: Why the cycle needs attention (too-few-recipes, incomplete).
+        fallback:
+          type: string
+          description: Why a lottery decided (no-votes, voting-missed, runoff-no-time).
+        closedEarly:
+          type: boolean
+        slots:
+          type: object
+          required: [single, batch]
+          properties:
+            single:
+              type: integer
+            batch:
+              type: integer
+        vetoBudget:
+          type: integer
+        vetosUsed:
+          type: integer
+        submitted:
+          type: boolean
+          description: I am done in the current round.
+        proposals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Proposal"
+        participation:
+          type: array
+          items:
+            $ref: "#/components/schemas/Participant"
+        decisions:
+          type: object
+          description: By class, once the vote is closed.
+          additionalProperties:
+            $ref: "#/components/schemas/ClassDecision"
+        runoffs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Runoff"
+    VotesInput:
+      type: object
+      required: [votes]
+      properties:
+        votes:
+          type: object
+          description: Proposal ID → vote; "" removes the vote.
+          additionalProperties:
+            type: string
+            enum: [love, like, neutral, dislike, veto, ""]
+    SubmittedInput:
+      type: object
+      required: [done]
+      properties:
+        done:
+          type: boolean
+    RunoffPicksInput:
+      type: object
+      required: [picks]
+      properties:
+        picks:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+    ProposalInput:
+      type: object
+      required: [class, recipeId]
+      properties:
+        class:
+          $ref: "#/components/schemas/CookingClass"
+        recipeId:
+          type: string
+          maxLength: 64
+    RemoveProposalInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+    OverrideInput:
+      type: object
+      required: [winners, reason]
+      properties:
+        winners:
+          type: object
+          required: [single, batch]
+          properties:
+            single:
+              type: array
+              items:
+                type: string
+            batch:
+              type: array
+              items:
+                type: string
+        reason:
+          type: string
+          maxLength: 200
+    PlannedMeal:
+      type: object
+      required: [dishId, recipeId, recipeVersion, title, leftover, cookedOn, portions]
+      properties:
+        dishId:
+          type: string
+          description: The winning proposal.
+        recipeId:
+          type: string
+        recipeVersion:
+          type: integer
+        title:
+          type: string
+        leftover:
+          type: boolean
+        cookedOn:
+          type: string
+          format: date
+        portions:
+          type: integer
+    PlanDay:
+      type: object
+      required: [date, weekday, eaters, absent, meals]
+      properties:
+        date:
+          type: string
+          format: date
+        weekday:
+          $ref: "#/components/schemas/Weekday"
+        eaters:
+          type: integer
+        absent:
+          type: array
+          description: User IDs of members away that day.
+          items:
+            type: string
+        meals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedMeal"
+    PlannedCooking:
+      type: object
+      required: [slotIndex, date, class, dishId, recipeId, recipeVersion, title, servings, covers, activeMinutes, devices, hints]
+      properties:
+        slotIndex:
+          type: integer
+        date:
+          type: string
+          format: date
+        class:
+          $ref: "#/components/schemas/CookingClass"
+        dishId:
+          type: string
+        recipeId:
+          type: string
+        recipeVersion:
+          type: integer
+        title:
+          type: string
+        servings:
+          type: integer
+          description: Cooked once for every day it covers.
+        covers:
+          type: array
+          items:
+            type: string
+            format: date
+        activeMinutes:
+          type: integer
+        devices:
+          type: array
+          items:
+            type: string
+        hints:
+          type: array
+          description: Food safety hints for leftovers.
+          items:
+            type: string
+            enum: [cool-quickly, reheat-thoroughly, rice-one-day, eat-within]
+    PlanWarning:
+      type: object
+      required: [code, date, dishId]
+      properties:
+        code:
+          type: string
+          enum: [effort, nobody-eats, rice]
+        date:
+          type: string
+          format: date
+        dishId:
+          type: string
+    PlanVersionInfo:
+      type: object
+      required: [version, reason, createdAt]
+      properties:
+        version:
+          type: integer
+        reason:
+          type: string
+          enum: [published, absence, change, override]
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    MealPlan:
+      type: object
+      required: [week, version, reason, createdAt, versions, days, cookings, warnings]
+      properties:
+        week:
+          type: string
+        version:
+          type: integer
+        reason:
+          type: string
+          enum: [published, absence, change, override]
+        createdAt:
+          type: string
+          format: date-time
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanVersionInfo"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanDay"
+        cookings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedCooking"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanWarning"
+        nutrition:
+          $ref: "#/components/schemas/PlanNutrition"
+    NutritionTargetUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled, preset, protein, fat, carbs, weekTolerance, dayTolerance, fiberPerPortion, saltMaxPerPortion, sugarMaxPerPortion, groupGoals]
+      properties:
+        enabled:
+          type: boolean
+        preset:
+          type: string
+          enum: [balanced, protein, lowcarb, custom]
+          description: "balanced 20/30/50, protein 30/30/40, lowcarb 25/45/30; the split must match unless custom."
+        protein:
+          type: integer
+          minimum: 5
+          maximum: 80
+          description: Percent of the energy (4 kcal/g).
+        fat:
+          type: integer
+          minimum: 5
+          maximum: 80
+          description: Percent of the energy (9 kcal/g).
+        carbs:
+          type: integer
+          minimum: 5
+          maximum: 80
+          description: Percent of the energy (4 kcal/g). Protein, fat and carbs add up to 100.
+        fiberPerPortion:
+          type: number
+          minimum: 0
+          maximum: 40
+          description: Minimum fiber in grams per portion of a planned meal (default 10, a third of 30 g a day); 0 turns the check off.
+        saltMaxPerPortion:
+          type: number
+          minimum: 0
+          maximum: 20
+          description: Maximum salt in grams per portion (default 2, a third of 6 g a day); 0 turns the check off.
+        sugarMaxPerPortion:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Maximum sugar in grams per portion (default 15); 0 turns the check off.
+        groupGoals:
+          type: object
+          additionalProperties: false
+          description: >-
+            Days per week with vegetables, legumes, fish and meat (poultry and
+            sausage included). Goals a household's diet rules out are not
+            evaluated.
+          required: [vegetables, legumes, fish, meat]
+          properties:
+            vegetables:
+              $ref: "#/components/schemas/FoodGroupGoal"
+            legumes:
+              $ref: "#/components/schemas/FoodGroupGoal"
+            fish:
+              $ref: "#/components/schemas/FoodGroupGoal"
+            meat:
+              $ref: "#/components/schemas/FoodGroupGoal"
+        weekTolerance:
+          type: integer
+          minimum: 0
+          maximum: 25
+          description: Allowed deviation of the week in percentage points.
+        dayTolerance:
+          type: integer
+          minimum: 0
+          maximum: 25
+          description: Allowed deviation of a day in percentage points; at least weekTolerance.
+    FoodGroupGoal:
+      type: object
+      additionalProperties: false
+      required: [minDays, maxDays]
+      properties:
+        minDays:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: At least on so many days; 0 = no minimum.
+        maxDays:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: At most on so many days; 0 = no maximum.
+    FoodGroupResult:
+      type: object
+      required: [group, days, minDays, maxDays, within]
+      properties:
+        group:
+          type: string
+          enum: [vegetables, legumes, fish, meat]
+        days:
+          type: integer
+          description: Days on which a meal has a portion of the group.
+        minDays:
+          type: integer
+          description: Effective minimum, capped at the days with a meal.
+        maxDays:
+          type: integer
+        within:
+          type: boolean
+    NutritionTarget:
+      allOf:
+        - $ref: "#/components/schemas/NutritionTargetUpdate"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              type: integer
+              format: int64
+    MacroCheck:
+      type: object
+      required: [protein, fat, carbs, within, issues]
+      properties:
+        protein:
+          type: number
+          description: Share of the energy in percent (estimate).
+        fat:
+          type: number
+        carbs:
+          type: number
+        fiberPerPortion:
+          type: number
+          description: Grams per portion; absent if the fiber of a dish is unknown.
+        saltPerPortion:
+          type: number
+        sugarPerPortion:
+          type: number
+        within:
+          type: boolean
+        issues:
+          type: array
+          items:
+            type: string
+            enum: [protein-low, protein-high, fat-low, fat-high, carbs-low, carbs-high, fiber-low, salt-high, sugar-high]
+    PlanNutritionDay:
+      type: object
+      required: [date]
+      properties:
+        date:
+          type: string
+          format: date
+        check:
+          $ref: "#/components/schemas/MacroCheck"
+    PlanNutrition:
+      type: object
+      description: >-
+        The plan's energy split against the target, from the current
+        nutrition data. Meals with unknown nutrition are left out of the
+        week and leave their day without a check.
+      required: [target, days, groups, knownMeals, meals]
+      properties:
+        target:
+          $ref: "#/components/schemas/NutritionTarget"
+        week:
+          $ref: "#/components/schemas/MacroCheck"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanNutritionDay"
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoodGroupResult"
+        knownMeals:
+          type: integer
+        meals:
+          type: integer
+    PlanChange:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: object
+          description: Slot index → dish ID (a winning proposal of the slot's class).
+          additionalProperties:
+            type: string
+    AbsenceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [userId, displayName, day]
+            properties:
+              userId:
+                type: string
+              displayName:
+                type: string
+              day:
+                type: string
+                format: date
+    CalendarFeed:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+          description: Whether I have a feed; the other fields are set only then.
+        tokenHint:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    CalendarFeedCreated:
+      type: object
+      required: [url, tokenHint, createdAt]
+      properties:
+        url:
+          type: string
+        tokenHint:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PantryUnit:
+      type: string
+      enum: [g, ml, piece]
+    ShoppingPackage:
+      type: object
+      required: [unit, content, contentUnit, count]
+      properties:
+        unit:
+          $ref: "#/components/schemas/Unit"
+        content:
+          type: string
+          description: Content of one package, e.g. "500".
+        contentUnit:
+          $ref: "#/components/schemas/PantryUnit"
+        count:
+          type: integer
+    ShoppingSource:
+      type: object
+      required: [dishId, title]
+      properties:
+        dishId:
+          type: string
+        title:
+          type: string
+        name:
+          type: string
+          description: The ingredient as written in the recipe.
+        amount:
+          type: string
+        unit:
+          $ref: "#/components/schemas/Unit"
+    ShoppingPriceBasis:
+      type: object
+      required: [cents, amount, unit, observedOn]
+      properties:
+        cents:
+          type: integer
+          format: int64
+        amount:
+          type: string
+        unit:
+          $ref: "#/components/schemas/PriceUnit"
+        observedOn:
+          type: string
+    ShoppingItem:
+      type: object
+      required: [id, week, key, name, category, manual, toTaste, review, optional, restock, packages, sources, checked, conflict, obsolete, version]
+      properties:
+        id:
+          type: string
+        week:
+          type: string
+        key:
+          type: string
+          description: Stable identity across recomputations.
+        ingredientId:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/IngredientCategory"
+        unit:
+          type: string
+          description: Unit of need, stock and amounts to buy (g, ml, piece …).
+        manual:
+          type: boolean
+        amount:
+          type: string
+          description: Free text of a manual item.
+        need:
+          type: string
+          description: What the plan needs (exact, reduced fraction).
+        stock:
+          type: string
+          description: What the pantry covers.
+        toBuy:
+          type: string
+          description: Need minus stock, never negative.
+        buy:
+          type: string
+          description: What will be bought after rounding up to packages.
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShoppingPackage"
+        costCents:
+          type: integer
+          format: int64
+        priceBasis:
+          $ref: "#/components/schemas/ShoppingPriceBasis"
+        toTaste:
+          type: boolean
+        review:
+          type: boolean
+          description: Not in the catalog or not convertible; to check by hand.
+        optional:
+          type: boolean
+        restock:
+          type: boolean
+          description: Brings the stock back to its minimum.
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShoppingSource"
+        checked:
+          type: boolean
+        checkedBy:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+        conflict:
+          type: boolean
+          description: Checked, but the plan now needs more than when it was checked.
+        obsolete:
+          type: boolean
+          description: Checked, but no longer needed.
+        version:
+          type: integer
+          format: int64
+    ShoppingList:
+      type: object
+      required: [week, version, planVersion, knownCents, unpriced, items]
+      properties:
+        week:
+          type: string
+        version:
+          type: integer
+          format: int64
+        planVersion:
+          type: integer
+          description: Plan version the list was computed from (0 without plan).
+        totalCents:
+          type: integer
+          format: int64
+          description: Estimated cost; only set when every item has a price.
+        knownCents:
+          type: integer
+          format: int64
+          description: Sum of the items with a price.
+        unpriced:
+          type: integer
+          description: Number of items without a price.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShoppingItem"
+    ShoppingItemCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          maxLength: 60
+        category:
+          $ref: "#/components/schemas/IngredientCategory"
+    ShoppingItemChange:
+      type: object
+      additionalProperties: false
+      properties:
+        checked:
+          type: boolean
+        acknowledge:
+          type: boolean
+          description: Accept that more is needed than was checked.
+        name:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          maxLength: 60
+    ShoppingOp:
+      type: object
+      required: [id, kind]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          maxLength: 64
+          description: Client operation ID, echoed in the result.
+        kind:
+          type: string
+          enum: [check, uncheck, set_amount, add, delete]
+        itemId:
+          type: string
+          maxLength: 64
+        version:
+          type: integer
+          format: int64
+          description: Item version the change is based on (set_amount).
+        name:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          maxLength: 60
+    ShoppingOps:
+      type: object
+      required: [ops]
+      additionalProperties: false
+      properties:
+        ops:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ShoppingOp"
+    ShoppingOpResult:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [applied, conflict, gone, invalid]
+        item:
+          $ref: "#/components/schemas/ShoppingItem"
+        error:
+          type: string
+    ShoppingOpResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShoppingOpResult"
+    PantryItem:
+      type: object
+      required: [ingredientId, unit, amount, version, updatedAt]
+      properties:
+        ingredientId:
+          type: string
+        unit:
+          $ref: "#/components/schemas/PantryUnit"
+        amount:
+          type: string
+        minAmount:
+          type: string
+          description: Below this the shopping list restocks.
+        version:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+    PantryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PantryItem"
+    PantryItemSet:
+      type: object
+      required: [amount]
+      additionalProperties: false
+      properties:
+        amount:
+          type: string
+          maxLength: 32
+        minAmount:
+          type: string
+          maxLength: 32
+          description: Empty or omitted for no minimum.
+    JobKind:
+      type: string
+      enum: [recipe.generate, mealplan.suggest_order, ingredient.suggest_mapping]
+    JobStatus:
+      type: string
+      enum: [pending, leased, completed, failed, expired, canceled]
+    AgentClaim:
+      type: object
+      additionalProperties: false
+      properties:
+        kinds:
+          type: array
+          maxItems: 3
+          description: Only these kinds; all when omitted.
+          items:
+            $ref: "#/components/schemas/JobKind"
+    AgentLease:
+      type: object
+      additionalProperties: false
+      required: [leaseToken]
+      properties:
+        leaseToken:
+          type: string
+          maxLength: 128
+    AgentJob:
+      type: object
+      required: [id, kind, schemaVersion, status, attempts, maxAttempts, deadlineAt, input]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: "#/components/schemas/JobKind"
+        schemaVersion:
+          type: integer
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        leaseToken:
+          type: string
+          description: Only in the claim response. Keep it secret; it proves the lease.
+        leaseExpiresAt:
+          type: string
+          format: date-time
+        attempts:
+          type: integer
+        maxAttempts:
+          type: integer
+        deadlineAt:
+          type: string
+          format: date-time
+          description: Results after this are discarded.
+        input:
+          type: object
+          additionalProperties: true
+          description: The job's input snapshot; see the skill for each kind.
+    AgentResult:
+      type: object
+      additionalProperties: false
+      required: [leaseToken, result]
+      properties:
+        leaseToken:
+          type: string
+          maxLength: 128
+        result:
+          type: object
+          additionalProperties: true
+    AgentFailure:
+      type: object
+      additionalProperties: false
+      required: [leaseToken, reason]
+      properties:
+        leaseToken:
+          type: string
+          maxLength: 128
+        reason:
+          type: string
+          maxLength: 500
+    AgentJobState:
+      type: object
+      required: [id, status, attempts, maxAttempts]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        leaseExpiresAt:
+          type: string
+          format: date-time
+        attempts:
+          type: integer
+        maxAttempts:
+          type: integer
+        error:
+          type: string
+    AIMode:
+      type: string
+      enum: [disabled, external_agent, internal_provider]
+    AIAgent:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+    AIStatus:
+      type: object
+      required: [mode, enabled, budgetCents, recipesPerCycle, providerReady, monthStart, calls, inputTokens, outputTokens,
+        spentMicrocents, agents, openJobs, version]
+      properties:
+        mode:
+          $ref: "#/components/schemas/AIMode"
+        provider:
+          type: string
+          description: Direct provider (internal_provider mode).
+        model:
+          type: string
+        providerReady:
+          type: boolean
+        enabled:
+          type: boolean
+          description: The household's opt-in (off by default).
+        budgetCents:
+          type: integer
+          description: Monthly budget for direct providers in cents.
+        recipesPerCycle:
+          type: integer
+          description: New AI proposals per weekly vote.
+        monthStart:
+          type: string
+          format: date-time
+          description: Start of the budget month (UTC).
+        calls:
+          type: integer
+          format: int64
+        inputTokens:
+          type: integer
+          format: int64
+        outputTokens:
+          type: integer
+          format: int64
+        spentMicrocents:
+          type: integer
+          format: int64
+          description: Estimated spending this month in millionths of a cent.
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AIAgent"
+        openJobs:
+          type: integer
+        version:
+          type: integer
+          format: int64
+    AISettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled, budgetCents, recipesPerCycle]
+      properties:
+        enabled:
+          type: boolean
+        budgetCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        recipesPerCycle:
+          type: integer
+          minimum: 0
+          maximum: 10
+    AIJob:
+      type: object
+      required: [id, kind, status, subject, attempts, maxAttempts, deadlineAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: "#/components/schemas/JobKind"
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        subject:
+          type: string
+          description: Cycle ID, "cycleId:vN" of a plan version, or "recipeId:vN".
+        attempts:
+          type: integer
+        maxAttempts:
+          type: integer
+        deadlineAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+        producedBy:
+          type: string
+          description: The agent's name, or provider, model and prompt version.
+        resolution:
+          type: string
+          enum: ["", applied, dismissed]
+        result:
+          type: object
+          additionalProperties: true
+          description: The accepted result.
+        context:
+          type: object
+          additionalProperties: true
+          description: What a suggestion refers to (week and plan version, or recipe, version and line names).
+    AIJobList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AIJob"
+    NotificationEvent:
+      type: string
+      enum: [voting.opened, voting.reminder, runoff.opened, plan.published, plan.needs_attention, rating.requested, generation.failed]
+    EventSetting:
+      type: object
+      additionalProperties: false
+      required: [push, email, audience]
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        audience:
+          type: string
+          enum: [all, managers]
+          description: Everyone, or owners and admins only.
+    HouseholdNotifications:
+      type: object
+      required: [events, version, linksAvailable]
+      properties:
+        events:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/EventSetting"
+        version:
+          type: integer
+          format: int64
+        linksAvailable:
+          type: boolean
+          description: Whether messages can link into the app (PWA served here with a public URL, or an external frontend URL).
+    HouseholdNotificationsUpdate:
+      type: object
+      additionalProperties: false
+      required: [events]
+      properties:
+        events:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/EventSetting"
+    QuietHours:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      properties:
+        start:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          examples: ["22:00"]
+        end:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]$"
+          examples: ["07:00"]
+    PushDevice:
+      type: object
+      required: [id, label, createdAt]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastSuccessAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+    PushDeviceCreate:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 2048
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+              maxLength: 128
+            auth:
+              type: string
+              maxLength: 64
+        label:
+          type: string
+          maxLength: 80
+          description: E.g. "Firefox on the laptop".
+    Delivery:
+      type: object
+      required: [id, channel, event, title, status, attempts, createdAt]
+      properties:
+        id:
+          type: string
+        channel:
+          type: string
+          enum: [push, email]
+        event:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [pending, sent, failed, canceled]
+        deferred:
+          type: boolean
+          description: Held back by quiet hours.
+        attempts:
+          type: integer
+        nextAttemptAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+    MyNotifications:
+      type: object
+      required: [emailEnabled, email, mailAvailable, pushAvailable, devices, recent]
+      properties:
+        emailEnabled:
+          type: boolean
+        quietHours:
+          $ref: "#/components/schemas/QuietHours"
+        email:
+          type: string
+        emailVerifiedAt:
+          type: string
+          format: date-time
+          description: Missing until the address is confirmed; unconfirmed addresses get no notifications.
+        mailAvailable:
+          type: boolean
+        pushAvailable:
+          type: boolean
+        vapidPublicKey:
+          type: string
+          description: Application server key for PushManager.subscribe.
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushDevice"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/Delivery"
+    MyNotificationsUpdate:
+      type: object
+      additionalProperties: false
+      required: [emailEnabled]
+      properties:
+        emailEnabled:
+          type: boolean
+        quietHours:
+          $ref: "#/components/schemas/QuietHours"
+    TestNotificationResult:
+      type: object
+      required: [queued]
+      properties:
+        queued:
+          type: integer
+    EmailConfirmation:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 200
+    Effort:
+      type: string
+      enum: [easy, normal, too_much]
+    RepeatWish:
+      type: string
+      enum: ["yes", maybe, "no"]
+    RatingInput:
+      type: object
+      additionalProperties: false
+      properties:
+        taste:
+          type: integer
+          minimum: 1
+          maximum: 5
+        effort:
+          $ref: "#/components/schemas/Effort"
+        repeat:
+          $ref: "#/components/schemas/RepeatWish"
+        comment:
+          type: string
+          maxLength: 500
+        skip:
+          type: boolean
+    Rating:
+      type: object
+      required: [week, slot, recipeId, recipeVersion, skipped, updatedAt]
+      properties:
+        week:
+          type: string
+        slot:
+          type: integer
+        recipeId:
+          type: string
+        recipeVersion:
+          type: integer
+        taste:
+          type: integer
+        effort:
+          $ref: "#/components/schemas/Effort"
+        repeat:
+          $ref: "#/components/schemas/RepeatWish"
+        comment:
+          type: string
+        skipped:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    RatingTask:
+      type: object
+      required: [week, slot, title, recipeId, recipeVersion, covers]
+      properties:
+        week:
+          type: string
+        slot:
+          type: integer
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+        recipeId:
+          type: string
+        recipeVersion:
+          type: integer
+        covers:
+          type: integer
+          description: Days eaten from this cooking; leftovers need no extra rating.
+        rating:
+          $ref: "#/components/schemas/Rating"
+    MyRatings:
+      type: object
+      required: [pending, history]
+      properties:
+        pending:
+          type: array
+          items:
+            $ref: "#/components/schemas/RatingTask"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/RatingTask"
+    RatingSummary:
+      type: object
+      required: [count, effort, repeat]
+      properties:
+        count:
+          type: integer
+        avgTaste:
+          type: number
+        effort:
+          type: object
+          additionalProperties:
+            type: integer
+        repeat:
+          type: object
+          additionalProperties:
+            type: integer
+    Preference:
+      type: object
+      additionalProperties: false
+      required: [kind, key, value]
+      properties:
+        kind:
+          type: string
+          enum: [tag, ingredient]
+        key:
+          type: string
+          maxLength: 60
+        value:
+          type: string
+          enum: [like, dislike]
+    Affinity:
+      type: object
+      required: [kind, key, value, count, aversion, favorite]
+      properties:
+        kind:
+          type: string
+          enum: [tag, ingredient, device, effort]
+        key:
+          type: string
+        value:
+          type: number
+          description: 0..1, 0.5 neutral; few ratings stay close to neutral.
+        count:
+          type: integer
+        aversion:
+          type: boolean
+          description: Only from several low ratings, never from one.
+        favorite:
+          type: boolean
+    MyPreferences:
+      type: object
+      required: [explicit, derived, ratings]
+      properties:
+        explicit:
+          type: array
+          items:
+            $ref: "#/components/schemas/Preference"
+        derived:
+          type: array
+          items:
+            $ref: "#/components/schemas/Affinity"
+        ratings:
+          type: integer
+    PreferencesUpdate:
+      type: object
+      additionalProperties: false
+      required: [explicit]
+      properties:
+        explicit:
+          type: array
+          maxItems: 60
+          items:
+            $ref: "#/components/schemas/Preference"
+    RankingWeights:
+      type: object
+      additionalProperties: false
+      required: [satisfaction, fairness, repeat, recency, diversity]
+      properties:
+        satisfaction:
+          type: number
+          minimum: 0
+          maximum: 1
+        fairness:
+          type: number
+          minimum: 0
+          maximum: 1
+        repeat:
+          type: number
+          minimum: 0
+          maximum: 1
+        recency:
+          type: number
+          minimum: 0
+          maximum: 1
+        diversity:
+          type: number
+          minimum: 0
+          maximum: 1
+        nutrition:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Weight of the fit to the household's energy split; only used
+            while its nutrition target is on. Omitted on update: unchanged.
+    RankingMix:
+      type: object
+      additionalProperties: false
+      required: [proven, variation, new]
+      properties:
+        proven:
+          type: integer
+          minimum: 0
+          maximum: 100
+        variation:
+          type: integer
+          minimum: 0
+          maximum: 100
+        new:
+          type: integer
+          minimum: 0
+          maximum: 100
+    RecommendationSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [weights, mix, threshold, mixEnabled, minSatisfaction]
+      properties:
+        weights:
+          $ref: "#/components/schemas/RankingWeights"
+        mix:
+          $ref: "#/components/schemas/RankingMix"
+        threshold:
+          type: integer
+          minimum: 0
+          maximum: 200
+          description: Different rated recipes needed before the mix applies; below, a diverse cold start is drawn.
+        mixEnabled:
+          type: boolean
+        minSatisfaction:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Fairness floor; recipes a member rates below it are left out while enough others remain.
+    RecommendationSettings:
+      allOf:
+        - $ref: "#/components/schemas/RecommendationSettingsUpdate"
+        - type: object
+          required: [version, ratedRecipes]
+          properties:
+            version:
+              type: integer
+              format: int64
+            ratedRecipes:
+              type: integer
+              description: Different recipes the household rated so far.
+    Signup:
+      type: object
+      additionalProperties: false
+      required: [email, displayName, password, householdName, timezone]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        displayName:
+          type: string
+          maxLength: 60
+        password:
+          type: string
+          maxLength: 256
+        householdName:
+          type: string
+          maxLength: 80
+        timezone:
+          type: string
+          maxLength: 64
+        locale:
+          $ref: "#/components/schemas/Locale"

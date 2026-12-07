@@ -1,0 +1,738 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ApiError, type Deadline, type HouseholdProfile, type Weekday } from '@/api/client'
+import { useErrorText } from '@/composables/errors'
+import { useRouter } from 'vue-router'
+import { api, call } from '@/api/client'
+import { confirmDialog, promptDialog } from '@/composables/dialog'
+import { withReauth } from '@/composables/reauth'
+import { useHouseholdStore } from '@/stores/household'
+import { downloadJSON, fileName } from '@/lib/download'
+import { useSessionStore } from '@/stores/session'
+
+const { t } = useI18n()
+const session = useSessionStore()
+const store = useHouseholdStore()
+const errorText = useErrorText()
+
+const WEEKDAYS: Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'gluten_free', 'lactose_free'] as const
+const DEVICES = ['stove', 'oven', 'microwave', 'rice_cooker', 'thermomix', 'air_fryer', 'pressure_cooker', 'blender', 'grill'] as const
+const STEPS = ['generationDeadline', 'votingOpens', 'votingCloses', 'finalization'] as const
+const timezones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Europe/Berlin', 'UTC']
+
+const name = ref('')
+const timezone = ref('')
+const profile = ref<HouseholdProfile | null>(null)
+const fieldErrors = ref<Record<string, string>>({})
+const message = ref('')
+const error = ref('')
+const busy = ref(false)
+
+const router = useRouter()
+const title = computed(() => store.household?.name ?? '')
+const isOwner = computed(() => store.household?.myRole === 'owner')
+const others = computed(() => store.members.filter((m) => m.userId !== session.user?.id))
+const transferTo = ref('')
+const dangerMsg = ref('')
+const dangerErr = ref('')
+const canEdit = computed(() => store.household?.myRole === 'owner' || store.household?.myRole === 'admin')
+/** Edits the day rules of the profile being edited. */
+function setDayRule(day: Weekday, kind: 'max' | 'device', value: string): void {
+  if (!profile.value) return
+  const days = { ...(profile.value.days ?? {}) }
+  const rule = { ...(days[day] ?? {}) }
+  if (kind === 'max') {
+    const n = Number(value)
+    rule.maxActiveMinutes = value === '' || !Number.isFinite(n) ? undefined : n
+  } else {
+    const list = new Set(rule.unavailableDevices ?? [])
+    if (list.has(value as never)) list.delete(value as never)
+    else list.add(value as never)
+    rule.unavailableDevices = [...list]
+  }
+  days[day] = rule
+  profile.value.days = days
+}
+
+const coverage = computed(() => profile.value?.slotTemplate.reduce((n, s) => n + s.mealsCovered, 0) ?? 0)
+
+function fill(): void {
+  const h = store.household
+  if (!h) return
+  name.value = h.name
+  timezone.value = h.timezone
+  profile.value = JSON.parse(JSON.stringify(h.profile)) as HouseholdProfile
+}
+
+async function load(): Promise<void> {
+  if (!session.current) return
+  error.value = ''
+  try {
+    await store.load(session.current.id)
+    fill()
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+watch(
+  () => session.current?.id,
+  async () => {
+    await load()
+    if (session.current) await store.loadMembers(session.current.id).catch(() => undefined)
+  },
+  { immediate: true },
+)
+
+async function transfer(): Promise<void> {
+  const target = others.value.find((m) => m.userId === transferTo.value)
+  if (!session.current || !target) return
+  dangerMsg.value = ''
+  dangerErr.value = ''
+  if (!(await confirmDialog(t('household.transferConfirm', { name: target.displayName }), { confirmLabel: t('household.transfer') }))) return
+  try {
+    const done = await withReauth(() =>
+      call(api.POST('/households/{householdId}/transfer-ownership', {
+        params: { path: { householdId: session.current!.id } },
+        body: { userId: target.userId },
+      })).then(() => true),
+    )
+    if (!done) return
+    await session.refresh()
+    await load()
+    dangerMsg.value = t('household.transferred')
+  } catch (e) {
+    dangerErr.value = errorText(e)
+  }
+}
+
+async function exportHousehold(): Promise<void> {
+  if (!session.current) return
+  dangerErr.value = ''
+  try {
+    const res = await api.GET('/households/{householdId}/export', { params: { path: { householdId: session.current.id } } })
+    const data = await call(Promise.resolve(res))
+    downloadJSON(data, fileName(res.response.headers.get('Content-Disposition'), 'gomnom-household.json'))
+  } catch (e) {
+    dangerErr.value = errorText(e)
+  }
+}
+
+async function deleteHousehold(): Promise<void> {
+  if (!session.current) return
+  dangerMsg.value = ''
+  dangerErr.value = ''
+  const name = session.current.name
+  const typed = await promptDialog(t('household.deletePrompt', { name }), '', t('household.delete'))
+  if (typed === null) return
+  if (typed !== name) {
+    dangerErr.value = t('household.deleteMismatch')
+    return
+  }
+  try {
+    const done = await withReauth(() =>
+      call(api.DELETE('/households/{householdId}', { params: { path: { householdId: session.current!.id } } })).then(() => true),
+    )
+    if (!done) return
+    await session.refresh()
+    await router.push('/')
+  } catch (e) {
+    dangerErr.value = errorText(e)
+  }
+}
+
+function toggle<T extends string>(list: T[], value: T): void {
+  const i = list.indexOf(value)
+  if (i >= 0) list.splice(i, 1)
+  else list.push(value)
+}
+
+function addSlot(): void {
+  const used = new Set(profile.value?.slotTemplate.map((s) => s.weekday))
+  const free = WEEKDAYS.find((d) => !used.has(d)) ?? 'monday'
+  profile.value?.slotTemplate.push({ weekday: free, class: 'single', mealsCovered: 1 })
+}
+
+function onClassChange(i: number): void {
+  const slot = profile.value?.slotTemplate[i]
+  if (slot) slot.mealsCovered = slot.class === 'batch' ? 2 : 1
+}
+
+/** Weekday and time a deadline falls on (week before the planned week). */
+function resolve(d: Deadline): string {
+  const day = WEEKDAYS[(((7 - (d.daysBefore % 7)) % 7) + 7) % 7] ?? 'monday'
+  return t('household.resolves', { weekday: t(`weekdays.${day}`), time: d.time })
+}
+
+function err(field: string): string | undefined {
+  return Object.entries(fieldErrors.value).find(([k]) => k === field || k.startsWith(field + '/'))?.[1]
+}
+
+async function save(): Promise<void> {
+  if (!session.current || !profile.value) return
+  busy.value = true
+  message.value = ''
+  error.value = ''
+  fieldErrors.value = {}
+  try {
+    await store.save(session.current.id, { name: name.value, timezone: timezone.value, profile: profile.value })
+    fill()
+    await session.refresh() // name in the switcher
+    message.value = t('household.saved')
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 412) {
+      await load()
+      error.value = t('household.conflict')
+    } else {
+      if (e instanceof ApiError) fieldErrors.value = e.fields
+      error.value = errorText(e)
+    }
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <header class="page-head">
+    <h1>{{ t('household.title') }}</h1>
+    <p>{{ t('household.subtitle', { name: title }) }}</p>
+  </header>
+  <p
+    v-if="store.household && !canEdit"
+    class="alert info"
+    style="margin-bottom: 1rem"
+  >
+    {{ t('household.readOnly') }}
+  </p>
+
+  <form
+    v-if="profile"
+    novalidate
+    data-testid="household-form"
+    @submit.prevent="save"
+  >
+    <fieldset
+      :disabled="!canEdit || busy"
+      class="plain"
+    >
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('household.basics') }}</h2>
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label for="hh-name">{{ t('household.name') }}</label>
+            <input
+              id="hh-name"
+              v-model="name"
+              name="name"
+              maxlength="80"
+              :aria-invalid="!!err('/name')"
+            >
+            <small
+              v-if="err('/name')"
+              class="field-error"
+            >{{ err('/name') }}</small>
+          </div>
+          <div class="field">
+            <label for="hh-tz">{{ t('household.timezone') }}</label>
+            <select
+              id="hh-tz"
+              v-model="timezone"
+              name="timezone"
+            >
+              <option
+                v-for="tz in timezones"
+                :key="tz"
+                :value="tz"
+              >
+                {{ tz }}
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hh-servings">{{ t('household.servings') }}</label>
+            <input
+              id="hh-servings"
+              v-model.number="profile.defaultServings"
+              name="defaultServings"
+              type="number"
+              min="1"
+              max="20"
+            >
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('household.kitchen') }}</h2>
+        </div>
+        <div class="card-section">
+          <p class="label">
+            {{ t('household.diet') }}
+          </p>
+          <p
+            class="hint"
+            style="margin: 0.15rem 0 0.75rem"
+          >
+            {{ t('household.dietHint') }}
+          </p>
+          <div
+            class="chips"
+            role="group"
+            :aria-label="t('household.diet')"
+          >
+            <label
+              v-for="d in DIETS"
+              :key="d"
+              class="chip"
+            >
+              <input
+                type="checkbox"
+                name="dietTags"
+                :value="d"
+                :checked="profile.dietTags.includes(d)"
+                @change="toggle(profile.dietTags, d)"
+              >
+              <span>{{ t(`diets.${d}`) }}</span>
+            </label>
+          </div>
+        </div>
+        <div class="card-section">
+          <p
+            class="label"
+            style="margin-bottom: 0.75rem"
+          >
+            {{ t('household.devices') }}
+          </p>
+          <div
+            class="chips"
+            role="group"
+            :aria-label="t('household.devices')"
+          >
+            <label
+              v-for="d in DEVICES"
+              :key="d"
+              class="chip"
+            >
+              <input
+                type="checkbox"
+                name="devices"
+                :value="d"
+                :checked="profile.devices.includes(d)"
+                @change="toggle(profile.devices, d)"
+              >
+              <span>{{ t(`devices.${d}`) }}</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="profile"
+        class="card"
+        data-testid="day-rules"
+      >
+        <div class="card-head">
+          <h2>{{ t('dayRules.title') }}</h2>
+          <p>{{ t('dayRules.hint') }}</p>
+        </div>
+        <ul class="list compact-list">
+          <li
+            v-for="day in WEEKDAYS"
+            :key="day"
+            class="list-row day-rule"
+          >
+            <span class="list-title">{{ t(`weekdays.${day}`) }}</span>
+            <label class="with-suffix">
+              <span>{{ t('dayRules.maxActive') }}</span>
+              <input
+                type="number"
+                class="small-input"
+                min="0"
+                max="600"
+                :disabled="!canEdit"
+                :value="profile.days?.[day]?.maxActiveMinutes ?? ''"
+                :placeholder="t('dayRules.none')"
+                @change="setDayRule(day, 'max', ($event.target as HTMLInputElement).value)"
+              >
+            </label>
+            <span class="chips">
+              <label
+                v-for="dev in profile.devices"
+                :key="dev"
+                class="chip"
+                :title="t('dayRules.unavailable')"
+              >
+                <input
+                  type="checkbox"
+                  :disabled="!canEdit"
+                  :checked="profile.days?.[day]?.unavailableDevices?.includes(dev) ?? false"
+                  @change="setDayRule(day, 'device', dev)"
+                >
+                <span>✕ {{ t(`devices.${dev}`) }}</span>
+              </label>
+            </span>
+          </li>
+        </ul>
+        <div class="field">
+          <label for="leftover-cap">{{ t('dayRules.leftoverCap') }}</label>
+          <input
+            id="leftover-cap"
+            v-model.number="profile.leftoverCapDays"
+            type="number"
+            min="0"
+            max="5"
+            class="small-input"
+            :disabled="!canEdit"
+          >
+          <span class="hint">{{ t('dayRules.leftoverHint') }}</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('household.targets') }}</h2>
+          <p>{{ t('household.targetsHint') }}</p>
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label for="t-active">{{ t('household.activeMax') }}</label>
+            <input
+              id="t-active"
+              v-model.number="profile.targets.activeMinutesMax"
+              name="activeMinutesMax"
+              type="number"
+              min="1"
+            >
+          </div>
+          <div class="field">
+            <label for="t-total">{{ t('household.totalMax') }}</label>
+            <input
+              id="t-total"
+              v-model.number="profile.targets.totalMinutesMax"
+              name="totalMinutesMax"
+              type="number"
+              min="1"
+              :aria-invalid="!!err('/profile/targets/totalMinutesMax')"
+            >
+            <small
+              v-if="err('/profile/targets/totalMinutesMax')"
+              class="field-error"
+            >{{ err('/profile/targets/totalMinutesMax') }}</small>
+          </div>
+          <div class="field">
+            <label for="t-cmin">{{ t('household.costMin') }}</label>
+            <input
+              id="t-cmin"
+              v-model.number="profile.targets.costPerServingMinCents"
+              name="costPerServingMinCents"
+              type="number"
+              min="0"
+            >
+          </div>
+          <div class="field">
+            <label for="t-cmax">{{ t('household.costMax') }}</label>
+            <input
+              id="t-cmax"
+              v-model.number="profile.targets.costPerServingMaxCents"
+              name="costPerServingMaxCents"
+              type="number"
+              min="0"
+            >
+          </div>
+        </div>
+        <small
+          v-if="fieldErrors['/profile/targets']"
+          class="field-error"
+        >{{ fieldErrors['/profile/targets'] }}</small>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('household.slots') }}</h2>
+          <p>{{ t('household.slotsHint') }}</p>
+        </div>
+        <div class="slot-list">
+          <div
+            v-for="(slot, i) in profile.slotTemplate"
+            :key="i"
+            class="slot-row"
+            :class="{ invalid: !!err(`/profile/slotTemplate/${i}`) }"
+          >
+            <label>
+              <span class="slot-label">{{ t('household.weekday') }}</span>
+              <select
+                v-model="slot.weekday"
+                :name="`slot-${i}-weekday`"
+              >
+                <option
+                  v-for="d in WEEKDAYS"
+                  :key="d"
+                  :value="d"
+                >
+                  {{ t(`weekdays.${d}`) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span class="slot-label">{{ t('household.class') }}</span>
+              <select
+                v-model="slot.class"
+                :name="`slot-${i}-class`"
+                @change="onClassChange(i)"
+              >
+                <option value="single">
+                  {{ t('slotClass.single') }}
+                </option>
+                <option value="batch">
+                  {{ t('slotClass.batch') }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span class="slot-label">{{ t('household.meals') }}</span>
+              <input
+                v-model.number="slot.mealsCovered"
+                :name="`slot-${i}-meals`"
+                type="number"
+                :min="slot.class === 'batch' ? 2 : 1"
+                :max="slot.class === 'batch' ? 3 : 1"
+              >
+            </label>
+            <button
+              type="button"
+              class="ghost danger"
+              @click="profile.slotTemplate.splice(i, 1)"
+            >
+              {{ t('household.removeSlot') }}
+            </button>
+          </div>
+        </div>
+        <ul
+          v-if="err('/profile/slotTemplate')"
+          class="field-error"
+        >
+          <li
+            v-for="(msg, key) in fieldErrors"
+            v-show="String(key).startsWith('/profile/slotTemplate')"
+            :key="key"
+          >
+            {{ msg }}
+          </li>
+        </ul>
+        <div
+          class="actions"
+          style="margin-top: 1rem"
+        >
+          <button
+            type="button"
+            class="secondary"
+            :disabled="profile.slotTemplate.length >= 7"
+            @click="addSlot"
+          >
+            {{ t('household.addSlot') }}
+          </button>
+          <span
+            class="badge"
+            :class="{ accent: coverage === 7 }"
+          >{{ t('household.coverage', { n: coverage }) }}</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ t('household.schedule') }}</h2>
+          <p>{{ t('household.scheduleHint') }}</p>
+        </div>
+        <div class="schedule">
+          <div
+            v-for="step in STEPS"
+            :key="step"
+            class="schedule-row"
+          >
+            <span class="schedule-label">{{ t(`household.${step}`) }}</span>
+            <label>
+              <span class="visually-hidden">{{ t('household.daysBefore') }}</span>
+              <input
+                v-model.number="profile.schedule[step].daysBefore"
+                :name="`${step}-days`"
+                type="number"
+                min="1"
+                max="14"
+              >
+            </label>
+            <label>
+              <span class="visually-hidden">{{ t('household.time') }}</span>
+              <input
+                v-model="profile.schedule[step].time"
+                :name="`${step}-time`"
+                type="time"
+              >
+            </label>
+            <span class="resolved">{{ resolve(profile.schedule[step]) }}</span>
+            <small
+              v-if="err(`/profile/schedule/${step}`)"
+              class="field-error full"
+            >{{ err(`/profile/schedule/${step}`) }}</small>
+          </div>
+        </div>
+      </section>
+    </fieldset>
+
+    <div
+      v-if="canEdit || error || message"
+      class="savebar"
+    >
+      <button
+        v-if="canEdit"
+        type="submit"
+        :disabled="busy"
+      >
+        {{ busy ? t('household.saving') : t('household.save') }}
+      </button>
+      <p
+        v-if="error"
+        class="alert error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="message"
+        class="alert success"
+        role="status"
+      >
+        {{ message }}
+      </p>
+    </div>
+  </form>
+
+  <section
+    v-if="profile && canEdit"
+    class="card"
+    data-testid="household-data"
+  >
+    <div class="card-head">
+      <h2>{{ t('data.householdTitle') }}</h2>
+      <p>{{ t('data.householdHint') }}</p>
+    </div>
+    <div class="actions">
+      <button
+        type="button"
+        class="secondary"
+        data-testid="export-household"
+        @click="exportHousehold"
+      >
+        {{ t('data.export') }}
+      </button>
+    </div>
+  </section>
+
+  <section
+    v-if="profile && isOwner"
+    class="card danger-zone"
+    data-testid="danger-zone"
+  >
+    <div class="card-head">
+      <h2>{{ t('household.danger') }}</h2>
+    </div>
+    <p
+      v-if="dangerErr"
+      class="alert error"
+      role="alert"
+      style="margin-bottom: 1rem"
+    >
+      {{ dangerErr }}
+    </p>
+    <p
+      v-if="dangerMsg"
+      class="alert success"
+      role="status"
+      style="margin-bottom: 1rem"
+    >
+      {{ dangerMsg }}
+    </p>
+    <div class="card-section form-grid">
+      <div>
+        <p class="label">
+          {{ t('household.transfer') }}
+        </p>
+        <p class="hint">
+          {{ t('household.transferHint') }}
+        </p>
+      </div>
+      <template v-if="others.length">
+        <div class="field">
+          <label for="transfer-to">{{ t('household.transferTo') }}</label>
+          <select
+            id="transfer-to"
+            v-model="transferTo"
+            name="transferTo"
+          >
+            <option
+              value=""
+              disabled
+            >
+              –
+            </option>
+            <option
+              v-for="m in others"
+              :key="m.userId"
+              :value="m.userId"
+            >
+              {{ m.displayName }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="!transferTo"
+            @click="transfer"
+          >
+            {{ t('household.transfer') }}
+          </button>
+        </div>
+      </template>
+      <p
+        v-else
+        class="hint"
+      >
+        {{ t('household.noOtherMembers') }}
+      </p>
+    </div>
+    <div class="card-section form-grid">
+      <div>
+        <p class="label">
+          {{ t('household.delete') }}
+        </p>
+        <p class="hint">
+          {{ t('household.deleteHint') }}
+        </p>
+      </div>
+      <div>
+        <button
+          type="button"
+          class="danger-solid"
+          @click="deleteHousehold"
+        >
+          {{ t('household.delete') }}
+        </button>
+      </div>
+    </div>
+  </section>
+  <p
+    v-else-if="error"
+    class="alert error"
+    role="alert"
+  >
+    {{ error }}
+  </p>
+</template>

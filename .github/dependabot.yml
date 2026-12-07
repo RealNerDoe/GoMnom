@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    ignore:
+      # TypeScript 7 (native compiler) is not supported yet by typescript-eslint
+      # and openapi-typescript; revisit when their peer ranges include it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    groups:
+      vue:
+        patterns: ["vue", "vue-*", "@vue/*", "pinia", "vue-router", "vue-i18n", "eslint-plugin-vue"]
+      build:
+        patterns: ["vite", "vite-*", "@vitejs/*", "vitest", "workbox-*", "typescript", "@types/*"]
+      lint:
+        patterns: ["eslint", "typescript-eslint", "@redocly/*"]
+      api-client:
+        patterns: ["openapi-*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

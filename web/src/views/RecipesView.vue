@@ -1,0 +1,342 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { api, call, ApiError, type RecipeSummary } from '@/api/client'
+import { useErrorText } from '@/composables/errors'
+import { useSessionStore } from '@/stores/session'
+
+const { t } = useI18n()
+const session = useSessionStore()
+const router = useRouter()
+const errorText = useErrorText()
+
+const items = ref<RecipeSummary[]>([])
+const next = ref<string | null>(null)
+const loading = ref(false)
+const error = ref('')
+const message = ref('')
+const q = ref('')
+const favorites = ref(false)
+const batch = ref(false)
+const maxTime = ref(0)
+const tag = ref('')
+const tags = ref<{ tag: string; count: number }[]>([])
+
+const importOpen = ref(false)
+const importUrl = ref('')
+const importBusy = ref(false)
+const importError = ref('')
+
+const sortedTags = computed(() => [...tags.value].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)))
+const isManager = computed(() => session.current?.role === 'owner' || session.current?.role === 'admin')
+const filtered = computed(() => q.value.trim() !== '' || favorites.value || batch.value || maxTime.value > 0 || tag.value !== '')
+
+async function load(append = false): Promise<void> {
+  const householdId = session.current?.id
+  if (!householdId) return
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await call(api.GET('/households/{householdId}/recipes', {
+      params: {
+        path: { householdId },
+        query: {
+          q: q.value.trim() || undefined,
+          favorites: favorites.value || undefined,
+          batch: batch.value || undefined,
+          maxTotalMinutes: maxTime.value || undefined,
+          tag: tag.value ? [tag.value] : undefined,
+          cursor: append ? (next.value ?? undefined) : undefined,
+          limit: 30,
+        },
+      },
+    }))
+    items.value = append ? [...items.value, ...res.items] : res.items
+    next.value = res.nextCursor ?? null
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadTags(): Promise<void> {
+  const householdId = session.current?.id
+  if (!householdId) return
+  try {
+    tags.value = (await call(api.GET('/households/{householdId}/recipes/tags', { params: { path: { householdId } } }))).items
+  } catch {
+    tags.value = []
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(q, () => {
+  clearTimeout(timer)
+  timer = setTimeout(() => void load(), 250)
+})
+watch([favorites, batch, maxTime, tag], () => void load())
+watch(
+  () => session.current?.id,
+  () => {
+    tag.value = ''
+    void load()
+    void loadTags()
+  },
+  { immediate: true },
+)
+
+async function addStarters(): Promise<void> {
+  error.value = ''
+  try {
+    const res = await call(api.POST('/households/{householdId}/recipes/starter', { params: { path: { householdId: session.current!.id } } }))
+    message.value = t('recipes.startersAdded', res)
+    await Promise.all([load(), loadTags()])
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function importFromUrl(): Promise<void> {
+  importBusy.value = true
+  importError.value = ''
+  try {
+    const res = await call(api.POST('/households/{householdId}/recipes/import-url', {
+      params: { path: { householdId: session.current!.id } },
+      body: { url: importUrl.value.trim() },
+    }))
+    importOpen.value = false
+    importUrl.value = ''
+    await router.push({ name: 'recipe', params: { id: res.recipe.id }, query: res.warnings.length ? { imported: '1', warnings: res.warnings } : { imported: '1' } })
+  } catch (e) {
+    importError.value = e instanceof ApiError && e.status === 409 ? (e.problem?.detail ?? errorText(e)) : errorText(e)
+  } finally {
+    importBusy.value = false
+  }
+}
+</script>
+
+<template>
+  <header class="page-head with-actions">
+    <div>
+      <h1>{{ t('recipes.title') }}</h1>
+      <p>{{ t('recipes.subtitle', { name: session.current?.name ?? '' }) }}</p>
+    </div>
+    <div class="actions">
+      <RouterLink
+        class="button"
+        to="/recipes/new"
+        data-testid="new-recipe"
+      >
+        {{ t('recipes.new') }}
+      </RouterLink>
+      <button
+        type="button"
+        class="secondary"
+        data-testid="import-url"
+        @click="importOpen = !importOpen"
+      >
+        {{ t('recipes.importUrl') }}
+      </button>
+    </div>
+  </header>
+
+  <p
+    v-if="error"
+    class="alert error"
+    role="alert"
+  >
+    {{ error }}
+  </p>
+  <p
+    v-if="message"
+    class="alert success"
+    role="status"
+  >
+    {{ message }}
+  </p>
+
+  <section
+    v-if="importOpen"
+    class="card"
+    data-testid="import-form"
+  >
+    <div class="card-head">
+      <h2>{{ t('recipes.import.title') }}</h2>
+      <p>{{ t('recipes.import.hint') }}</p>
+    </div>
+    <form
+      class="inline-form"
+      @submit.prevent="importFromUrl"
+    >
+      <label
+        class="visually-hidden"
+        for="import-url"
+      >{{ t('recipes.import.url') }}</label>
+      <input
+        id="import-url"
+        v-model="importUrl"
+        type="url"
+        inputmode="url"
+        placeholder="https://"
+        required
+      >
+      <button
+        type="submit"
+        :disabled="importBusy || !importUrl.trim()"
+      >
+        {{ importBusy ? t('recipes.import.busy') : t('recipes.import.submit') }}
+      </button>
+    </form>
+    <p
+      v-if="importError"
+      class="alert error"
+      role="alert"
+      style="margin-top: 0.75rem"
+    >
+      {{ importError }}
+    </p>
+  </section>
+
+  <section class="card filters">
+    <div class="field grow">
+      <label
+        for="recipe-search"
+        class="visually-hidden"
+      >{{ t('recipes.search') }}</label>
+      <input
+        id="recipe-search"
+        v-model="q"
+        type="search"
+        :placeholder="t('recipes.searchPlaceholder')"
+        data-testid="recipe-search"
+      >
+    </div>
+    <div class="chips">
+      <label class="chip">
+        <input
+          v-model="favorites"
+          type="checkbox"
+        >
+        <span>★ {{ t('recipes.favoritesOnly') }}</span>
+      </label>
+      <label class="chip">
+        <input
+          v-model="batch"
+          type="checkbox"
+        >
+        <span>{{ t('recipes.batchOnly') }}</span>
+      </label>
+      <select
+        v-model.number="maxTime"
+        :aria-label="t('recipes.maxTime')"
+        class="compact"
+      >
+        <option :value="0">
+          {{ t('recipes.anyTime') }}
+        </option>
+        <option
+          v-for="m in [20, 30, 45, 60]"
+          :key="m"
+          :value="m"
+        >
+          ≤ {{ t('recipes.minutes', { n: m }) }}
+        </option>
+      </select>
+      <select
+        v-if="tags.length"
+        v-model="tag"
+        class="compact"
+        :aria-label="t('recipes.tag')"
+        data-testid="tag-filter"
+      >
+        <option value="">
+          {{ t('recipes.allTags') }}
+        </option>
+        <option
+          v-for="tg in sortedTags"
+          :key="tg.tag"
+          :value="tg.tag"
+        >
+          #{{ tg.tag }} ({{ tg.count }})
+        </option>
+      </select>
+    </div>
+  </section>
+
+  <section
+    v-if="!loading && !items.length && !filtered"
+    class="card empty"
+  >
+    <h2>{{ t('recipes.empty') }}</h2>
+    <p>{{ t('recipes.emptyHint') }}</p>
+    <button
+      v-if="isManager"
+      type="button"
+      data-testid="add-starters"
+      @click="addStarters"
+    >
+      {{ t('recipes.addStarters') }}
+    </button>
+  </section>
+  <p
+    v-else-if="!loading && !items.length"
+    class="hint"
+  >
+    {{ t('recipes.noResults') }}
+  </p>
+
+  <ul
+    v-if="items.length"
+    class="recipe-grid"
+    data-testid="recipe-list"
+  >
+    <li
+      v-for="r in items"
+      :key="r.id"
+    >
+      <RouterLink
+        class="recipe-card"
+        :to="{ name: 'recipe', params: { id: r.id } }"
+      >
+        <span class="recipe-card-title">
+          <span
+            v-if="r.favorite"
+            class="star"
+            :title="t('recipes.favorite')"
+          >★</span>
+          {{ r.title }}
+        </span>
+        <span class="list-sub">
+          {{ t('recipes.servings', { n: r.servings }) }} · {{ t('recipes.minutes', { n: r.totalMinutes }) }}
+        </span>
+        <span class="chips">
+          <span
+            v-for="tg in r.tags.slice(0, 4)"
+            :key="tg"
+            class="badge"
+          >#{{ tg }}</span>
+          <span
+            v-if="r.unmappedCount"
+            class="badge warn"
+          >{{ t('recipes.unmapped', r.unmappedCount) }}</span>
+        </span>
+      </RouterLink>
+    </li>
+  </ul>
+  <div
+    v-if="next"
+    class="actions center"
+  >
+    <button
+      type="button"
+      class="secondary"
+      :disabled="loading"
+      @click="load(true)"
+    >
+      {{ t('recipes.more') }}
+    </button>
+  </div>
+</template>

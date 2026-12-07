@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+extends:
+  - recommended
+rules:
+  # Shared parameters are defined ahead of the endpoints that use them.
+  no-unused-components: warn
+  # Servers are relative on purpose: every instance serves its own API.
+  no-server-example.com: off
+  operation-4xx-response: off
+  info-contact: off

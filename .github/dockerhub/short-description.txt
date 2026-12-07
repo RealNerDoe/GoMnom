@@ -1,0 +1,1 @@
+Self-hosted meal planning for households: shared vote, weekly plan, shopping list, ratings. PWA

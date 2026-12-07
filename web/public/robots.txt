@@ -1,0 +1,3 @@
+# Private self-hosted instance
+User-agent: *
+Disallow: /

@@ -1,0 +1,3596 @@
+{
+ "license": "CC0-1.0",
+ "note": "Vegetarian starter recipes written for GoMnom.",
+ "version": 1,
+ "recipes": [
+  {
+   "key": "rote-linsen-dal",
+   "content": {
+    "title": "Rote-Linsen-Dal",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 35,
+    "tags": [
+     "indisch",
+     "eintopf",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "red_lentils",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece",
+      "note": "gewürfelt"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece",
+      "note": "fein gehackt"
+     },
+     {
+      "ingredientId": "ginger",
+      "amount": "15",
+      "unit": "g",
+      "note": "gerieben"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "garam_masala",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "turmeric",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "coconut_milk",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "400",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cilantro",
+      "amount": "1",
+      "unit": "bunch",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reis nach Packungsangabe garen."
+     },
+     {
+      "text": "Zwiebel im Öl glasig dünsten, Knoblauch und Ingwer kurz mitbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Garam Masala und Kurkuma 30 Sekunden anrösten, dann Linsen, Tomaten, Kokosmilch und Brühe zugeben."
+     },
+     {
+      "text": "Zugedeckt etwa 20 Minuten köcheln lassen, bis die Linsen zerfallen. Gelegentlich umrühren.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Mit Limettensaft und Salz abschmecken, mit Koriander bestreuen und mit Reis servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "kichererbsen-spinat-curry",
+   "content": {
+    "title": "Kichererbsen-Curry mit Spinat",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 35,
+    "tags": [
+     "indisch",
+     "curry",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "chickpeas",
+      "amount": "2",
+      "unit": "can",
+      "note": "abgetropft"
+     },
+     {
+      "ingredientId": "spinach",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "ginger",
+      "amount": "10",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "curry_powder",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "coconut_milk",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reis garen."
+     },
+     {
+      "text": "Zwiebel, Knoblauch und Ingwer im Öl anbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Currypulver und Kreuzkümmel kurz mitrösten, Tomaten, Kokosmilch und Kichererbsen zugeben und 15 Minuten köcheln.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 900
+      }
+     },
+     {
+      "text": "Spinat unterheben, bis er zusammenfällt. Mit Salz abschmecken und mit Reis servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "chili-sin-carne",
+   "content": {
+    "title": "Chili sin Carne",
+    "language": "de",
+    "servings": 6,
+    "activeMinutes": 20,
+    "totalMinutes": 50,
+    "tags": [
+     "mexikanisch",
+     "eintopf",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "onion",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "kidney_beans",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "black_beans",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "corn_canned",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "2",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "tomato_paste",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "chili_flakes",
+      "amount": "1/2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "200",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "sour_cream",
+      "amount": "200",
+      "unit": "g",
+      "note": "zum Servieren",
+      "optional": true
+     },
+     {
+      "ingredientId": "flatbread",
+      "amount": "2",
+      "unit": "piece",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Zwiebeln, Knoblauch, Paprika und Möhren würfeln und im Öl 8 Minuten anbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Tomatenmark und Gewürze 1 Minute mitrösten."
+     },
+     {
+      "text": "Tomaten, Brühe, abgetropfte Bohnen und Mais zugeben und 30 Minuten offen köcheln lassen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 1800
+      }
+     },
+     {
+      "text": "Abschmecken und mit Schmand und Fladenbrot servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "spaghetti-tomatensauce",
+   "content": {
+    "title": "Spaghetti mit Tomatensauce und Basilikum",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 10,
+    "totalMinutes": 25,
+    "tags": [
+     "italienisch",
+     "pasta",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "pasta",
+      "amount": "400",
+      "unit": "g",
+      "name": "Spaghetti"
+     },
+     {
+      "ingredientId": "passata",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "basil",
+      "amount": "1",
+      "unit": "pack"
+     },
+     {
+      "ingredientId": "sugar",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "hard_cheese_veg",
+      "amount": "50",
+      "unit": "g",
+      "note": "gerieben"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Spaghetti in reichlich Salzwasser bissfest kochen."
+     },
+     {
+      "text": "Knoblauch im Olivenöl sanft anschwitzen, Passata und Zucker zugeben und 10 Minuten köcheln.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Basilikum zupfen und unterrühren, mit Salz und Pfeffer abschmecken."
+     },
+     {
+      "text": "Spaghetti mit der Sauce mischen und mit Käse bestreuen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "zucchini-zitronen-pasta",
+   "content": {
+    "title": "Pasta mit Zucchini und Zitrone",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 25,
+    "tags": [
+     "italienisch",
+     "pasta",
+     "schnell",
+     "sommer"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "pasta",
+      "amount": "400",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "zucchini",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1",
+      "unit": "piece",
+      "note": "Schale und Saft"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cream_cheese",
+      "amount": "100",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "hard_cheese_veg",
+      "amount": "40",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "pine_nuts",
+      "amount": "30",
+      "unit": "g",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Pasta bissfest kochen, eine Tasse Kochwasser aufheben."
+     },
+     {
+      "text": "Zucchini grob raspeln und mit Knoblauch im Öl 5 Minuten braten.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Frischkäse, Zitronenschale und -saft und etwas Kochwasser unterrühren."
+     },
+     {
+      "text": "Pasta untermischen, mit Käse, Pinienkernen, Salz und Pfeffer servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "ofengemuese-feta",
+   "content": {
+    "title": "Ofengemüse mit Feta",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 50,
+    "tags": [
+     "ofen",
+     "mediterran",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "potato",
+      "amount": "600",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "zucchini",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "red_onion",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cherry_tomato",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "feta",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "oregano",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Ofen auf 200 °C Umluft vorheizen. Kartoffeln in Spalten schneiden, mit der Hälfte des Öls und Salz mischen und 15 Minuten backen.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 200,
+       "mode": "convection",
+       "seconds": 900
+      }
+     },
+     {
+      "text": "Paprika, Zucchini und Zwiebeln in Stücke schneiden, mit Tomaten, Knoblauch, restlichem Öl und Oregano zu den Kartoffeln geben."
+     },
+     {
+      "text": "Feta darüberbröseln und alles weitere 25 Minuten backen.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 200,
+       "mode": "convection",
+       "seconds": 1500
+      }
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "shakshuka",
+   "content": {
+    "title": "Shakshuka",
+    "language": "de",
+    "servings": 2,
+    "activeMinutes": 15,
+    "totalMinutes": 30,
+    "tags": [
+     "orientalisch",
+     "eier",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "eggs",
+      "amount": "4",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "paprika_powder",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "feta",
+      "amount": "50",
+      "unit": "g",
+      "optional": true
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1/2",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "bread",
+      "amount": "200",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Zwiebel und Paprika würfeln und im Öl weich braten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Knoblauch und Gewürze kurz mitbraten, Tomaten zugeben und 10 Minuten einkochen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Vier Mulden formen, die Eier hineinschlagen und zugedeckt 6 bis 8 Minuten stocken lassen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 420
+      }
+     },
+     {
+      "text": "Mit Feta und Petersilie bestreuen und mit Brot servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "kuerbissuppe-tm",
+   "content": {
+    "title": "Kürbissuppe mit Kokos (Thermomix)",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 10,
+    "totalMinutes": 35,
+    "tags": [
+     "suppe",
+     "herbst",
+     "vegan",
+     "thermomix"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "pumpkin",
+      "amount": "800",
+      "unit": "g",
+      "note": "Hokkaido, mit Schale"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "ginger",
+      "amount": "20",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "600",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "coconut_milk",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "curry_powder",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "sunflower_seeds",
+      "amount": "30",
+      "unit": "g",
+      "note": "geröstet",
+      "optional": true
+     }
+    ],
+    "steps": [
+     {
+      "text": "Zwiebel und Ingwer in den Mixtopf geben und zerkleinern.",
+      "device": {
+       "kind": "thermomix",
+       "speed": "5",
+       "seconds": 5
+      }
+     },
+     {
+      "text": "Öl zugeben und dünsten.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 120,
+       "speed": "1",
+       "seconds": 180
+      }
+     },
+     {
+      "text": "Kürbis in Stücken, Currypulver und Brühe zugeben und garen.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 100,
+       "speed": "1",
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Kokosmilch zugeben und schrittweise ansteigend fein pürieren. Erst nach dem Abkühlen auf unter 60 °C über Stufe 6 gehen.",
+      "device": {
+       "kind": "thermomix",
+       "speed": "5",
+       "seconds": 60
+      }
+     },
+     {
+      "text": "Mit Limettensaft und Salz abschmecken und mit Kernen bestreuen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "linsen-bolognese",
+   "content": {
+    "title": "Linsen-Bolognese",
+    "language": "de",
+    "servings": 6,
+    "activeMinutes": 20,
+    "totalMinutes": 50,
+    "tags": [
+     "italienisch",
+     "pasta",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "brown_lentils",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "celery",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "tomato_paste",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "passata",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "500",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "italian_herbs",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "balsamic",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pasta",
+      "amount": "500",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Zwiebel, Möhren und Sellerie fein würfeln und im Öl 8 Minuten anschwitzen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Knoblauch und Tomatenmark kurz mitrösten."
+     },
+     {
+      "text": "Linsen, Passata, Tomaten, Brühe und Kräuter zugeben und 35 Minuten köcheln, bis die Linsen weich sind.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 2100
+      }
+     },
+     {
+      "text": "Mit Balsamico, Salz und Pfeffer abschmecken. Pasta kochen und mit der Sauce servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "spinat-feta-taschen",
+   "content": {
+    "title": "Spinat-Feta-Taschen aus Blätterteig",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 45,
+    "tags": [
+     "ofen",
+     "griechisch"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "puff_pastry",
+      "amount": "1",
+      "unit": "pack"
+     },
+     {
+      "ingredientId": "spinach_frozen",
+      "amount": "450",
+      "unit": "g",
+      "note": "aufgetaut und ausgedrückt"
+     },
+     {
+      "ingredientId": "feta",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "eggs",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "nutmeg",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "yogurt",
+      "amount": "250",
+      "unit": "g",
+      "group": "Dip"
+     },
+     {
+      "ingredientId": "mint",
+      "amount": "1/2",
+      "unit": "bunch",
+      "group": "Dip"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Ofen auf 200 °C Ober-/Unterhitze vorheizen."
+     },
+     {
+      "text": "Zwiebel und Knoblauch im Öl andünsten, Spinat zugeben und Flüssigkeit verdampfen lassen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 360
+      }
+     },
+     {
+      "text": "Abkühlen lassen, Feta zerbröseln und mit dem halben verquirlten Ei, Muskat und Pfeffer untermischen."
+     },
+     {
+      "text": "Blätterteig in 8 Quadrate schneiden, füllen, zu Dreiecken falten und mit restlichem Ei bestreichen."
+     },
+     {
+      "text": "Etwa 20 Minuten goldbraun backen.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 200,
+       "mode": "top_bottom",
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Joghurt mit gehackter Minze verrühren und dazu reichen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "erbsen-risotto-tm",
+   "content": {
+    "title": "Erbsen-Risotto (Thermomix)",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 10,
+    "totalMinutes": 35,
+    "tags": [
+     "italienisch",
+     "risotto",
+     "thermomix"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "risotto_rice",
+      "amount": "300",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "900",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "peas_frozen",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "hard_cheese_veg",
+      "amount": "60",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "butter",
+      "amount": "20",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1/2",
+      "unit": "piece",
+      "note": "Schale"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Hartkäse in den Mixtopf geben, zerkleinern und umfüllen.",
+      "device": {
+       "kind": "thermomix",
+       "speed": "10",
+       "seconds": 10
+      }
+     },
+     {
+      "text": "Zwiebel und Knoblauch zerkleinern.",
+      "device": {
+       "kind": "thermomix",
+       "speed": "5",
+       "seconds": 5
+      }
+     },
+     {
+      "text": "Öl zugeben und dünsten.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 120,
+       "speed": "1",
+       "seconds": 180
+      }
+     },
+     {
+      "text": "Reis zugeben und im Linkslauf andünsten.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 120,
+       "speed": "1",
+       "reverse": true,
+       "seconds": 120
+      }
+     },
+     {
+      "text": "Brühe zugeben und im Linkslauf garen, dabei den Messbecher durch den Gareinsatz ersetzen.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 100,
+       "speed": "spoon",
+       "reverse": true,
+       "seconds": 1020
+      }
+     },
+     {
+      "text": "Erbsen zugeben und weiter garen.",
+      "device": {
+       "kind": "thermomix",
+       "temperatureC": 100,
+       "speed": "spoon",
+       "reverse": true,
+       "seconds": 180
+      }
+     },
+     {
+      "text": "Butter, Käse und Zitronenschale unterrühren, 2 Minuten ruhen lassen, abschmecken."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "champignon-rahmpfanne",
+   "content": {
+    "title": "Champignon-Rahmpfanne mit Reis",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 30,
+    "tags": [
+     "pilze",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "mushroom",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "butter",
+      "amount": "20",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "cream",
+      "amount": "200",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "100",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "lemon_juice",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reis garen."
+     },
+     {
+      "text": "Pilze in Scheiben schneiden und portionsweise in Butter scharf anbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Zwiebel und Knoblauch zugeben, mit Brühe und Sahne ablöschen und 5 Minuten einkochen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Mit Zitronensaft, Salz, Pfeffer und Petersilie abschmecken und mit Reis servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "tofu-gemuese-pfanne",
+   "content": {
+    "title": "Tofu-Gemüse-Pfanne mit Reis",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 25,
+    "totalMinutes": 35,
+    "tags": [
+     "asiatisch",
+     "wok",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "tofu",
+      "amount": "400",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "broccoli",
+      "amount": "400",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "spring_onion",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "ginger",
+      "amount": "15",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "soy_sauce",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "maple_syrup",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cornstarch",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "sesame_oil",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "sesame_seeds",
+      "amount": "1",
+      "unit": "tbsp",
+      "optional": true
+     },
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reis garen. Tofu trocken tupfen, würfeln und mit der Stärke mischen."
+     },
+     {
+      "text": "Tofu im Öl rundum knusprig braten und herausnehmen.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Gemüse in Stücken 5 Minuten unter Rühren braten, Knoblauch und Ingwer zugeben.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Sojasauce, Ahornsirup und Sesamöl verrühren, mit dem Tofu zum Gemüse geben und kurz glasieren."
+     },
+     {
+      "text": "Mit Frühlingszwiebeln und Sesam bestreuen und mit Reis servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "erdnuss-nudeln",
+   "content": {
+    "title": "Erdnuss-Nudeln mit Gemüse",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 25,
+    "tags": [
+     "asiatisch",
+     "schnell",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "rice_noodles",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "peanut_butter",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "soy_sauce",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "maple_syrup",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "sriracha",
+      "amount": "1",
+      "unit": "tsp",
+      "optional": true
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cucumber",
+      "amount": "1/2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "edamame",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "spring_onion",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "peanuts",
+      "amount": "40",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "cilantro",
+      "amount": "1/2",
+      "unit": "bunch",
+      "optional": true
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reisnudeln nach Packungsangabe einweichen oder garen, Edamame 3 Minuten mitkochen."
+     },
+     {
+      "text": "Erdnussbutter, Sojasauce, Limettensaft, Ahornsirup, Sriracha und 4 EL warmes Wasser glatt rühren."
+     },
+     {
+      "text": "Möhren und Gurke in feine Streifen schneiden."
+     },
+     {
+      "text": "Nudeln, Edamame und Gemüse mit der Sauce mischen und mit Erdnüssen, Frühlingszwiebeln und Koriander bestreuen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "couscous-salat",
+   "content": {
+    "title": "Couscous-Salat mit Kichererbsen und Feta",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 25,
+    "tags": [
+     "salat",
+     "orientalisch",
+     "sommer"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 2,
+    "ingredients": [
+     {
+      "ingredientId": "couscous",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "300",
+      "unit": "ml",
+      "note": "heiß"
+     },
+     {
+      "ingredientId": "chickpeas",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "cucumber",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cherry_tomato",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "red_onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "feta",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "mint",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1/2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Couscous mit der heißen Brühe übergießen und zugedeckt 5 Minuten quellen lassen, dann auflockern."
+     },
+     {
+      "text": "Gurke, Tomaten und Zwiebel klein schneiden, Kräuter hacken, Kichererbsen abspülen."
+     },
+     {
+      "text": "Zitronensaft, Öl, Kreuzkümmel, Salz und Pfeffer verrühren und alles mischen. Feta darüberbröseln."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "bulgur-paprika-pfanne",
+   "content": {
+    "title": "Bulgur-Paprika-Pfanne",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 30,
+    "tags": [
+     "orientalisch",
+     "vegan",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "bulgur",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "tomato_paste",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "500",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1/2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "yogurt",
+      "amount": "200",
+      "unit": "g",
+      "note": "zum Servieren",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Zwiebel, Knoblauch und Paprika würfeln und im Öl 5 Minuten anbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Tomatenmark und Gewürze kurz mitrösten, Bulgur einrühren."
+     },
+     {
+      "text": "Brühe angießen und zugedeckt 12 Minuten quellen lassen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 720
+      }
+     },
+     {
+      "text": "Mit Zitronensaft, Salz und Petersilie abschmecken, nach Wunsch mit Joghurt servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "quinoa-bowl-suesskartoffel",
+   "content": {
+    "title": "Quinoa-Bowl mit Süßkartoffel und schwarzen Bohnen",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 40,
+    "tags": [
+     "bowl",
+     "ofen",
+     "vegan",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "quinoa",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "sweet_potato",
+      "amount": "600",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "black_beans",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "corn_canned",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "avocado",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "red_onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cilantro",
+      "amount": "1",
+      "unit": "bunch",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Süßkartoffeln würfeln, mit 2 EL Öl, Paprika, Kreuzkümmel und Salz mischen und rösten.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 210,
+       "mode": "convection",
+       "seconds": 1500
+      }
+     },
+     {
+      "text": "Quinoa gründlich abspülen und nach Packungsangabe garen."
+     },
+     {
+      "text": "Bohnen und Mais abspülen, Zwiebel fein würfeln und mit Saft einer Limette marinieren."
+     },
+     {
+      "text": "Avocado in Scheiben schneiden. Alles in Schalen anrichten, mit Limette, restlichem Öl und Koriander vollenden."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "kartoffelsuppe",
+   "content": {
+    "title": "Kartoffelsuppe",
+    "language": "de",
+    "servings": 6,
+    "activeMinutes": 20,
+    "totalMinutes": 45,
+    "tags": [
+     "suppe",
+     "klassisch",
+     "vegan",
+     "winter"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "potato",
+      "amount": "1000",
+      "unit": "g",
+      "note": "mehligkochend"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "leek",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "celeriac",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "1500",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "bay_leaf",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "nutmeg",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "smoked_tofu",
+      "amount": "200",
+      "unit": "g",
+      "note": "gewürfelt und gebraten",
+      "optional": true
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Gemüse schälen und würfeln, Lauch in Ringe schneiden."
+     },
+     {
+      "text": "Zwiebel und Lauch im Öl andünsten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Kartoffeln, Möhren, Sellerie, Brühe und Lorbeer zugeben und 25 Minuten köcheln.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 1500
+      }
+     },
+     {
+      "text": "Lorbeer entfernen, einen Teil der Suppe grob pürieren.",
+      "device": {
+       "kind": "blender",
+       "seconds": 30
+      }
+     },
+     {
+      "text": "Mit Muskat, Salz, Pfeffer und Petersilie abschmecken, nach Wunsch mit gebratenem Räuchertofu servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "kartoffel-gemuese-gratin",
+   "content": {
+    "title": "Kartoffel-Gemüse-Gratin",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 25,
+    "totalMinutes": 70,
+    "tags": [
+     "ofen",
+     "auflauf",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "potato",
+      "amount": "800",
+      "unit": "g",
+      "note": "festkochend"
+     },
+     {
+      "ingredientId": "broccoli",
+      "amount": "300",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cream",
+      "amount": "250",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "milk",
+      "amount": "150",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "grated_cheese",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "nutmeg",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "butter",
+      "amount": "10",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Ofen auf 180 °C Umluft vorheizen, eine Auflaufform mit Butter einfetten."
+     },
+     {
+      "text": "Kartoffeln und Möhren in dünne Scheiben schneiden, Brokkoli in kleine Röschen teilen und abwechselnd einschichten."
+     },
+     {
+      "text": "Sahne und Milch mit Knoblauch, Muskat, Salz und Pfeffer verrühren und darübergießen."
+     },
+     {
+      "text": "Mit Käse bestreuen und backen, bis die Kartoffeln weich sind.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 180,
+       "mode": "convection",
+       "seconds": 2700
+      }
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "ofenkartoffeln-kraeuterquark",
+   "content": {
+    "title": "Ofenkartoffeln mit Kräuterquark",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 50,
+    "tags": [
+     "ofen",
+     "klassisch",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "potato",
+      "amount": "1200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "quark",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "yogurt",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "chives",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "dill",
+      "amount": "1/2",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "lemon_juice",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "cucumber",
+      "amount": "1/2",
+      "unit": "piece",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Kartoffeln waschen, längs halbieren, mit Öl und Salz einreiben und mit der Schnittfläche nach unten auf ein Blech legen."
+     },
+     {
+      "text": "Backen, bis sie weich und goldbraun sind.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 200,
+       "mode": "convection",
+       "seconds": 2400
+      }
+     },
+     {
+      "text": "Quark mit Joghurt, gehackten Kräutern, gepresstem Knoblauch, Zitronensaft, Salz und Pfeffer verrühren, nach Wunsch Gurkenwürfel unterheben."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "gemuese-frittata",
+   "content": {
+    "title": "Gemüse-Frittata",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 35,
+    "tags": [
+     "eier",
+     "ofen",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "eggs",
+      "amount": "8",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "zucchini",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "spring_onion",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "potato",
+      "amount": "300",
+      "unit": "g",
+      "note": "gekocht"
+     },
+     {
+      "ingredientId": "grated_cheese",
+      "amount": "80",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "milk",
+      "amount": "50",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "basil",
+      "amount": "1/2",
+      "unit": "pack",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "lettuce",
+      "amount": "1",
+      "unit": "piece",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Ofen auf 180 °C Ober-/Unterhitze vorheizen."
+     },
+     {
+      "text": "Gemüse und Kartoffeln würfeln und in einer ofenfesten Pfanne im Öl 6 Minuten braten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 360
+      }
+     },
+     {
+      "text": "Eier mit Milch, Käse, Salz und Pfeffer verquirlen und über das Gemüse gießen."
+     },
+     {
+      "text": "Im Ofen stocken lassen.",
+      "device": {
+       "kind": "oven",
+       "temperatureC": 180,
+       "mode": "top_bottom",
+       "seconds": 900
+      }
+     },
+     {
+      "text": "Mit Basilikum bestreuen und mit Salat servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "apfelpfannkuchen",
+   "content": {
+    "title": "Apfelpfannkuchen",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 25,
+    "totalMinutes": 35,
+    "tags": [
+     "süß",
+     "klassisch"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "flour",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "milk",
+      "amount": "500",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "eggs",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "sugar",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "apple",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "butter",
+      "amount": "40",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "cinnamon",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "maple_syrup",
+      "amount": "4",
+      "unit": "tbsp",
+      "optional": true
+     }
+    ],
+    "steps": [
+     {
+      "text": "Mehl, Milch, Eier, Zucker und Salz glatt rühren und 10 Minuten quellen lassen."
+     },
+     {
+      "text": "Äpfel in dünne Spalten schneiden und mit Zimt mischen."
+     },
+     {
+      "text": "Je Pfannkuchen etwas Butter erhitzen, Apfelspalten kurz anbraten, Teig darübergießen und von beiden Seiten goldbraun backen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 240
+      }
+     },
+     {
+      "text": "Mit Ahornsirup servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "polenta-pilzragout",
+   "content": {
+    "title": "Polenta mit Pilzragout",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 25,
+    "totalMinutes": 35,
+    "tags": [
+     "pilze",
+     "italienisch",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "polenta",
+      "amount": "250",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "1000",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "butter",
+      "amount": "30",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "hard_cheese_veg",
+      "amount": "50",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "mushroom",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "shallot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "thyme",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "creme_fraiche",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1/2",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Brühe aufkochen, Polenta einrieseln lassen und unter Rühren bei kleiner Hitze quellen lassen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Butter und Käse unterrühren, abschmecken und warm halten."
+     },
+     {
+      "text": "Pilze in Scheiben schneiden und im Öl scharf anbraten, Schalotten, Knoblauch und Thymian zugeben.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Crème fraîche einrühren, kurz einkochen, abschmecken und mit Petersilie auf der Polenta anrichten."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "halloumi-wraps",
+   "content": {
+    "title": "Halloumi-Wraps",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 20,
+    "tags": [
+     "wraps",
+     "schnell",
+     "sommer"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "tortilla",
+      "amount": "8",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "halloumi",
+      "amount": "2",
+      "unit": "pack"
+     },
+     {
+      "ingredientId": "lettuce",
+      "amount": "1/2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "tomato",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cucumber",
+      "amount": "1/2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "red_onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "yogurt",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "mint",
+      "amount": "1/2",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "lemon_juice",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "chili_flakes",
+      "amount": "1/2",
+      "unit": "tsp",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Joghurt mit gepresstem Knoblauch, gehackter Minze, Zitronensaft und Salz verrühren."
+     },
+     {
+      "text": "Halloumi in Scheiben schneiden und ohne Fett von beiden Seiten goldbraun braten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 360
+      }
+     },
+     {
+      "text": "Tortillas kurz erwärmen, mit Salat, Gemüse, Halloumi und Joghurtsauce füllen und aufrollen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "bohnen-quesadillas",
+   "content": {
+    "title": "Quesadillas mit Bohnen und Mais",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 25,
+    "tags": [
+     "mexikanisch",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "tortilla",
+      "amount": "8",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "kidney_beans",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "corn_canned",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "grated_cheese",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "spring_onion",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "sour_cream",
+      "amount": "200",
+      "unit": "g",
+      "group": "Dip"
+     },
+     {
+      "ingredientId": "avocado",
+      "amount": "1",
+      "unit": "piece",
+      "group": "Dip"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "1",
+      "unit": "piece",
+      "group": "Dip"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Bohnen abspülen und grob zerdrücken, mit Mais, gewürfelter Paprika, Frühlingszwiebeln und Gewürzen mischen."
+     },
+     {
+      "text": "Je eine Tortilla mit Füllung und Käse belegen, mit einer zweiten bedecken."
+     },
+     {
+      "text": "In einer Pfanne ohne Fett von beiden Seiten knusprig backen, bis der Käse schmilzt.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Avocado mit Limettensaft und Salz zerdrücken und mit Schmand zu den geviertelten Quesadillas reichen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "minestrone",
+   "content": {
+    "title": "Minestrone",
+    "language": "de",
+    "servings": 6,
+    "activeMinutes": 25,
+    "totalMinutes": 50,
+    "tags": [
+     "suppe",
+     "italienisch",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "celery",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "zucchini",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "potato",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "white_beans",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "1500",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "pasta",
+      "amount": "100",
+      "unit": "g",
+      "note": "kleine Nudeln"
+     },
+     {
+      "ingredientId": "italian_herbs",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "pesto_veg",
+      "amount": "4",
+      "unit": "tbsp",
+      "optional": true
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Gemüse klein würfeln und im Öl 8 Minuten anschwitzen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 480
+      }
+     },
+     {
+      "text": "Tomaten, Brühe und Kräuter zugeben und 20 Minuten köcheln.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Bohnen und Nudeln zugeben und garen, bis die Nudeln weich sind.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Abschmecken und nach Wunsch mit einem Klecks Pesto servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "thai-curry-gemuese",
+   "content": {
+    "title": "Rotes Thai-Curry mit Gemüse",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 30,
+    "tags": [
+     "asiatisch",
+     "curry",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "curry_paste_vegan",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "coconut_milk",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "vegetable_mix_frozen",
+      "amount": "600",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "tofu",
+      "amount": "200",
+      "unit": "g",
+      "optional": true
+     },
+     {
+      "ingredientId": "vegetable_broth",
+      "amount": "200",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "soy_sauce",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "lime",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "sugar",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "basil",
+      "amount": "1/2",
+      "unit": "pack"
+     },
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Reis garen."
+     },
+     {
+      "text": "Currypaste im Öl anrösten, mit Kokosmilch und Brühe ablöschen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 120
+      }
+     },
+     {
+      "text": "Gemüse und gewürfelten Tofu zugeben und 10 Minuten köcheln.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Mit Sojasauce, Zucker und Limettensaft abschmecken, Basilikum unterheben und mit Reis servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "saag-aloo",
+   "content": {
+    "title": "Spinat-Kartoffel-Curry (Saag Aloo)",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 40,
+    "tags": [
+     "indisch",
+     "curry",
+     "vegan",
+     "glutenfrei"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 3,
+    "ingredients": [
+     {
+      "ingredientId": "potato",
+      "amount": "800",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "spinach_frozen",
+      "amount": "450",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "ginger",
+      "amount": "15",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "garam_masala",
+      "amount": "2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "turmeric",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "chili_flakes",
+      "amount": "1/2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "canned_tomatoes",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "lemon_juice",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "flatbread",
+      "amount": "2",
+      "unit": "piece",
+      "group": "Beilage"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Kartoffeln würfeln und in Salzwasser 10 Minuten vorgaren.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 600
+      }
+     },
+     {
+      "text": "Zwiebel, Knoblauch und Ingwer im Öl anbraten, Gewürze kurz mitrösten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 300
+      }
+     },
+     {
+      "text": "Tomaten, Spinat und Kartoffeln zugeben und 15 Minuten schmoren.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 900
+      }
+     },
+     {
+      "text": "Mit Zitronensaft und Salz abschmecken und mit Fladenbrot servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "brokkoli-kaese-nudeln",
+   "content": {
+    "title": "Brokkoli-Käse-Nudeln",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 25,
+    "tags": [
+     "pasta",
+     "schnell",
+     "kinder"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "pasta",
+      "amount": "400",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "broccoli",
+      "amount": "500",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "cream_cheese",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "milk",
+      "amount": "200",
+      "unit": "ml"
+     },
+     {
+      "ingredientId": "grated_cheese",
+      "amount": "100",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "nutmeg",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1/2",
+      "unit": "piece",
+      "note": "Schale"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Nudeln kochen, Brokkoli in Röschen 4 Minuten vor Ende mitgaren."
+     },
+     {
+      "text": "Frischkäse, Milch, Knoblauch und Käse in einem Topf schmelzen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 240
+      }
+     },
+     {
+      "text": "Mit Muskat, Zitronenschale, Salz und Pfeffer abschmecken und mit Nudeln und Brokkoli mischen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "gebratener-reis",
+   "content": {
+    "title": "Gebratener Reis mit Ei und Gemüse",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 25,
+    "tags": [
+     "asiatisch",
+     "resteverwertung",
+     "schnell"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "rice",
+      "amount": "300",
+      "unit": "g",
+      "note": "am Vortag gekocht"
+     },
+     {
+      "ingredientId": "eggs",
+      "amount": "3",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "peas_frozen",
+      "amount": "150",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "spring_onion",
+      "amount": "4",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "2",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "soy_sauce",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "sesame_oil",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "vegetable_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "sriracha",
+      "amount": "1",
+      "unit": "tsp",
+      "optional": true
+     }
+    ],
+    "steps": [
+     {
+      "text": "Möhren fein würfeln, Frühlingszwiebeln in Ringe schneiden."
+     },
+     {
+      "text": "Eier im Öl zu Rührei stocken lassen und herausnehmen.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 120
+      }
+     },
+     {
+      "text": "Möhren, Erbsen und Knoblauch braten, dann den Reis zugeben und unter Rühren anbraten.",
+      "device": {
+       "kind": "stove",
+       "mode": "high",
+       "seconds": 420
+      }
+     },
+     {
+      "text": "Rührei, Sojasauce, Sesamöl und Frühlingszwiebeln untermischen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    },
+    "description": "Gekochter Reis vom Vortag wird beim Braten besonders locker. Reste von Reis gut gekühlt aufbewahren und am nächsten Tag verbrauchen."
+   }
+  },
+  {
+   "key": "hummus-gemuesesticks",
+   "content": {
+    "title": "Hummus mit Gemüsesticks und Fladenbrot",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 15,
+    "totalMinutes": 15,
+    "tags": [
+     "orientalisch",
+     "abendbrot",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 4,
+    "ingredients": [
+     {
+      "ingredientId": "chickpeas",
+      "amount": "2",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "tahini",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "garlic",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "cumin",
+      "amount": "1/2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "water",
+      "amount": "4",
+      "unit": "tbsp",
+      "note": "kalt"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "1",
+      "unit": "pinch"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "carrot",
+      "amount": "3",
+      "unit": "piece",
+      "group": "Zum Dippen"
+     },
+     {
+      "ingredientId": "cucumber",
+      "amount": "1",
+      "unit": "piece",
+      "group": "Zum Dippen"
+     },
+     {
+      "ingredientId": "bell_pepper",
+      "amount": "2",
+      "unit": "piece",
+      "group": "Zum Dippen"
+     },
+     {
+      "ingredientId": "flatbread",
+      "amount": "2",
+      "unit": "piece",
+      "group": "Zum Dippen"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Kichererbsen abgießen, etwas Flüssigkeit aufheben."
+     },
+     {
+      "text": "Kichererbsen, Tahini, Zitronensaft, Knoblauch, Kreuzkümmel, 2 EL Öl, Wasser und Salz cremig pürieren, bei Bedarf Kichererbsenwasser zugeben.",
+      "device": {
+       "kind": "blender",
+       "seconds": 90
+      }
+     },
+     {
+      "text": "Gemüse in Sticks schneiden. Hummus mit restlichem Öl und Paprika anrichten und mit Gemüse und Fladenbrot servieren."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "rotkohl-linsen-salat",
+   "content": {
+    "title": "Linsensalat mit Rotkohl und Walnüssen",
+    "language": "de",
+    "servings": 4,
+    "activeMinutes": 20,
+    "totalMinutes": 35,
+    "tags": [
+     "salat",
+     "winter",
+     "vegan"
+    ],
+    "devices": [],
+    "batchSuitable": true,
+    "shelfLifeDays": 2,
+    "ingredients": [
+     {
+      "ingredientId": "brown_lentils",
+      "amount": "200",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "red_cabbage",
+      "amount": "300",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "apple",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "walnuts",
+      "amount": "60",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "red_onion",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "parsley",
+      "amount": "1",
+      "unit": "bunch"
+     },
+     {
+      "ingredientId": "mustard",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "vinegar",
+      "amount": "3",
+      "unit": "tbsp",
+      "name": "Apfelessig"
+     },
+     {
+      "ingredientId": "maple_syrup",
+      "amount": "1",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "4",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     },
+     {
+      "ingredientId": "pepper",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Linsen in ungesalzenem Wasser bissfest garen.",
+      "device": {
+       "kind": "stove",
+       "mode": "low",
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Rotkohl fein hobeln und mit etwas Salz weich kneten, Apfel und Zwiebel fein würfeln."
+     },
+     {
+      "text": "Walnüsse ohne Fett rösten.",
+      "device": {
+       "kind": "stove",
+       "mode": "medium",
+       "seconds": 180
+      }
+     },
+     {
+      "text": "Senf, Essig, Ahornsirup und Öl verrühren, mit Linsen, Rotkohl, Apfel, Zwiebel und Petersilie mischen und mit Walnüssen bestreuen."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  },
+  {
+   "key": "gemuese-curry-reis-airfryer",
+   "content": {
+    "title": "Knusprige Kichererbsen-Bowl (Heißluftfritteuse)",
+    "language": "de",
+    "servings": 2,
+    "activeMinutes": 15,
+    "totalMinutes": 30,
+    "tags": [
+     "bowl",
+     "vegan",
+     "airfryer"
+    ],
+    "devices": [],
+    "batchSuitable": false,
+    "shelfLifeDays": 1,
+    "ingredients": [
+     {
+      "ingredientId": "chickpeas",
+      "amount": "1",
+      "unit": "can"
+     },
+     {
+      "ingredientId": "sweet_potato",
+      "amount": "300",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "smoked_paprika",
+      "amount": "1",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "garlic_powder",
+      "amount": "1/2",
+      "unit": "tsp"
+     },
+     {
+      "ingredientId": "olive_oil",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "quinoa",
+      "amount": "120",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "spinach",
+      "amount": "100",
+      "unit": "g"
+     },
+     {
+      "ingredientId": "tahini",
+      "amount": "2",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "lemon",
+      "amount": "1",
+      "unit": "piece"
+     },
+     {
+      "ingredientId": "water",
+      "amount": "3",
+      "unit": "tbsp"
+     },
+     {
+      "ingredientId": "salt",
+      "unit": "to_taste"
+     }
+    ],
+    "steps": [
+     {
+      "text": "Quinoa abspülen und garen."
+     },
+     {
+      "text": "Kichererbsen abtropfen und trocken tupfen, Süßkartoffel würfeln, beides mit Öl, Paprika, Knoblauchpulver und Salz mischen."
+     },
+     {
+      "text": "In der Heißluftfritteuse knusprig garen, nach der Hälfte der Zeit schütteln.",
+      "device": {
+       "kind": "air_fryer",
+       "temperatureC": 200,
+       "seconds": 1200
+      }
+     },
+     {
+      "text": "Tahini mit Zitronensaft, Wasser und Salz verrühren. Quinoa, Spinat und das Gemüse anrichten und mit der Sauce beträufeln."
+     }
+    ],
+    "source": {
+     "name": "GoMnom-Starterrezepte",
+     "license": "CC0-1.0"
+    }
+   }
+  }
+ ]
+}
