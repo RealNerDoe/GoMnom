@@ -163,6 +163,20 @@ func TestMCPDiscoveryAndChallenge(t *testing.T) {
 	if rr := c.do("POST", "/oauth/register", map[string]any{"redirect_uris": []string{"http://evil.example/cb"}}, nil); rr.Code != 400 {
 		t.Fatalf("plain http registered: %d", rr.Code)
 	}
+	// Clients that declare a secret-based method or extra redirect URIs are
+	// registered as public clients with the usable URIs only.
+	rr = c.do("POST", "/oauth/register", map[string]any{"client_name": "Confidential", "token_endpoint_auth_method": "client_secret_basic",
+		"grant_types": []string{"authorization_code", "refresh_token", "client_credentials"}, "response_types": []string{"code"},
+		"redirect_uris": []string{"myapp://callback", "https://app.example/oauth/callback"}}, nil)
+	var conf struct {
+		ClientID     string   `json:"client_id"`
+		AuthMethod   string   `json:"token_endpoint_auth_method"`
+		RedirectURIs []string `json:"redirect_uris"`
+	}
+	if rr.Code != 201 || json.Unmarshal(rr.Body.Bytes(), &conf) != nil || conf.AuthMethod != "none" ||
+		len(conf.RedirectURIs) != 1 || conf.RedirectURIs[0] != "https://app.example/oauth/callback" {
+		t.Fatalf("confidential client: %d %s", rr.Code, rr.Body)
+	}
 	rr = c.do("POST", "/oauth/register", map[string]any{"client_name": "X", "redirect_uris": []string{"https://app.example/cb"}}, nil)
 	var reg struct {
 		ClientID string `json:"client_id"`
@@ -390,7 +404,15 @@ func TestMCPCodeReplayRevokes(t *testing.T) {
 		"redirect_uri": {ex.Get("redirect_uri")}, "code_verifier": {verifier}}); decodeToken(t, rr).Error != "invalid_grant" {
 		t.Fatalf("other client: %s", rr.Body)
 	}
-	tok := decodeToken(t, form(app, "/oauth/token", ex))
+	// A client that authenticates with HTTP Basic (secret ignored) works too.
+	basic := url.Values{}
+	for k, v := range ex {
+		if k != "client_id" {
+			basic[k] = v
+		}
+	}
+	tok := decodeToken(t, app.do("POST", "/oauth/token", basic.Encode(), map[string]string{
+		"Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(reg.ClientID+":secret"))}))
 	if tok.AccessToken == "" {
 		t.Fatalf("exchange: %+v", tok)
 	}

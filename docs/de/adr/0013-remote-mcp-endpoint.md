@@ -30,7 +30,7 @@ GoMnom brachte einen MCP-Server nur als `gomnom mcp --url <Instanz>` mit. Er spr
 GoMnom ist sein eigener OAuth-2.1-Autorisierungsserver:
 
 - **Erkennung:** Protected Resource Metadata (RFC 9728) unter `/.well-known/oauth-protected-resource` und `…/mcp`, Authorization Server Metadata (RFC 8414). Eine Anfrage ohne Token bekommt 401 mit `resource_metadata`.
-- **Clients:** nur öffentliche Clients (`token_endpoint_auth_method: none`). Ein Client ist auf einem von zwei Wegen bekannt:
+- **Clients:** Jeder Client gilt als öffentlicher Client mit PKCE (`token_endpoint_auth_method: none`), egal was er angibt; ein mitgeschicktes Geheimnis wird ignoriert (RFC 7591 überlässt das dem Server). Unbrauchbare Rücksprung-Adressen und Grant-Typen in den Metadaten werden ignoriert, nicht abgelehnt. Ein Client ist auf einem von zwei Wegen bekannt:
   - Client-ID-Metadatendokumente: Die Client-ID ist eine https-Adresse; das Dokument wird mit dem SSRF-sicheren Fetcher geladen und einen Tag lang zwischengespeichert;
   - dynamische Registrierung (RFC 7591): mit Rate-Limit, höchstens 1000 Clients; Clients ohne Verbindung werden nach 30 Tagen entfernt.
 - **Rücksprung-Adressen:** https oder http auf Loopback (dort darf der Port wechseln, RFC 8252); keine eigenen Schemata, keine Fragmente.

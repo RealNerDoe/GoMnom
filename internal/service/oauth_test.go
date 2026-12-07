@@ -49,3 +49,21 @@ func TestOAuthRedirectRules(t *testing.T) {
 		t.Error("short verifier accepted")
 	}
 }
+
+// Client metadata documents of real apps declare secret-based methods,
+// extra grant types and custom schemes; GoMnom keeps what it can use.
+func TestClientMetadataIsLenient(t *testing.T) {
+	meta := ClientRegistration{ClientName: "Claude", TokenEndpointAuthMethod: "private_key_jwt",
+		GrantTypes: []string{"authorization_code", "refresh_token", "client_credentials"}, ResponseTypes: []string{"code", "token"},
+		RedirectURIs: []string{"claude://oauth/callback", "https://claude.example/api/mcp/auth_callback", "https://claude.example/api/mcp/auth_callback"}}
+	if err := checkClientMetadata(&meta); err != nil {
+		t.Fatal(err)
+	}
+	if len(meta.RedirectURIs) != 1 || meta.RedirectURIs[0] != "https://claude.example/api/mcp/auth_callback" {
+		t.Errorf("redirect URIs: %v", meta.RedirectURIs)
+	}
+	none := ClientRegistration{RedirectURIs: []string{"myapp://cb", "http://example.org/cb"}}
+	if err := checkClientMetadata(&none); err == nil {
+		t.Error("client without a usable redirect URI accepted")
+	}
+}
