@@ -25,6 +25,8 @@ export const router = createRouter({
     { path: '/signup', name: 'signup', component: () => import('./views/SignupView.vue'), meta: { public: true } },
     { path: '/verify-email', name: 'verify-email', component: () => import('./views/VerifyEmailView.vue'), meta: { public: true } },
     { path: '/invite', name: 'invite', component: () => import('./views/InviteView.vue'), meta: { public: true } },
+    // Shared recipe (ADR 0015); the page asks to sign in itself, so the token in the fragment survives.
+    { path: '/share', name: 'share', component: () => import('./views/ShareView.vue'), meta: { public: true } },
     // "/" leads to the member's first tab (see beforeEach).
     { path: '/', name: 'start', component: HomeView },
     { path: '/overview', name: 'home', component: HomeView },

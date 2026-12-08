@@ -46,6 +46,9 @@ func toAPIRecipe(v service.RecipeView, scaledFrom int) (Recipe, error) {
 	if r.SourceURL != "" {
 		out.SourceUrl = &r.SourceURL
 	}
+	if r.SharedBy != "" {
+		out.SharedBy = &r.SharedBy
+	}
 	if scaledFrom != 0 {
 		out.ScaledFrom = &scaledFrom
 	}

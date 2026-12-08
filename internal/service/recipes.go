@@ -36,6 +36,7 @@ const (
 	OriginImport = "import"
 	OriginURL    = "url"
 	OriginAgent  = "agent"
+	OriginShared = "shared" // copy from another household (ADR 0015)
 )
 
 // RecipeView is a recipe version with metadata and derived facts.
@@ -119,6 +120,18 @@ func (s *Service) CreateRecipe(ctx context.Context, a Actor, householdID string,
 }
 
 func (s *Service) createRecipeTx(ctx context.Context, tx *sql.Tx, a Actor, householdID string, c recipe.Content, origin, note string, now time.Time, view *RecipeView) error {
+	return s.createRecipeWith(ctx, tx, a, householdID, c, origin, note, now, view, nil)
+}
+
+// copyOrigin describes a shared copy (ADR 0015).
+type copyOrigin struct {
+	recipeID string
+	version  int
+	sharedBy string
+}
+
+func (s *Service) createRecipeWith(ctx context.Context, tx *sql.Tx, a Actor, householdID string, c recipe.Content, origin, note string,
+	now time.Time, view *RecipeView, copied *copyOrigin) error {
 	lookup, err := lookupFor(ctx, tx, householdID)
 	if err != nil {
 		return err
@@ -141,8 +154,11 @@ func (s *Service) createRecipeTx(ctx context.Context, tx *sql.Tx, a Actor, house
 		return err
 	}
 	r := storage.Recipe{ID: storage.NewID(), HouseholdID: householdID, CurrentVersion: 1, Origin: origin, CreatedBy: a.UserID, CreatedAt: now, UpdatedAt: now}
-	if c.Source != nil && origin == OriginURL {
+	if c.Source != nil && (origin == OriginURL || origin == OriginShared) {
 		r.SourceURL = c.Source.URL
+	}
+	if copied != nil {
+		r.CopiedFromRecipe, r.CopiedFromVersion, r.SharedBy = copied.recipeID, copied.version, copied.sharedBy
 	}
 	applyContent(&r, c)
 	v := storage.RecipeVersion{RecipeID: r.ID, Number: 1, Content: content, Note: note, CreatedAt: now}

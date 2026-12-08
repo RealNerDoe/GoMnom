@@ -59,6 +59,9 @@ const (
 	ProblemSecondFactorFailed        = "second-factor-failed"
 	ProblemSecondFactorExpired       = "second-factor-expired"
 	ProblemSecondFactorSetupRequired = "second-factor-setup-required"
+
+	ProblemRecipeShareInvalid = "recipe-share-invalid"
+	ProblemAlreadyCopied      = "already-copied"
 )
 
 var problemTitles = map[string]string{
@@ -103,6 +106,9 @@ var problemTitles = map[string]string{
 	ProblemSecondFactorFailed:        "Second factor not accepted",
 	ProblemSecondFactorExpired:       "Sign-in expired, enter the password again",
 	ProblemSecondFactorSetupRequired: "Set up a second factor first",
+
+	ProblemRecipeShareInvalid: "This recipe link is no longer valid",
+	ProblemAlreadyCopied:      "This household already has the recipe",
 }
 
 // NewProblem builds a problem of the given slug.

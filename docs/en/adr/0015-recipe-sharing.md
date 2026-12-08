@@ -13,7 +13,7 @@ A shared recipe collection of all households, or a read view for maintainers (AD
 
 ### Flow
 
-1. In household A, a person with the right creates a **recipe invitation** for a recipe and gets a link (`/share/<token>`).
+1. In household A, a person with the right creates a **recipe invitation** for a recipe and gets a link (`/share#gms_…`). The token sits in the URL fragment, like household invitations, so it never reaches server or proxy logs; the PWA sends it in the request body.
 2. A signed-in person of the instance opens the link and sees a **preview** of the recipe.
 3. They pick one of their households in which they may add recipes, and save. An **independent copy** is created there.
 
@@ -42,6 +42,8 @@ No membership and no read access to household A comes with it. The invitation re
 - **Revoking** is allowed to the person who created the invitation and to the household's owners and admins.
 - **Accepting** is allowed to any signed-in person of the instance, for a household in which they may add recipes. Without sign-in the link only shows a prompt to sign in; there is no public read access for now.
 - Accepting is also possible for another household of the same person.
+- A household that already has a copy of the shared version gets no second one (409, with a way to open the existing copy), and the sharing household itself cannot accept. The check uses only the target household's own `copied_from_*`.
+- After accepting, the PWA switches to the target household and opens the copy; its version 1 carries the note "Shared by *household name*".
 
 ### Invitations
 

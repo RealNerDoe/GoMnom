@@ -13,7 +13,7 @@ Eine gemeinsame Rezeptsammlung aller Haushalte oder eine Leseansicht für Mainta
 
 ### Ablauf
 
-1. In Haushalt A erstellt eine berechtigte Person für ein Rezept eine **Rezepteinladung** und bekommt einen Link (`/share/<token>`).
+1. In Haushalt A erstellt eine berechtigte Person für ein Rezept eine **Rezepteinladung** und bekommt einen Link (`/share#gms_…`). Das Token steht wie bei Haushaltseinladungen im URL-Fragment und landet so nie in Server- oder Proxy-Logs; die PWA schickt es im Request-Body.
 2. Eine angemeldete Person der Instanz öffnet den Link und sieht eine **Vorschau** des Rezepts.
 3. Sie wählt einen ihrer Haushalte, in dem sie Rezepte anlegen darf, und speichert. Dort entsteht eine **unabhängige Kopie**.
 
@@ -42,6 +42,8 @@ Es entsteht keine Mitgliedschaft und kein Lesezugriff auf Haushalt A. Die Einlad
 - **Widerrufen** dürfen die Person, die die Einladung erstellt hat, sowie Owner und Admins des Haushalts.
 - **Annehmen** darf jede angemeldete Person der Instanz für einen Haushalt, in dem sie Rezepte anlegen darf. Ohne Anmeldung zeigt der Link nur den Hinweis, sich anzumelden; es gibt vorerst keinen öffentlichen Lesezugriff.
 - Annehmen ist auch für einen anderen eigenen Haushalt derselben Person möglich.
+- Ein Haushalt, der schon eine Kopie der geteilten Version hat, bekommt keine zweite (409, mit der Möglichkeit, die vorhandene Kopie zu öffnen), und der teilende Haushalt selbst kann nicht annehmen. Die Prüfung nutzt nur die eigenen `copied_from_*` des Ziel-Haushalts.
+- Nach dem Annehmen wechselt die PWA in den Ziel-Haushalt und öffnet die Kopie; ihre Version 1 trägt die Notiz „Geteilt von *Haushaltsname*“.
 
 ### Einladungen
 

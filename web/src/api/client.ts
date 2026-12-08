@@ -78,6 +78,8 @@ export type MacroCheck = Schemas['MacroCheck']
 export type SecondFactorChallenge = Schemas['SecondFactorChallenge']
 export type TOTPStatus = Schemas['TOTPStatus']
 export type TOTPSetup = Schemas['TOTPSetup']
+export type RecipeShare = Schemas['RecipeShare']
+export type RecipeSharePreview = Schemas['RecipeSharePreview']
 
 /** Error carrying the RFC 9457 problem returned by the server. */
 export class ApiError extends Error {

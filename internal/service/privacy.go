@@ -133,7 +133,10 @@ func (s *Service) ExportHousehold(ctx context.Context, userID, hh string) (map[s
 		{"ingredients", map[string]bool{"synonyms": true, "packages": true, "allergens": true, "excludes_diets": true},
 			`SELECT id, name_de, name_en, synonyms, dimension, category, grams_per_piece, density_g_per_ml, packages, allergens, excludes_diets,
 			purchased FROM ingredients WHERE household_id = ?`},
-		{"recipes", nil, `SELECT id, title, origin, source_url, current_version, created_at, updated_at, deleted_at FROM recipes WHERE household_id = ?`},
+		{"recipes", nil, `SELECT id, title, origin, source_url, shared_by, current_version, created_at, updated_at, deleted_at FROM recipes WHERE household_id = ?`},
+		// Recipe invitations of this household, never their tokens (ADR 0015).
+		{"recipeShares", nil, `SELECT id, recipe_id, recipe_version, include_source, created_at, expires_at, revoked_at, accepted_count
+			FROM recipe_shares WHERE household_id = ?`},
 		{"recipeVersions", js, `SELECT v.recipe_id, v.number, v.content, v.note, v.created_at FROM recipe_versions v JOIN recipes r ON r.id = v.recipe_id
 			WHERE r.household_id = ?`},
 		{"recurrences", nil, `SELECT rr.recipe_id, rr.every_weeks, rr.created_at, rr.updated_at FROM recipe_recurrences rr

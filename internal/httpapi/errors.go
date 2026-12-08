@@ -38,12 +38,19 @@ func writeServiceError(logger *slog.Logger) func(http.ResponseWriter, *http.Requ
 		var rejected *service.JobRejectedError
 		var quota *service.QuotaError
 		var challenge *service.SecondFactorChallenge
+		var copied *service.AlreadyCopiedError
 		switch {
 		case errors.As(err, &challenge):
 			p := NewProblem(http.StatusUnauthorized, ProblemSecondFactorRequired, "Enter a code from your authenticator app, use a passkey or a recovery code.")
 			p.SecondFactor = toChallenge(challenge)
 			w.Header().Set("Cache-Control", "no-store")
 			WriteProblem(w, r, p)
+		case errors.Is(err, service.ErrShareInvalid):
+			writeProblem(w, r, http.StatusGone, ProblemRecipeShareInvalid, "Ask for a new link.")
+		case errors.As(err, &copied):
+			writeProblem(w, r, http.StatusConflict, ProblemAlreadyCopied, "Open the existing copy instead (recipe "+copied.RecipeID+").")
+		case errors.Is(err, service.ErrShareOwnHousehold):
+			writeProblem(w, r, http.StatusConflict, ProblemConflict, "The recipe comes from this household.")
 		case errors.Is(err, service.ErrSecondFactorFailed):
 			writeProblem(w, r, http.StatusUnauthorized, ProblemSecondFactorFailed, "")
 		case errors.Is(err, service.ErrSecondFactorExpired):
