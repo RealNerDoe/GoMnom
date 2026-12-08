@@ -15,7 +15,8 @@ A shared recipe collection of all households, or a read view for maintainers (AD
 
 1. In household A, a person with the right creates a **recipe invitation** for a recipe and gets a link (`/share#gms_…`). The token sits in the URL fragment, like household invitations, so it never reaches server or proxy logs; the PWA sends it in the request body.
 2. A signed-in person of the instance opens the link and sees a **preview** of the recipe.
-3. They pick one of their households in which they may add recipes, and save. An **independent copy** is created there.
+3. They pick one of their households in which they may add recipes, and save. An **independent copy** is created there. Or they **decline**.
+4. Either way the link **ends at once**, for everyone: it is single use.
 
 No membership and no read access to household A comes with it. The invitation releases exactly this one recipe in exactly this version.
 
@@ -42,22 +43,23 @@ No membership and no read access to household A comes with it. The invitation re
 - **Revoking** is allowed to the person who created the invitation and to the household's owners and admins.
 - **Accepting** is allowed to any signed-in person of the instance, for a household in which they may add recipes. Without sign-in the link only shows a prompt to sign in; there is no public read access for now.
 - Accepting is also possible for another household of the same person.
+- **Declining** is allowed to any signed-in person who has the link.
 - A household that already has a copy of the shared version gets no second one (409, with a way to open the existing copy), and the sharing household itself cannot accept. The check uses only the target household's own `copied_from_*`.
 - After accepting, the PWA switches to the target household and opens the copy; its version 1 carries the note "Shared by *household name*".
 
 ### Invitations
 
-- **Reusable**, valid for **14 days** by default, revocable at any time.
+- **Single use**: saving a copy or declining ends the link immediately (410 afterwards). Valid for **14 days** by default (1, 7, 14 or 30), revocable until used. A target that is refused (the sharing household itself, or a household that already has a copy of this version) does not use the link up.
 - If the recipe is deleted in A, the invitation becomes invalid. Copies already made stay.
 - The token is stored only as a hash (prefix `gms_`), like the other tokens.
-- For each invitation, A sees only **the number of times it was accepted**, not which households or people. Otherwise the invitation would reveal something about B.
+- For each invitation, A sees only its **status** (open, accepted, declined, revoked, expired) and when it ended, never which household or person accepted or declined. Otherwise the invitation would reveal something about B.
 - Rate limit per person on creating and accepting.
 
 ### Data model and interfaces
 
-- New table `recipe_shares`: ID, token hash, household, recipe, version, include source URL (yes/no), created by, created at, valid until, revoked at, number of acceptances.
+- New table `recipe_shares`: ID, token hash, household, recipe, version, include source URL (yes/no), created by, created at, valid until, revoked at, accepted at, declined at.
 - `recipes` gets `copied_from_recipe`, `copied_from_version` and `shared_by`. Because `origin` has a CHECK constraint, the migration rebuilds the table. Existing migrations stay unchanged.
-- New endpoints in the OpenAPI specification (ADR 0003): list, create and revoke a recipe's invitations; preview by token; accept by token with a target household.
+- New endpoints in the OpenAPI specification (ADR 0003): list, create and revoke a recipe's invitations; preview by token; accept by token with a target household; decline by token.
 - A's activity log records creating and revoking, B's records accepting.
 - The household export contains A's invitations, without tokens.
 

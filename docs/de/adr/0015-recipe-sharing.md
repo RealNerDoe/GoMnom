@@ -15,7 +15,8 @@ Eine gemeinsame Rezeptsammlung aller Haushalte oder eine Leseansicht für Mainta
 
 1. In Haushalt A erstellt eine berechtigte Person für ein Rezept eine **Rezepteinladung** und bekommt einen Link (`/share#gms_…`). Das Token steht wie bei Haushaltseinladungen im URL-Fragment und landet so nie in Server- oder Proxy-Logs; die PWA schickt es im Request-Body.
 2. Eine angemeldete Person der Instanz öffnet den Link und sieht eine **Vorschau** des Rezepts.
-3. Sie wählt einen ihrer Haushalte, in dem sie Rezepte anlegen darf, und speichert. Dort entsteht eine **unabhängige Kopie**.
+3. Sie wählt einen ihrer Haushalte, in dem sie Rezepte anlegen darf, und speichert. Dort entsteht eine **unabhängige Kopie**. Oder sie **lehnt ab**.
+4. In beiden Fällen **endet der Link sofort**, für alle: Er ist einmalig.
 
 Es entsteht keine Mitgliedschaft und kein Lesezugriff auf Haushalt A. Die Einladung gibt genau dieses eine Rezept in genau dieser Version frei.
 
@@ -42,22 +43,23 @@ Es entsteht keine Mitgliedschaft und kein Lesezugriff auf Haushalt A. Die Einlad
 - **Widerrufen** dürfen die Person, die die Einladung erstellt hat, sowie Owner und Admins des Haushalts.
 - **Annehmen** darf jede angemeldete Person der Instanz für einen Haushalt, in dem sie Rezepte anlegen darf. Ohne Anmeldung zeigt der Link nur den Hinweis, sich anzumelden; es gibt vorerst keinen öffentlichen Lesezugriff.
 - Annehmen ist auch für einen anderen eigenen Haushalt derselben Person möglich.
+- **Ablehnen** darf jede angemeldete Person, die den Link hat.
 - Ein Haushalt, der schon eine Kopie der geteilten Version hat, bekommt keine zweite (409, mit der Möglichkeit, die vorhandene Kopie zu öffnen), und der teilende Haushalt selbst kann nicht annehmen. Die Prüfung nutzt nur die eigenen `copied_from_*` des Ziel-Haushalts.
 - Nach dem Annehmen wechselt die PWA in den Ziel-Haushalt und öffnet die Kopie; ihre Version 1 trägt die Notiz „Geteilt von *Haushaltsname*“.
 
 ### Einladungen
 
-- **Mehrfach nutzbar**, standardmäßig **14 Tage** gültig, jederzeit widerrufbar.
+- **Einmalig**: Kopie speichern oder Ablehnen beendet den Link sofort (danach 410). Standardmäßig **14 Tage** gültig (1, 7, 14 oder 30), widerrufbar, solange er nicht genutzt ist. Ein abgewiesenes Ziel (der teilende Haushalt selbst oder ein Haushalt, der schon eine Kopie dieser Version hat) verbraucht den Link nicht.
 - Wird das Rezept in A gelöscht, wird die Einladung ungültig. Schon angelegte Kopien bleiben.
 - Das Token wird nur als Hash gespeichert (Präfix `gms_`), wie die übrigen Tokens.
-- A sieht zu jeder Einladung nur **die Anzahl der Übernahmen**, nicht welche Haushalte oder Personen. Sonst würde die Einladung etwas über B verraten.
+- A sieht zu jeder Einladung nur ihren **Status** (offen, angenommen, abgelehnt, widerrufen, abgelaufen) und wann sie endete, nie welcher Haushalt oder welche Person angenommen oder abgelehnt hat. Sonst würde die Einladung etwas über B verraten.
 - Rate-Limit pro Person auf Erstellen und Annehmen.
 
 ### Datenmodell und Schnittstellen
 
-- Neue Tabelle `recipe_shares`: ID, Token-Hash, Haushalt, Rezept, Version, Quell-URL mitgeben (ja/nein), erstellt von, erstellt am, gültig bis, widerrufen am, Anzahl der Übernahmen.
+- Neue Tabelle `recipe_shares`: ID, Token-Hash, Haushalt, Rezept, Version, Quell-URL mitgeben (ja/nein), erstellt von, erstellt am, gültig bis, widerrufen am, angenommen am, abgelehnt am.
 - `recipes` bekommt `copied_from_recipe`, `copied_from_version` und `shared_by`. Weil `origin` eine CHECK-Bedingung hat, baut die Migration die Tabelle neu auf. Bestehende Migrationen bleiben unverändert.
-- Neue Endpunkte in der OpenAPI-Spezifikation (ADR 0003): Einladungen eines Rezepts auflisten, erstellen und widerrufen; Vorschau per Token; Annehmen per Token mit Ziel-Haushalt.
+- Neue Endpunkte in der OpenAPI-Spezifikation (ADR 0003): Einladungen eines Rezepts auflisten, erstellen und widerrufen; Vorschau per Token; Annehmen per Token mit Ziel-Haushalt; Ablehnen per Token.
 - Das Aktivitätsprotokoll von A vermerkt Erstellen und Widerrufen, das von B das Übernehmen.
 - Der Haushaltsexport enthält die Einladungen von A, ohne Tokens.
 

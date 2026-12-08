@@ -1275,6 +1275,33 @@ func (e RecipeIssueCode) Valid() bool {
 	}
 }
 
+// Defines values for RecipeShareStatus.
+const (
+	RecipeShareStatusAccepted RecipeShareStatus = "accepted"
+	RecipeShareStatusDeclined RecipeShareStatus = "declined"
+	RecipeShareStatusExpired  RecipeShareStatus = "expired"
+	RecipeShareStatusOpen     RecipeShareStatus = "open"
+	RecipeShareStatusRevoked  RecipeShareStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the RecipeShareStatus enum.
+func (e RecipeShareStatus) Valid() bool {
+	switch e {
+	case RecipeShareStatusAccepted:
+		return true
+	case RecipeShareStatusDeclined:
+		return true
+	case RecipeShareStatusExpired:
+		return true
+	case RecipeShareStatusOpen:
+		return true
+	case RecipeShareStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepeatWish.
 const (
 	RepeatWishMaybe RepeatWish = "maybe"
@@ -3342,23 +3369,25 @@ type RecipeLine struct {
 
 // RecipeShare defines model for RecipeShare.
 type RecipeShare struct {
-	// AcceptedCount How often a copy was saved; never by whom.
-	AcceptedCount int `json:"acceptedCount"`
-
-	// Active Neither expired nor revoked.
-	Active    bool      `json:"active"`
-	CreatedAt time.Time `json:"createdAt"`
+	// ClosedAt When it was accepted, declined or revoked.
+	ClosedAt  *time.Time `json:"closedAt,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 
 	// CreatedBy Display name of the person who shared it.
-	CreatedBy     string     `json:"createdBy"`
-	ExpiresAt     time.Time  `json:"expiresAt"`
-	Id            string     `json:"id"`
-	IncludeSource bool       `json:"includeSource"`
-	RevokedAt     *time.Time `json:"revokedAt,omitempty"`
+	CreatedBy     string    `json:"createdBy"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+	Id            string    `json:"id"`
+	IncludeSource bool      `json:"includeSource"`
+
+	// Status Links are single use; never says who accepted or declined.
+	Status RecipeShareStatus `json:"status"`
 
 	// Version The recipe version that is shared.
 	Version int `json:"version"`
 }
+
+// RecipeShareStatus Links are single use; never says who accepted or declined.
+type RecipeShareStatus string
 
 // RecipeShareAccept defines model for RecipeShareAccept.
 type RecipeShareAccept struct {
@@ -4433,6 +4462,9 @@ type ApproveOAuthRequestJSONRequestBody = OAuthApproval
 // AcceptRecipeShareJSONRequestBody defines body for AcceptRecipeShare for application/json ContentType.
 type AcceptRecipeShareJSONRequestBody = RecipeShareAccept
 
+// DeclineRecipeShareJSONRequestBody defines body for DeclineRecipeShare for application/json ContentType.
+type DeclineRecipeShareJSONRequestBody = RecipeShareToken
+
 // PreviewRecipeShareJSONRequestBody defines body for PreviewRecipeShare for application/json ContentType.
 type PreviewRecipeShareJSONRequestBody = RecipeShareToken
 
@@ -4918,6 +4950,9 @@ type ServerInterface interface {
 	// AcceptRecipeShare Save an independent copy in one of my households.
 	// (POST /recipe-shares/accept)
 	AcceptRecipeShare(w http.ResponseWriter, r *http.Request)
+	// DeclineRecipeShare Decline a shared recipe; the link ends at once.
+	// (POST /recipe-shares/decline)
+	DeclineRecipeShare(w http.ResponseWriter, r *http.Request)
 	// PreviewRecipeShare Show a shared recipe before saving a copy (signed in).
 	// (POST /recipe-shares/preview)
 	PreviewRecipeShare(w http.ResponseWriter, r *http.Request)
@@ -9760,6 +9795,20 @@ func (siw *ServerInterfaceWrapper) AcceptRecipeShare(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// DeclineRecipeShare operation middleware
+func (siw *ServerInterfaceWrapper) DeclineRecipeShare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeclineRecipeShare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewRecipeShare operation middleware
 func (siw *ServerInterfaceWrapper) PreviewRecipeShare(w http.ResponseWriter, r *http.Request) {
 
@@ -10008,6 +10057,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/shares/{shareId}", wrapper.RevokeRecipeShare)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recipe-shares/preview", wrapper.PreviewRecipeShare)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recipe-shares/accept", wrapper.AcceptRecipeShare)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recipe-shares/decline", wrapper.DeclineRecipeShare)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/favorite", wrapper.RemoveFavorite)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/favorite", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/recurrence", wrapper.DeleteRecurrence)
@@ -18320,6 +18370,49 @@ func (response AcceptRecipeSharedefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type DeclineRecipeShareRequestObject struct {
+	Body *DeclineRecipeShareJSONRequestBody
+}
+
+type DeclineRecipeShareResponseObject interface {
+	VisitDeclineRecipeShareResponse(w http.ResponseWriter) error
+}
+
+type DeclineRecipeShare204Response struct {
+}
+
+func (response DeclineRecipeShare204Response) VisitDeclineRecipeShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeclineRecipeSharedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DeclineRecipeSharedefaultApplicationProblemPlusJSONResponse) VisitDeclineRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewRecipeShareRequestObject struct {
 	Body *PreviewRecipeShareJSONRequestBody
 }
@@ -18963,6 +19056,9 @@ type StrictServerInterface interface {
 	// AcceptRecipeShare Save an independent copy in one of my households.
 	// (POST /recipe-shares/accept)
 	AcceptRecipeShare(ctx context.Context, request AcceptRecipeShareRequestObject) (AcceptRecipeShareResponseObject, error)
+	// DeclineRecipeShare Decline a shared recipe; the link ends at once.
+	// (POST /recipe-shares/decline)
+	DeclineRecipeShare(ctx context.Context, request DeclineRecipeShareRequestObject) (DeclineRecipeShareResponseObject, error)
 	// PreviewRecipeShare Show a shared recipe before saving a copy (signed in).
 	// (POST /recipe-shares/preview)
 	PreviewRecipeShare(ctx context.Context, request PreviewRecipeShareRequestObject) (PreviewRecipeShareResponseObject, error)
@@ -23602,6 +23698,37 @@ func (sh *strictHandler) AcceptRecipeShare(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcceptRecipeShareResponseObject); ok {
 		if err := validResponse.VisitAcceptRecipeShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeclineRecipeShare operation middleware
+func (sh *strictHandler) DeclineRecipeShare(w http.ResponseWriter, r *http.Request) {
+	var request DeclineRecipeShareRequestObject
+
+	var body DeclineRecipeShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeclineRecipeShare(ctx, request.(DeclineRecipeShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeclineRecipeShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeclineRecipeShareResponseObject); ok {
+		if err := validResponse.VisitDeclineRecipeShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

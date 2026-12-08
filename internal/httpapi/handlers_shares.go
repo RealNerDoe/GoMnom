@@ -11,9 +11,16 @@ import (
 
 // Sharing recipes by invitation (ADR 0015).
 
-func toAPIRecipeShare(sh storage.RecipeShare, active bool) RecipeShare {
-	return RecipeShare{Id: sh.ID, Version: sh.RecipeVersion, IncludeSource: sh.IncludeSource, CreatedBy: sh.CreatedByName,
-		CreatedAt: sh.CreatedAt, ExpiresAt: sh.ExpiresAt, RevokedAt: sh.RevokedAt, AcceptedCount: sh.AcceptedCount, Active: active}
+func toAPIRecipeShare(sh storage.RecipeShare, now time.Time) RecipeShare {
+	out := RecipeShare{Id: sh.ID, Version: sh.RecipeVersion, IncludeSource: sh.IncludeSource, CreatedBy: sh.CreatedByName,
+		CreatedAt: sh.CreatedAt, ExpiresAt: sh.ExpiresAt, Status: RecipeShareStatus(sh.Status(now))}
+	for _, t := range []*time.Time{sh.AcceptedAt, sh.DeclinedAt, sh.RevokedAt} {
+		if t != nil {
+			out.ClosedAt = t
+			break
+		}
+	}
+	return out
 }
 
 func (s *apiServer) ListRecipeShares(ctx context.Context, req ListRecipeSharesRequestObject) (ListRecipeSharesResponseObject, error) {
@@ -28,7 +35,7 @@ func (s *apiServer) ListRecipeShares(ctx context.Context, req ListRecipeSharesRe
 	now := time.Now()
 	out := RecipeShareList{Items: make([]RecipeShare, 0, len(list))}
 	for _, sh := range list {
-		out.Items = append(out.Items, toAPIRecipeShare(sh, sh.Usable(now)))
+		out.Items = append(out.Items, toAPIRecipeShare(sh, now))
 	}
 	return ListRecipeShares200JSONResponse(out), nil
 }
@@ -53,7 +60,7 @@ func (s *apiServer) CreateRecipeShare(ctx context.Context, req CreateRecipeShare
 	}
 	w, r := httpFrom(ctx)
 	w.Header().Set("Cache-Control", "no-store")
-	return CreateRecipeShare201JSONResponse(RecipeShareCreated{Share: toAPIRecipeShare(sh, true), Token: token,
+	return CreateRecipeShare201JSONResponse(RecipeShareCreated{Share: toAPIRecipeShare(sh, time.Now()), Token: token,
 		Url: s.publicOrigin(r) + "/share#" + token}), nil
 }
 
@@ -110,4 +117,15 @@ func (s *apiServer) AcceptRecipeShare(ctx context.Context, req AcceptRecipeShare
 		return nil, err
 	}
 	return AcceptRecipeShare201JSONResponse(RecipeShareAccepted{HouseholdId: req.Body.HouseholdId, RecipeId: id}), nil
+}
+
+func (s *apiServer) DeclineRecipeShare(ctx context.Context, req DeclineRecipeShareRequestObject) (DeclineRecipeShareResponseObject, error) {
+	p, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Service.DeclineRecipeShare(ctx, p.User.ID, req.Body.Token); err != nil {
+		return nil, err
+	}
+	return DeclineRecipeShare204Response{}, nil
 }

@@ -334,7 +334,11 @@ func (s *Service) AcceptRecipeShare(ctx context.Context, userID, token, targetID
 		if err := s.createRecipeWith(ctx, tx, a, targetID, c, OriginShared, truncate(note, maxVersionNote), now, &view, copied); err != nil {
 			return err
 		}
-		if err := storage.CountRecipeShareAccepted(ctx, tx, sh.ID); err != nil {
+		// Single use: the link ends with this copy (ADR 0015).
+		if err := storage.CloseRecipeShare(ctx, tx, sh.ID, true, now); err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrShareInvalid
+			}
 			return err
 		}
 		// Only the receiving household's log records the copy (ADR 0015).
@@ -342,4 +346,24 @@ func (s *Service) AcceptRecipeShare(ctx context.Context, userID, token, targetID
 			TargetType: "recipe", TargetID: view.Recipe.ID, Details: map[string]any{"title": c.Title, "sharedBy": from.Name}, CreatedAt: now})
 	})
 	return view.Recipe.ID, err
+}
+
+// DeclineRecipeShare ends a link without saving a copy. The sharing
+// household sees that it was declined, not by whom.
+func (s *Service) DeclineRecipeShare(ctx context.Context, userID, token string) error {
+	now := s.now()
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		sh, err := s.usableShare(ctx, tx, token)
+		if err != nil {
+			return err
+		}
+		if ok, wait := s.shareLimits().accept.Allow(userID); !ok {
+			return &RateLimitedError{Wait: wait}
+		}
+		err = storage.CloseRecipeShare(ctx, tx, sh.ID, false, now)
+		if errors.Is(err, storage.ErrNotFound) {
+			return ErrShareInvalid
+		}
+		return err
+	})
 }

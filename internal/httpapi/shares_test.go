@@ -123,18 +123,24 @@ func TestRecipeSharing(t *testing.T) {
 	if *cl[0].IngredientId != "red_lentils" || cl[1].IngredientId == nil || *cl[1].IngredientId != seitanB || cl[2].IngredientId != nil {
 		t.Fatalf("copy ingredients: %+v", cl)
 	}
-	if rr := carla.do("POST", "/api/v1/recipe-shares/accept", map[string]string{"token": token, "householdId": b.ID}, nil); rr.Code != 409 ||
-		problemType(t, rr) != ProblemAlreadyCopied {
-		t.Fatalf("second copy: %d %s", rr.Code, rr.Body)
+	// Single use: the link is gone for everyone once accepted.
+	if rr := carla.do("POST", "/api/v1/recipe-shares/preview", map[string]string{"token": token}, nil); rr.Code != 410 {
+		t.Fatalf("preview of an accepted link: %d", rr.Code)
 	}
-	pv = decodeJSON[RecipeSharePreview](t, carla.do("POST", "/api/v1/recipe-shares/preview", map[string]string{"token": token}, nil))
-	if pv.Targets[0].ExistingCopyId == nil || *pv.Targets[0].ExistingCopyId != acc.RecipeId {
-		t.Fatalf("existing copy not reported: %+v", pv.Targets)
+	if rr := ben.do("POST", "/api/v1/recipe-shares/decline", map[string]string{"token": token}, nil); rr.Code != 410 {
+		t.Fatalf("decline of an accepted link: %d", rr.Code)
+	}
+	// A new link to the same version does not give B a second copy; it stays open.
+	// A new link shares the current version 2, of which B has no copy yet.
+	second := decodeJSON[RecipeShareCreated](t, anna.do("POST", shares, map[string]any{}, nil))
+	pv = decodeJSON[RecipeSharePreview](t, carla.do("POST", "/api/v1/recipe-shares/preview", map[string]string{"token": second.Token}, nil))
+	if pv.Content.Title != "Seitan-Curry mit Reis" || pv.Targets[0].ExistingCopyId != nil {
+		t.Fatalf("new link shares the new version: %+v", pv)
 	}
 
-	// A sees only the count; B's log has the copy, A's does not.
+	// A sees the outcome, never who; B's log has the copy, A's does not.
 	list := decodeJSON[RecipeShareList](t, anna.do("GET", shares, nil, nil))
-	if len(list.Items) != 1 || list.Items[0].AcceptedCount != 1 || !list.Items[0].Active {
+	if len(list.Items) != 2 || list.Items[1].Status != "accepted" || list.Items[1].ClosedAt == nil || list.Items[0].Status != "open" {
 		t.Fatalf("list: %+v", list)
 	}
 	if strings.Contains(anna.do("GET", shares, nil, nil).Body.String(), b.ID) {
@@ -157,6 +163,60 @@ func TestRecipeSharing(t *testing.T) {
 	}
 	if rr := carla.do("GET", "/api/v1/households/"+b.ID+"/recipes/"+acc.RecipeId, nil, nil); rr.Code != 200 {
 		t.Fatalf("copy after deletion of the original: %d", rr.Code)
+	}
+}
+
+func TestRecipeShareSingleUseAndDecline(t *testing.T) {
+	e := newEnv(t)
+	_, a := e.owner("anna@example.org")
+	_, b := e.owner("carla@example.org")
+	anna, carla := e.signedIn("anna@example.org"), e.signedIn("carla@example.org")
+	r := sharedRecipe(t, anna, a.ID, ownIngredient(t, anna, a.ID, "Seitan"))
+	shares := "/api/v1/households/" + a.ID + "/recipes/" + r.Id + "/shares"
+
+	// A refused target leaves the link open; a duplicate is refused.
+	first := decodeJSON[RecipeShareCreated](t, anna.do("POST", shares, map[string]any{}, nil))
+	if rr := anna.do("POST", "/api/v1/recipe-shares/accept", map[string]string{"token": first.Token, "householdId": a.ID}, nil); rr.Code != 409 {
+		t.Fatalf("own household: %d", rr.Code)
+	}
+	if rr := carla.do("POST", "/api/v1/recipe-shares/accept", map[string]string{"token": first.Token, "householdId": b.ID}, nil); rr.Code != 201 {
+		t.Fatalf("accept after a refused attempt: %d %s", rr.Code, rr.Body)
+	}
+	dup := decodeJSON[RecipeShareCreated](t, anna.do("POST", shares, map[string]any{}, nil))
+	pv := decodeJSON[RecipeSharePreview](t, carla.do("POST", "/api/v1/recipe-shares/preview", map[string]string{"token": dup.Token}, nil))
+	if pv.Targets[0].ExistingCopyId == nil {
+		t.Fatalf("existing copy not reported: %+v", pv.Targets)
+	}
+	if rr := carla.do("POST", "/api/v1/recipe-shares/accept", map[string]string{"token": dup.Token, "householdId": b.ID}, nil); rr.Code != 409 ||
+		problemType(t, rr) != ProblemAlreadyCopied {
+		t.Fatalf("second copy: %d %s", rr.Code, rr.Body)
+	}
+
+	// Declining ends the link at once, for everyone.
+	if rr := e.client().do("POST", "/api/v1/recipe-shares/decline", map[string]string{"token": dup.Token}, nil); rr.Code != 401 {
+		t.Fatalf("anonymous decline: %d", rr.Code)
+	}
+	if rr := carla.do("POST", "/api/v1/recipe-shares/decline", map[string]string{"token": dup.Token}, nil); rr.Code != 204 {
+		t.Fatalf("decline: %d %s", rr.Code, rr.Body)
+	}
+	for _, path := range []string{"/api/v1/recipe-shares/preview", "/api/v1/recipe-shares/decline"} {
+		if rr := carla.do("POST", path, map[string]string{"token": dup.Token}, nil); rr.Code != 410 {
+			t.Fatalf("%s after decline: %d", path, rr.Code)
+		}
+	}
+	if rr := carla.do("POST", "/api/v1/recipe-shares/accept", map[string]string{"token": dup.Token, "householdId": b.ID}, nil); rr.Code != 410 {
+		t.Fatalf("accept after decline: %d", rr.Code)
+	}
+	list := decodeJSON[RecipeShareList](t, anna.do("GET", shares, nil, nil))
+	if len(list.Items) != 2 || list.Items[0].Status != "declined" || list.Items[1].Status != "accepted" {
+		t.Fatalf("statuses: %+v", list.Items)
+	}
+	// Used links cannot be revoked anymore.
+	if rr := anna.do("DELETE", shares+"/"+dup.Share.Id, nil, nil); rr.Code != 404 {
+		t.Fatalf("revoke a declined link: %d", rr.Code)
+	}
+	if strings.Contains(anna.do("GET", shares, nil, nil).Body.String(), "carla") {
+		t.Fatal("the sharing household learns who declined")
 	}
 }
 
@@ -184,6 +244,7 @@ func TestRecipeShareRevokeExpiryAndSource(t *testing.T) {
 	}
 
 	// Members may not revoke others' invitations; owners may.
+	created = decodeJSON[RecipeShareCreated](t, anna.do("POST", shares, map[string]any{}, nil))
 	path := shares + "/" + created.Share.Id
 	if rr := ben.do("DELETE", path, nil, nil); rr.Code != 403 {
 		t.Fatalf("member revokes: %d", rr.Code)
@@ -198,7 +259,7 @@ func TestRecipeShareRevokeExpiryAndSource(t *testing.T) {
 		t.Fatalf("preview after revoke: %d", rr.Code)
 	}
 	list := decodeJSON[RecipeShareList](t, anna.do("GET", shares, nil, nil))
-	if len(list.Items) != 1 || list.Items[0].Active || list.Items[0].RevokedAt == nil {
+	if len(list.Items) != 2 || list.Items[0].Status != "revoked" || list.Items[0].ClosedAt == nil {
 		t.Fatalf("revoked invitation in list: %+v", list)
 	}
 

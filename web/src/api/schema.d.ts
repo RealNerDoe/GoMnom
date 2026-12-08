@@ -1326,18 +1326,19 @@ export interface paths {
         };
         /**
          * Invitations to copy this recipe (owners and admins, ADR 0015).
-         * @description Open ones and those that ended in the last 30 days. Only the number of
-         *     acceptances is shown, never who accepted. Members get 403.
+         * @description Open ones and those that ended in the last 30 days, with their status
+         *     (open, accepted, declined, revoked, expired); never who accepted or
+         *     declined. Members get 403.
          */
         get: operations["listRecipeShares"];
         put?: never;
         /**
          * Share the current version with other households (owners and admins).
-         * @description Creates a reusable invitation for exactly the current version. Anyone
-         *     with the link and an account on this instance can see the recipe and
-         *     save an independent copy in one of their households. The token is
-         *     returned once; the link has it in the URL fragment. Rate limited per
-         *     person (429).
+         * @description Creates a single-use invitation for exactly the current version.
+         *     Anyone with the link and an account on this instance can see the
+         *     recipe and either save an independent copy in one of their households
+         *     or decline; either ends the link at once. The token is returned once;
+         *     the link has it in the URL fragment. Rate limited per person (429).
          */
         post: operations["createRecipeShare"];
         delete?: never;
@@ -1381,9 +1382,9 @@ export interface paths {
         put?: never;
         /**
          * Show a shared recipe before saving a copy (signed in).
-         * @description The token is sent in the body, never in the URL. Unknown, revoked or
-         *     expired tokens, and recipes deleted since, answer 410
-         *     `recipe-share-invalid`; wrong tokens are rate limited per person.
+         * @description The token is sent in the body, never in the URL. Unknown, used,
+         *     declined, revoked or expired tokens, and recipes deleted since, answer
+         *     410 `recipe-share-invalid`; wrong tokens are rate limited per person.
          *     Ingredients of the sharing household's own catalog come without ID.
          *     `targets` lists the caller's households and whether a copy is
          *     already there.
@@ -1406,13 +1407,35 @@ export interface paths {
         put?: never;
         /**
          * Save an independent copy in one of my households.
-         * @description The copy starts at version 1 with origin `shared`. Ingredients of the
+         * @description Ends the link (single use). The copy starts at version 1 with origin
+         *     `shared`. Ingredients of the
          *     sharing household's own catalog are matched by name in the target
          *     household or become unmapped lines. 409 `already-copied` if the target
          *     already has a copy of this version, 409 `conflict` for the sharing
          *     household itself, 404 for households the caller is not a member of.
          */
         post: operations["acceptRecipeShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipe-shares/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a shared recipe; the link ends at once.
+         * @description The sharing household sees that the link was declined, not by whom.
+         *     Invalid links answer 410 `recipe-share-invalid`.
+         */
+        post: operations["declineRecipeShare"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3221,12 +3244,16 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
-            /** Format: date-time */
-            revokedAt?: string;
-            /** @description How often a copy was saved; never by whom. */
-            acceptedCount: number;
-            /** @description Neither expired nor revoked. */
-            active: boolean;
+            /**
+             * @description Links are single use; never says who accepted or declined.
+             * @enum {string}
+             */
+            status: "open" | "accepted" | "declined" | "revoked" | "expired";
+            /**
+             * Format: date-time
+             * @description When it was accepted, declined or revoked.
+             */
+            closedAt?: string;
         };
         RecipeShareList: {
             items: components["schemas"]["RecipeShare"][];
@@ -6724,6 +6751,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecipeShareAccepted"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    declineRecipeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeShareToken"];
+            };
+        };
+        responses: {
+            /** @description Declined. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

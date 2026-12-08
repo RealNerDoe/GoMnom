@@ -199,16 +199,16 @@ async function revoke(s: RecipeShare): Promise<void> {
           <span class="list-title">
             {{ t('share.entry', { version: s.version, name: s.createdBy }) }}
             <span
-              v-if="!s.active"
               class="badge"
-            >{{ s.revokedAt ? t('share.revoked') : t('share.expired') }}</span>
+              :data-status="s.status"
+            >{{ t(`share.status.${s.status}`) }}</span>
           </span>
           <span class="list-sub">
-            {{ t('share.accepted', s.acceptedCount) }} · {{ t('share.until', { time: d(new Date(s.expiresAt), 'short') }) }}
+            {{ s.closedAt ? t('share.closed', { time: d(new Date(s.closedAt), 'short') }) : t('share.until', { time: d(new Date(s.expiresAt), 'short') }) }}
           </span>
         </div>
         <div
-          v-if="s.active"
+          v-if="s.status === 'open'"
           class="list-end"
         >
           <button

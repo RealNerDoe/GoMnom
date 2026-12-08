@@ -1,15 +1,17 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Saving a copy of a recipe another household shared (ADR 0015). -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, type RecipeSharePreview } from '@/api/client'
+import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { formatAmount } from '@/lib/amount'
 import { useSessionStore } from '@/stores/session'
 
 const { t, d, locale } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const errorText = useErrorText()
@@ -35,8 +37,8 @@ function forgetToken(): void {
   history.replaceState(null, '', location.pathname)
 }
 
-const token = readToken()
-const state = ref<'loading' | 'signin' | 'invalid' | 'ready'>('loading')
+let token = ''
+const state = ref<'loading' | 'signin' | 'invalid' | 'ready' | 'declined'>('loading')
 const preview = ref<RecipeSharePreview | null>(null)
 const target = ref('')
 const error = ref('')
@@ -44,7 +46,12 @@ const busy = ref(false)
 
 const usable = computed(() => (preview.value?.targets ?? []).filter((x) => !x.own && !x.existingCopyId))
 
-onMounted(async () => {
+/** Loads the link in the address bar; a new fragment loads a new link. */
+async function load(): Promise<void> {
+  token = readToken()
+  preview.value = null
+  error.value = ''
+  state.value = 'loading'
   if (!token) {
     state.value = 'invalid'
     return
@@ -62,6 +69,11 @@ onMounted(async () => {
     if (e instanceof ApiError && e.status === 429) error.value = t('login.rateLimited', { seconds: e.retryAfter ?? 60 })
     state.value = 'invalid'
   }
+}
+onMounted(load)
+// Opening another link in the same tab only changes the fragment.
+watch(() => route.hash, (hash) => {
+  if (hash) void load()
 })
 
 async function save(): Promise<void> {
@@ -74,6 +86,22 @@ async function save(): Promise<void> {
     await router.replace({ name: 'recipe', params: { id: res.recipeId } })
   } catch (e) {
     error.value = e instanceof ApiError && e.slug === 'already-copied' ? t('share.alreadyCopied') : errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function decline(): Promise<void> {
+  if (!(await confirmDialog(t('share.declineConfirm'), { confirmLabel: t('share.decline'), danger: true }))) return
+  busy.value = true
+  error.value = ''
+  try {
+    await call(api.POST('/recipe-shares/decline', { body: { token } }))
+    forgetToken()
+    preview.value = null
+    state.value = 'declined'
+  } catch (e) {
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -121,6 +149,15 @@ function amountText(amount: string | undefined, unit: string): string {
         {{ t('login.submit') }}
       </RouterLink>
     </template>
+
+    <p
+      v-else-if="state === 'declined'"
+      class="alert success"
+      role="status"
+      data-testid="share-declined"
+    >
+      {{ t('share.declined') }}
+    </p>
 
     <template v-else-if="state === 'invalid'">
       <p
@@ -227,13 +264,24 @@ function amountText(amount: string | undefined, unit: string): string {
         >
           {{ error }}
         </p>
-        <button
-          type="submit"
-          data-testid="save-shared"
-          :disabled="busy || !target"
-        >
-          {{ t('share.save') }}
-        </button>
+        <div class="actions">
+          <button
+            type="submit"
+            data-testid="save-shared"
+            :disabled="busy || !target"
+          >
+            {{ t('share.save') }}
+          </button>
+          <button
+            type="button"
+            class="ghost"
+            data-testid="decline-shared"
+            :disabled="busy"
+            @click="decline"
+          >
+            {{ t('share.decline') }}
+          </button>
+        </div>
       </form>
     </template>
   </section>
