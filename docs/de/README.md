@@ -304,3 +304,6 @@ docs/                Dokumentation (en/de), ADRs
 | [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren         |
 | [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                   |
 | [0013](adr/0013-remote-mcp-endpoint.md)                   | MCP-Endpunkt über HTTPS                          |
+| [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port               |
+| [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                     |
+| [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                            |
