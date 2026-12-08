@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.22.0
+  version: 0.23.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -1716,6 +1716,123 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Recipe"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/shares:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    get:
+      operationId: listRecipeShares
+      tags: [recipes]
+      summary: Invitations to copy this recipe (owners and admins, ADR 0015).
+      description: |
+        Open ones and those that ended in the last 30 days. Only the number of
+        acceptances is shown, never who accepted. Members get 403.
+      responses:
+        "200":
+          description: Invitations, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeShareList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createRecipeShare
+      tags: [recipes]
+      summary: Share the current version with other households (owners and admins).
+      description: |
+        Creates a reusable invitation for exactly the current version. Anyone
+        with the link and an account on this instance can see the recipe and
+        save an independent copy in one of their households. The token is
+        returned once; the link has it in the URL fragment. Rate limited per
+        person (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeShareCreate"
+      responses:
+        "201":
+          description: Invitation created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeShareCreated"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/shares/{shareId}:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+      - name: shareId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: revokeRecipeShare
+      tags: [recipes]
+      summary: Revoke an invitation (its creator, owners and admins).
+      description: Copies already saved stay.
+      responses:
+        "204":
+          description: Revoked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /recipe-shares/preview:
+    post:
+      operationId: previewRecipeShare
+      tags: [recipes]
+      summary: Show a shared recipe before saving a copy (signed in).
+      description: |
+        The token is sent in the body, never in the URL. Unknown, revoked or
+        expired tokens, and recipes deleted since, answer 410
+        `recipe-share-invalid`; wrong tokens are rate limited per person.
+        Ingredients of the sharing household's own catalog come without ID.
+        `targets` lists the caller's households and whether a copy is
+        already there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeShareToken"
+      responses:
+        "200":
+          description: Shared recipe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeSharePreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /recipe-shares/accept:
+    post:
+      operationId: acceptRecipeShare
+      tags: [recipes]
+      summary: Save an independent copy in one of my households.
+      description: |
+        The copy starts at version 1 with origin `shared`. Ingredients of the
+        sharing household's own catalog are matched by name in the target
+        household or become unmapped lines. 409 `already-copied` if the target
+        already has a copy of this version, 409 `conflict` for the sharing
+        household itself, 404 for households the caller is not a member of.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeShareAccept"
+      responses:
+        "201":
+          description: Copy saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeShareAccepted"
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/recipes/{recipeId}/favorite:
@@ -4365,6 +4482,126 @@ components:
         expiresAt:
           type: string
           format: date-time
+    RecipeShare:
+      type: object
+      required: [id, version, includeSource, createdBy, createdAt, expiresAt, acceptedCount, active]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          description: The recipe version that is shared.
+        includeSource:
+          type: boolean
+        createdBy:
+          type: string
+          description: Display name of the person who shared it.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        acceptedCount:
+          type: integer
+          description: How often a copy was saved; never by whom.
+        active:
+          type: boolean
+          description: Neither expired nor revoked.
+    RecipeShareList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeShare"
+    RecipeShareCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 30
+          description: Default 14.
+        includeSource:
+          type: boolean
+          description: Include the source URL of an imported recipe (default true).
+    RecipeShareCreated:
+      type: object
+      required: [share, token, url]
+      properties:
+        share:
+          $ref: "#/components/schemas/RecipeShare"
+        token:
+          type: string
+          examples: ["gms_3q2…"]
+        url:
+          type: string
+          description: Link to pass on; the token is in the fragment, so it never reaches server logs.
+    RecipeShareToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+    RecipeShareTarget:
+      type: object
+      required: [householdId, name, own]
+      properties:
+        householdId:
+          type: string
+        name:
+          type: string
+        own:
+          type: boolean
+          description: The household that shares the recipe.
+        existingCopyId:
+          type: string
+          description: A copy of this version already saved there.
+    RecipeSharePreview:
+      type: object
+      required: [sharedBy, expiresAt, content, derived, targets]
+      properties:
+        sharedBy:
+          type: string
+          description: Name of the sharing household.
+        expiresAt:
+          type: string
+          format: date-time
+        content:
+          $ref: "#/components/schemas/RecipeContent"
+        derived:
+          $ref: "#/components/schemas/RecipeDerived"
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecipeShareTarget"
+    RecipeShareAccept:
+      type: object
+      additionalProperties: false
+      required: [token, householdId]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+        householdId:
+          type: string
+          maxLength: 64
+    RecipeShareAccepted:
+      type: object
+      required: [householdId, recipeId]
+      properties:
+        householdId:
+          type: string
+        recipeId:
+          type: string
     InvitationToken:
       type: object
       additionalProperties: false
@@ -5039,9 +5276,12 @@ components:
           format: date-time
         origin:
           type: string
-          enum: [manual, seed, import, url, agent]
+          enum: [manual, seed, import, url, agent, shared]
         sourceUrl:
           type: string
+        sharedBy:
+          type: string
+          description: For copies shared by another household (origin `shared`), its name when the copy was saved.
         favorite:
           type: boolean
           description: The caller's favorite; always false for service accounts.

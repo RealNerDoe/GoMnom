@@ -1167,6 +1167,7 @@ const (
 	RecipeOriginImport RecipeOrigin = "import"
 	RecipeOriginManual RecipeOrigin = "manual"
 	RecipeOriginSeed   RecipeOrigin = "seed"
+	RecipeOriginShared RecipeOrigin = "shared"
 	RecipeOriginUrl    RecipeOrigin = "url"
 )
 
@@ -1180,6 +1181,8 @@ func (e RecipeOrigin) Valid() bool {
 	case RecipeOriginManual:
 		return true
 	case RecipeOriginSeed:
+		return true
+	case RecipeOriginShared:
 		return true
 	case RecipeOriginUrl:
 		return true
@@ -3199,9 +3202,12 @@ type Recipe struct {
 	Origin   RecipeOrigin `json:"origin"`
 
 	// ScaledFrom Servings as written, when the amounts were scaled.
-	ScaledFrom *int      `json:"scaledFrom,omitempty"`
-	SourceUrl  *string   `json:"sourceUrl,omitempty"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	ScaledFrom *int `json:"scaledFrom,omitempty"`
+
+	// SharedBy For copies shared by another household (origin `shared`), its name when the copy was saved.
+	SharedBy  *string   `json:"sharedBy,omitempty"`
+	SourceUrl *string   `json:"sourceUrl,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Version The version shown (equals currentVersion unless an older one was requested).
 	Version          int       `json:"version"`
@@ -3332,6 +3338,92 @@ type RecipeLine struct {
 	// convert via the ingredient's package sizes), pinch and to_taste
 	// (no shopping amount).
 	Unit Unit `json:"unit"`
+}
+
+// RecipeShare defines model for RecipeShare.
+type RecipeShare struct {
+	// AcceptedCount How often a copy was saved; never by whom.
+	AcceptedCount int `json:"acceptedCount"`
+
+	// Active Neither expired nor revoked.
+	Active    bool      `json:"active"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy Display name of the person who shared it.
+	CreatedBy     string     `json:"createdBy"`
+	ExpiresAt     time.Time  `json:"expiresAt"`
+	Id            string     `json:"id"`
+	IncludeSource bool       `json:"includeSource"`
+	RevokedAt     *time.Time `json:"revokedAt,omitempty"`
+
+	// Version The recipe version that is shared.
+	Version int `json:"version"`
+}
+
+// RecipeShareAccept defines model for RecipeShareAccept.
+type RecipeShareAccept struct {
+	HouseholdId string `json:"householdId"`
+	Token       string `json:"token"`
+}
+
+// RecipeShareAccepted defines model for RecipeShareAccepted.
+type RecipeShareAccepted struct {
+	HouseholdId string `json:"householdId"`
+	RecipeId    string `json:"recipeId"`
+}
+
+// RecipeShareCreate defines model for RecipeShareCreate.
+type RecipeShareCreate struct {
+	// ExpiresInDays Default 14.
+	ExpiresInDays *int `json:"expiresInDays,omitempty"`
+
+	// IncludeSource Include the source URL of an imported recipe (default true).
+	IncludeSource *bool `json:"includeSource,omitempty"`
+}
+
+// RecipeShareCreated defines model for RecipeShareCreated.
+type RecipeShareCreated struct {
+	Share RecipeShare `json:"share"`
+
+	// Token Examples: gms_3q2…
+	Token string `json:"token"`
+
+	// Url Link to pass on; the token is in the fragment, so it never reaches server logs.
+	Url string `json:"url"`
+}
+
+// RecipeShareList defines model for RecipeShareList.
+type RecipeShareList struct {
+	Items []RecipeShare `json:"items"`
+}
+
+// RecipeSharePreview defines model for RecipeSharePreview.
+type RecipeSharePreview struct {
+	Content RecipeContent `json:"content"`
+
+	// Derived Computed from today's catalog when the recipe is read.
+	Derived   RecipeDerived `json:"derived"`
+	ExpiresAt time.Time     `json:"expiresAt"`
+
+	// SharedBy Name of the sharing household.
+	SharedBy string              `json:"sharedBy"`
+	Targets  []RecipeShareTarget `json:"targets"`
+}
+
+// RecipeShareTarget defines model for RecipeShareTarget.
+type RecipeShareTarget struct {
+	// ExistingCopyId A copy of this version already saved there.
+	ExistingCopyId *string `json:"existingCopyId,omitempty"`
+	HouseholdId    string  `json:"householdId"`
+	Name           string  `json:"name"`
+
+	// Own The household that shares the recipe.
+	Own bool `json:"own"`
+}
+
+// RecipeShareToken defines model for RecipeShareToken.
+type RecipeShareToken struct {
+	Token string `json:"token"`
 }
 
 // RecipeSource defines model for RecipeSource.
@@ -4275,6 +4367,9 @@ type UpdateRecipeJSONRequestBody = RecipeWrite
 // SetRecurrenceJSONRequestBody defines body for SetRecurrence for application/json ContentType.
 type SetRecurrenceJSONRequestBody = Recurrence
 
+// CreateRecipeShareJSONRequestBody defines body for CreateRecipeShare for application/json ContentType.
+type CreateRecipeShareJSONRequestBody = RecipeShareCreate
+
 // SetRecommendationSettingsJSONRequestBody defines body for SetRecommendationSettings for application/json ContentType.
 type SetRecommendationSettingsJSONRequestBody = RecommendationSettingsUpdate
 
@@ -4334,6 +4429,12 @@ type ConfirmTOTPJSONRequestBody = TOTPCode
 
 // ApproveOAuthRequestJSONRequestBody defines body for ApproveOAuthRequest for application/json ContentType.
 type ApproveOAuthRequestJSONRequestBody = OAuthApproval
+
+// AcceptRecipeShareJSONRequestBody defines body for AcceptRecipeShare for application/json ContentType.
+type AcceptRecipeShareJSONRequestBody = RecipeShareAccept
+
+// PreviewRecipeShareJSONRequestBody defines body for PreviewRecipeShare for application/json ContentType.
+type PreviewRecipeShareJSONRequestBody = RecipeShareToken
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -4643,6 +4744,15 @@ type ServerInterface interface {
 	// SetRecurrence Suggest this recipe again every N weeks.
 	// (PUT /households/{householdId}/recipes/{recipeId}/recurrence)
 	SetRecurrence(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
+	// ListRecipeShares Invitations to copy this recipe (owners and admins, ADR 0015).
+	// (GET /households/{householdId}/recipes/{recipeId}/shares)
+	ListRecipeShares(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
+	// CreateRecipeShare Share the current version with other households (owners and admins).
+	// (POST /households/{householdId}/recipes/{recipeId}/shares)
+	CreateRecipeShare(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
+	// RevokeRecipeShare Revoke an invitation (its creator, owners and admins).
+	// (DELETE /households/{householdId}/recipes/{recipeId}/shares/{shareId})
+	RevokeRecipeShare(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId, shareId string)
 	// ListRecipeVersions Version history, newest first.
 	// (GET /households/{householdId}/recipes/{recipeId}/versions)
 	ListRecipeVersions(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
@@ -4805,6 +4915,12 @@ type ServerInterface interface {
 	// GetOpenAPISpec This API description.
 	// (GET /openapi.yaml)
 	GetOpenAPISpec(w http.ResponseWriter, r *http.Request)
+	// AcceptRecipeShare Save an independent copy in one of my households.
+	// (POST /recipe-shares/accept)
+	AcceptRecipeShare(w http.ResponseWriter, r *http.Request)
+	// PreviewRecipeShare Show a shared recipe before saving a copy (signed in).
+	// (POST /recipe-shares/preview)
+	PreviewRecipeShare(w http.ResponseWriter, r *http.Request)
 	// GetServiceAccountSelf The service account behind the bearer token (for agents).
 	// (GET /service-accounts/me)
 	GetServiceAccountSelf(w http.ResponseWriter, r *http.Request)
@@ -8272,6 +8388,120 @@ func (siw *ServerInterfaceWrapper) SetRecurrence(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListRecipeShares operation middleware
+func (siw *ServerInterfaceWrapper) ListRecipeShares(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recipeId" -------------
+	var recipeId RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recipeId", r.PathValue("recipeId"), &recipeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recipeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecipeShares(w, r, householdId, recipeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRecipeShare operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecipeShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recipeId" -------------
+	var recipeId RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recipeId", r.PathValue("recipeId"), &recipeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recipeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRecipeShare(w, r, householdId, recipeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeRecipeShare operation middleware
+func (siw *ServerInterfaceWrapper) RevokeRecipeShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recipeId" -------------
+	var recipeId RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recipeId", r.PathValue("recipeId"), &recipeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recipeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "shareId" -------------
+	var shareId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shareId", r.PathValue("shareId"), &shareId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shareId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeRecipeShare(w, r, householdId, recipeId, shareId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRecipeVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListRecipeVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -9516,6 +9746,34 @@ func (siw *ServerInterfaceWrapper) GetOpenAPISpec(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// AcceptRecipeShare operation middleware
+func (siw *ServerInterfaceWrapper) AcceptRecipeShare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptRecipeShare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRecipeShare operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRecipeShare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRecipeShare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetServiceAccountSelf operation middleware
 func (siw *ServerInterfaceWrapper) GetServiceAccountSelf(w http.ResponseWriter, r *http.Request) {
 
@@ -9745,6 +10003,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}", wrapper.UpdateRecipe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/versions", wrapper.ListRecipeVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/versions/{version}", wrapper.GetRecipeVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/shares", wrapper.ListRecipeShares)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/shares", wrapper.CreateRecipeShare)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/shares/{shareId}", wrapper.RevokeRecipeShare)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recipe-shares/preview", wrapper.PreviewRecipeShare)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recipe-shares/accept", wrapper.AcceptRecipeShare)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/favorite", wrapper.RemoveFavorite)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/favorite", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/recurrence", wrapper.DeleteRecurrence)
@@ -15198,6 +15461,152 @@ func (response SetRecurrencedefaultApplicationProblemPlusJSONResponse) VisitSetR
 	return err
 }
 
+type ListRecipeSharesRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	RecipeId    RecipeId    `json:"recipeId"`
+}
+
+type ListRecipeSharesResponseObject interface {
+	VisitListRecipeSharesResponse(w http.ResponseWriter) error
+}
+
+type ListRecipeShares200JSONResponse RecipeShareList
+
+func (response ListRecipeShares200JSONResponse) VisitListRecipeSharesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipeSharesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListRecipeSharesdefaultApplicationProblemPlusJSONResponse) VisitListRecipeSharesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipeShareRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	RecipeId    RecipeId    `json:"recipeId"`
+	Body        *CreateRecipeShareJSONRequestBody
+}
+
+type CreateRecipeShareResponseObject interface {
+	VisitCreateRecipeShareResponse(w http.ResponseWriter) error
+}
+
+type CreateRecipeShare201JSONResponse RecipeShareCreated
+
+func (response CreateRecipeShare201JSONResponse) VisitCreateRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipeSharedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateRecipeSharedefaultApplicationProblemPlusJSONResponse) VisitCreateRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeRecipeShareRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	RecipeId    RecipeId    `json:"recipeId"`
+	ShareId     string      `json:"shareId"`
+}
+
+type RevokeRecipeShareResponseObject interface {
+	VisitRevokeRecipeShareResponse(w http.ResponseWriter) error
+}
+
+type RevokeRecipeShare204Response struct {
+}
+
+func (response RevokeRecipeShare204Response) VisitRevokeRecipeShareResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeRecipeSharedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeRecipeSharedefaultApplicationProblemPlusJSONResponse) VisitRevokeRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRecipeVersionsRequestObject struct {
 	HouseholdId HouseholdId `json:"householdId"`
 	RecipeId    RecipeId    `json:"recipeId"`
@@ -17862,6 +18271,104 @@ func (response GetOpenAPISpecdefaultApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type AcceptRecipeShareRequestObject struct {
+	Body *AcceptRecipeShareJSONRequestBody
+}
+
+type AcceptRecipeShareResponseObject interface {
+	VisitAcceptRecipeShareResponse(w http.ResponseWriter) error
+}
+
+type AcceptRecipeShare201JSONResponse RecipeShareAccepted
+
+func (response AcceptRecipeShare201JSONResponse) VisitAcceptRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipeSharedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AcceptRecipeSharedefaultApplicationProblemPlusJSONResponse) VisitAcceptRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRecipeShareRequestObject struct {
+	Body *PreviewRecipeShareJSONRequestBody
+}
+
+type PreviewRecipeShareResponseObject interface {
+	VisitPreviewRecipeShareResponse(w http.ResponseWriter) error
+}
+
+type PreviewRecipeShare200JSONResponse RecipeSharePreview
+
+func (response PreviewRecipeShare200JSONResponse) VisitPreviewRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewRecipeSharedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PreviewRecipeSharedefaultApplicationProblemPlusJSONResponse) VisitPreviewRecipeShareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetServiceAccountSelfRequestObject struct {
 }
 
@@ -18282,6 +18789,15 @@ type StrictServerInterface interface {
 	// SetRecurrence Suggest this recipe again every N weeks.
 	// (PUT /households/{householdId}/recipes/{recipeId}/recurrence)
 	SetRecurrence(ctx context.Context, request SetRecurrenceRequestObject) (SetRecurrenceResponseObject, error)
+	// ListRecipeShares Invitations to copy this recipe (owners and admins, ADR 0015).
+	// (GET /households/{householdId}/recipes/{recipeId}/shares)
+	ListRecipeShares(ctx context.Context, request ListRecipeSharesRequestObject) (ListRecipeSharesResponseObject, error)
+	// CreateRecipeShare Share the current version with other households (owners and admins).
+	// (POST /households/{householdId}/recipes/{recipeId}/shares)
+	CreateRecipeShare(ctx context.Context, request CreateRecipeShareRequestObject) (CreateRecipeShareResponseObject, error)
+	// RevokeRecipeShare Revoke an invitation (its creator, owners and admins).
+	// (DELETE /households/{householdId}/recipes/{recipeId}/shares/{shareId})
+	RevokeRecipeShare(ctx context.Context, request RevokeRecipeShareRequestObject) (RevokeRecipeShareResponseObject, error)
 	// ListRecipeVersions Version history, newest first.
 	// (GET /households/{householdId}/recipes/{recipeId}/versions)
 	ListRecipeVersions(ctx context.Context, request ListRecipeVersionsRequestObject) (ListRecipeVersionsResponseObject, error)
@@ -18444,6 +18960,12 @@ type StrictServerInterface interface {
 	// GetOpenAPISpec This API description.
 	// (GET /openapi.yaml)
 	GetOpenAPISpec(ctx context.Context, request GetOpenAPISpecRequestObject) (GetOpenAPISpecResponseObject, error)
+	// AcceptRecipeShare Save an independent copy in one of my households.
+	// (POST /recipe-shares/accept)
+	AcceptRecipeShare(ctx context.Context, request AcceptRecipeShareRequestObject) (AcceptRecipeShareResponseObject, error)
+	// PreviewRecipeShare Show a shared recipe before saving a copy (signed in).
+	// (POST /recipe-shares/preview)
+	PreviewRecipeShare(ctx context.Context, request PreviewRecipeShareRequestObject) (PreviewRecipeShareResponseObject, error)
 	// GetServiceAccountSelf The service account behind the bearer token (for agents).
 	// (GET /service-accounts/me)
 	GetServiceAccountSelf(ctx context.Context, request GetServiceAccountSelfRequestObject) (GetServiceAccountSelfResponseObject, error)
@@ -21465,6 +21987,95 @@ func (sh *strictHandler) SetRecurrence(w http.ResponseWriter, r *http.Request, h
 	}
 }
 
+// ListRecipeShares operation middleware
+func (sh *strictHandler) ListRecipeShares(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId) {
+	var request ListRecipeSharesRequestObject
+
+	request.HouseholdId = householdId
+	request.RecipeId = recipeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRecipeShares(ctx, request.(ListRecipeSharesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecipeShares")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecipeSharesResponseObject); ok {
+		if err := validResponse.VisitListRecipeSharesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRecipeShare operation middleware
+func (sh *strictHandler) CreateRecipeShare(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId) {
+	var request CreateRecipeShareRequestObject
+
+	request.HouseholdId = householdId
+	request.RecipeId = recipeId
+
+	var body CreateRecipeShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRecipeShare(ctx, request.(CreateRecipeShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRecipeShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRecipeShareResponseObject); ok {
+		if err := validResponse.VisitCreateRecipeShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeRecipeShare operation middleware
+func (sh *strictHandler) RevokeRecipeShare(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId, shareId string) {
+	var request RevokeRecipeShareRequestObject
+
+	request.HouseholdId = householdId
+	request.RecipeId = recipeId
+	request.ShareId = shareId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeRecipeShare(ctx, request.(RevokeRecipeShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeRecipeShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeRecipeShareResponseObject); ok {
+		if err := validResponse.VisitRevokeRecipeShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRecipeVersions operation middleware
 func (sh *strictHandler) ListRecipeVersions(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId) {
 	var request ListRecipeVersionsRequestObject
@@ -22960,6 +23571,68 @@ func (sh *strictHandler) GetOpenAPISpec(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetOpenAPISpecResponseObject); ok {
 		if err := validResponse.VisitGetOpenAPISpecResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptRecipeShare operation middleware
+func (sh *strictHandler) AcceptRecipeShare(w http.ResponseWriter, r *http.Request) {
+	var request AcceptRecipeShareRequestObject
+
+	var body AcceptRecipeShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptRecipeShare(ctx, request.(AcceptRecipeShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptRecipeShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptRecipeShareResponseObject); ok {
+		if err := validResponse.VisitAcceptRecipeShareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewRecipeShare operation middleware
+func (sh *strictHandler) PreviewRecipeShare(w http.ResponseWriter, r *http.Request) {
+	var request PreviewRecipeShareRequestObject
+
+	var body PreviewRecipeShareJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewRecipeShare(ctx, request.(PreviewRecipeShareRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewRecipeShare")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewRecipeShareResponseObject); ok {
+		if err := validResponse.VisitPreviewRecipeShareResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

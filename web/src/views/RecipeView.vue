@@ -10,6 +10,7 @@ import { useErrorText } from '@/composables/errors'
 import { formatAmount, formatCents } from '@/lib/amount'
 import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
+import RecipeShareSection from '@/components/RecipeShareSection.vue'
 
 const { t, d, locale } = useI18n()
 const route = useRoute()
@@ -254,6 +255,13 @@ function amountText(amount: string | undefined, unit: string): string {
       <div>
         <h1>{{ recipe.content.title }}</h1>
         <p>{{ t('recipes.time', { active: recipe.content.activeMinutes, total: recipe.content.totalMinutes }) }}</p>
+        <p
+          v-if="recipe.sharedBy"
+          class="hint"
+          data-testid="shared-by"
+        >
+          {{ t('share.sharedBy', { name: recipe.sharedBy }) }}
+        </p>
       </div>
       <div
         v-if="!versionParam"
@@ -647,5 +655,12 @@ function amountText(amount: string | undefined, unit: string): string {
         </button>
       </div>
     </section>
+    <!-- Sharing follows the export right (ADR 0015): owners and admins. -->
+    <RecipeShareSection
+      v-if="!versionParam && canDelete && session.current"
+      :household-id="session.current.id"
+      :recipe-id="recipe.id"
+      :has-source="!!(recipe.content.source?.url || recipe.content.source?.name)"
+    />
   </article>
 </template>

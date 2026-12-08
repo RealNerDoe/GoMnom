@@ -1314,6 +1314,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/recipes/{recipeId}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Invitations to copy this recipe (owners and admins, ADR 0015).
+         * @description Open ones and those that ended in the last 30 days. Only the number of
+         *     acceptances is shown, never who accepted. Members get 403.
+         */
+        get: operations["listRecipeShares"];
+        put?: never;
+        /**
+         * Share the current version with other households (owners and admins).
+         * @description Creates a reusable invitation for exactly the current version. Anyone
+         *     with the link and an account on this instance can see the recipe and
+         *     save an independent copy in one of their households. The token is
+         *     returned once; the link has it in the URL fragment. Rate limited per
+         *     person (429).
+         */
+        post: operations["createRecipeShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/recipes/{recipeId}/shares/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an invitation (its creator, owners and admins).
+         * @description Copies already saved stay.
+         */
+        delete: operations["revokeRecipeShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipe-shares/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show a shared recipe before saving a copy (signed in).
+         * @description The token is sent in the body, never in the URL. Unknown, revoked or
+         *     expired tokens, and recipes deleted since, answer 410
+         *     `recipe-share-invalid`; wrong tokens are rate limited per person.
+         *     Ingredients of the sharing household's own catalog come without ID.
+         *     `targets` lists the caller's households and whether a copy is
+         *     already there.
+         */
+        post: operations["previewRecipeShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipe-shares/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an independent copy in one of my households.
+         * @description The copy starts at version 1 with origin `shared`. Ingredients of the
+         *     sharing household's own catalog are matched by name in the target
+         *     household or become unmapped lines. 409 `already-copied` if the target
+         *     already has a copy of this version, 409 `conflict` for the sharing
+         *     household itself, 404 for households the caller is not a member of.
+         */
+        post: operations["acceptRecipeShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/recipes/{recipeId}/favorite": {
         parameters: {
             query?: never;
@@ -3105,6 +3210,68 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        RecipeShare: {
+            id: string;
+            /** @description The recipe version that is shared. */
+            version: number;
+            includeSource: boolean;
+            /** @description Display name of the person who shared it. */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            /** @description How often a copy was saved; never by whom. */
+            acceptedCount: number;
+            /** @description Neither expired nor revoked. */
+            active: boolean;
+        };
+        RecipeShareList: {
+            items: components["schemas"]["RecipeShare"][];
+        };
+        RecipeShareCreate: {
+            /** @description Default 14. */
+            expiresInDays?: number;
+            /** @description Include the source URL of an imported recipe (default true). */
+            includeSource?: boolean;
+        };
+        RecipeShareCreated: {
+            share: components["schemas"]["RecipeShare"];
+            /** @example gms_3q2… */
+            token: string;
+            /** @description Link to pass on; the token is in the fragment, so it never reaches server logs. */
+            url: string;
+        };
+        RecipeShareToken: {
+            token: string;
+        };
+        RecipeShareTarget: {
+            householdId: string;
+            name: string;
+            /** @description The household that shares the recipe. */
+            own: boolean;
+            /** @description A copy of this version already saved there. */
+            existingCopyId?: string;
+        };
+        RecipeSharePreview: {
+            /** @description Name of the sharing household. */
+            sharedBy: string;
+            /** Format: date-time */
+            expiresAt: string;
+            content: components["schemas"]["RecipeContent"];
+            derived: components["schemas"]["RecipeDerived"];
+            targets: components["schemas"]["RecipeShareTarget"][];
+        };
+        RecipeShareAccept: {
+            token: string;
+            householdId: string;
+        };
+        RecipeShareAccepted: {
+            householdId: string;
+            recipeId: string;
+        };
         InvitationToken: {
             token: string;
         };
@@ -3435,8 +3602,10 @@ export interface components {
             /** Format: date-time */
             versionCreatedAt: string;
             /** @enum {string} */
-            origin: "manual" | "seed" | "import" | "url" | "agent";
+            origin: "manual" | "seed" | "import" | "url" | "agent" | "shared";
             sourceUrl?: string;
+            /** @description For copies shared by another household (origin `shared`), its name when the copy was saved. */
+            sharedBy?: string;
             /** @description The caller's favorite; always false for service accounts. */
             favorite: boolean;
             /** @description Recurring favorite rule, if set. */
@@ -6429,6 +6598,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Recipe"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRecipeShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeShareList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRecipeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeShareCreate"];
+            };
+        };
+        responses: {
+            /** @description Invitation created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeShareCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeRecipeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewRecipeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeShareToken"];
+            };
+        };
+        responses: {
+            /** @description Shared recipe. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeSharePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    acceptRecipeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeShareAccept"];
+            };
+        };
+        responses: {
+            /** @description Copy saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeShareAccepted"];
                 };
             };
             default: components["responses"]["Problem"];

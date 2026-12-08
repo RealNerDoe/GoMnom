@@ -33,6 +33,11 @@ type Recipe struct {
 	CreatedBy      string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	// Shared copies (ADR 0015): the original, which the copy's household
+	// cannot resolve, and the sharing household's name when saved.
+	CopiedFromRecipe  string
+	CopiedFromVersion int
+	SharedBy          string
 	// Per viewer and per household extras, filled by the read functions.
 	Tags       []string
 	Favorite   bool
@@ -73,10 +78,12 @@ func SortKey(title string) string {
 // separately in the same transaction.
 func InsertRecipe(ctx context.Context, q Querier, r Recipe) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO recipes (id, household_id, current_version, title, sort_key, origin, source_url,
-			total_minutes, active_minutes, servings, batch_suitable, unmapped, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)`,
+			total_minutes, active_minutes, servings, batch_suitable, unmapped, created_by, created_at, updated_at,
+			copied_from_recipe, copied_from_version, shared_by)
+		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, 0), NULLIF(?, ''))`,
 		r.ID, r.HouseholdID, r.CurrentVersion, r.Title, SortKey(r.Title), r.Origin, r.SourceURL,
-		r.TotalMinutes, r.ActiveMinutes, r.Servings, boolInt(r.BatchSuitable), r.Unmapped, r.CreatedBy, ms(r.CreatedAt), ms(r.UpdatedAt))
+		r.TotalMinutes, r.ActiveMinutes, r.Servings, boolInt(r.BatchSuitable), r.Unmapped, r.CreatedBy, ms(r.CreatedAt), ms(r.UpdatedAt),
+		r.CopiedFromRecipe, r.CopiedFromVersion, r.SharedBy)
 	return err
 }
 
@@ -141,7 +148,7 @@ const recipeCols = `r.id, r.household_id, r.current_version, r.title, r.origin, 
 	r.servings, r.batch_suitable, r.unmapped, COALESCE(r.created_by, ''), r.created_at, r.updated_at,
 	(SELECT json_group_array(tag) FROM (SELECT tag FROM recipe_tags t WHERE t.recipe_id = r.id ORDER BY tag)),
 	EXISTS (SELECT 1 FROM recipe_favorites f WHERE f.recipe_id = r.id AND f.user_id = ?),
-	(SELECT every_weeks FROM recipe_recurrences rr WHERE rr.recipe_id = r.id)`
+	(SELECT every_weeks FROM recipe_recurrences rr WHERE rr.recipe_id = r.id), COALESCE(r.shared_by, '')`
 
 func scanRecipe(row interface{ Scan(...any) error }) (Recipe, error) {
 	var r Recipe
@@ -150,7 +157,7 @@ func scanRecipe(row interface{ Scan(...any) error }) (Recipe, error) {
 	var tags string
 	var every sql.NullInt64
 	if err := row.Scan(&r.ID, &r.HouseholdID, &r.CurrentVersion, &r.Title, &r.Origin, &r.SourceURL, &r.TotalMinutes, &r.ActiveMinutes,
-		&r.Servings, &batch, &r.Unmapped, &r.CreatedBy, &c, &u, &tags, &fav, &every); err != nil {
+		&r.Servings, &batch, &r.Unmapped, &r.CreatedBy, &c, &u, &tags, &fav, &every, &r.SharedBy); err != nil {
 		return r, notFound(err)
 	}
 	r.BatchSuitable, r.Favorite, r.CreatedAt, r.UpdatedAt = batch == 1, fav == 1, fromMS(c), fromMS(u)

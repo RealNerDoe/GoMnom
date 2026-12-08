@@ -82,6 +82,7 @@ type Service struct {
 	passwordLimit *auth.Limiter          // password changes per account
 	oauth         oauthRuntime           // remote MCP endpoint (ADR 0013)
 	twoFactor     twoFactorRuntime       // ADR 0016
+	shares        *shareRuntime          // rate limits for recipe sharing (ADR 0015)
 }
 
 // New creates the service. now and logger may be nil.
@@ -97,6 +98,7 @@ func New(db *storage.DB, hasher *auth.Hasher, opts Options, now func() time.Time
 		aiCfg: aiRuntime{mode: config.AIModeDisabled, metrics: ai.NewMetrics(), wake: make(chan struct{}, 1)}}
 	s.quotas = DefaultQuotas
 	s.passwordLimit = auth.NewLimiter(5, 15*time.Minute, s.now)
+	s.shares = newShareRuntime(s.now)
 	s.notifyCfg = notifyRuntime{wake: make(chan struct{}, 1), testLimit: auth.NewLimiter(5, 10*time.Minute, s.now),
 		verifyLimit: auth.NewLimiter(3, time.Hour, s.now), inviteLimit: auth.NewLimiter(10, time.Hour, s.now)}
 	return s
