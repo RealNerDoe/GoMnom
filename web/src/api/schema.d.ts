@@ -52,8 +52,61 @@ export interface paths {
          * @description Sets the session cookie. Wrong e-mail and wrong password are not
          *     distinguished. Attempts are rate limited per client address and per
          *     account (429 with `Retry-After`).
+         *
+         *     If the account has TOTP set up (ADR 0016), a correct password answers
+         *     401 `second-factor-required` instead, without a cookie. The problem
+         *     carries `secondFactor` with a pending sign-in token (valid for five
+         *     minutes and five attempts) and the factors the account can use;
+         *     finish with `POST /auth/second-factor`.
          */
         post: operations["passwordLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/second-factor/passkey-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a passkey check as the second step after the password.
+         * @description Options for `navigator.credentials.get()`, limited to the passkeys of
+         *     the pending account. Does not count as an attempt. An unknown or
+         *     expired token answers 401 `second-factor-expired`.
+         */
+        post: operations["beginSecondFactorPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a password sign-in with the second factor.
+         * @description Checks a TOTP code, a recovery code (used up) or a passkey assertion
+         *     and sets the session cookie. A wrong factor answers 401
+         *     `second-factor-failed`; after five attempts, or after five minutes,
+         *     the pending sign-in is gone (401 `second-factor-expired`) and the
+         *     password has to be entered again. A TOTP code is never accepted twice.
+         *     Rate limited like the password sign-in.
+         */
+        post: operations["secondFactorLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -197,7 +250,8 @@ export interface paths {
          * @description Adding or removing passkeys and creating recovery codes require a
          *     sign-in within the last ten minutes (403 `reauthentication-required`).
          *     This endpoint refreshes that time with the password; a passkey sign-in
-         *     does the same.
+         *     does the same. With TOTP set up, `code` must be a current code from
+         *     the authenticator app as well (422 on `/code` otherwise).
          */
         post: operations["reauthenticate"];
         delete?: never;
@@ -475,6 +529,52 @@ export interface paths {
         post?: never;
         /** Unlink an identity (recent sign-in required; not the last way to sign in). */
         delete: operations["unlinkIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether an authenticator app (TOTP) is set up. */
+        get: operations["getTOTPStatus"];
+        put?: never;
+        /**
+         * Start setting up an authenticator app (recent sign-in required).
+         * @description Creates a new secret and returns it once, as text, as `otpauth://` URI
+         *     and as QR code (SVG, generated on the server). It becomes active only
+         *     after `POST /me/totp/confirm`; a new call replaces an unconfirmed
+         *     setup. With an active app, 409 `conflict`: remove it first.
+         */
+        post: operations["beginTOTPSetup"];
+        /** Remove the authenticator app (recent sign-in required). */
+        delete: operations["removeTOTP"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate the authenticator app with a first code (recent sign-in required).
+         * @description A wrong code answers 422 on `/code`. If the account has no recovery
+         *     codes yet, ten are created and returned once.
+         */
+        post: operations["confirmTOTP"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2624,6 +2724,7 @@ export interface components {
             errors?: components["schemas"]["FieldError"][];
             /** @description For rejected agent results, how many corrections the lease still allows. */
             remainingCorrections?: number;
+            secondFactor?: components["schemas"]["SecondFactorChallenge"];
         };
         FieldError: {
             /** @description JSON pointer or parameter name. */
@@ -2650,6 +2751,15 @@ export interface components {
         NavTab: "overview" | "vote" | "plan" | "shopping" | "ratings";
         Me: {
             user: components["schemas"]["User"];
+            /** @description An authenticator app is set up; password confirmations then need a code. */
+            totpEnabled: boolean;
+            /**
+             * @description The instance requires a second factor (GOMNOM_REQUIRE_2FA) and this
+             *     account has none. Until it is set up, only reading the own account,
+             *     setting up TOTP and signing out are allowed; everything else answers
+             *     403 `second-factor-setup-required`.
+             */
+            secondFactorSetupRequired: boolean;
             households: components["schemas"]["HouseholdSummary"][];
             /** @description Send as `X-CSRF-Token` with every unsafe request of this session. */
             csrfToken: string;
@@ -2758,6 +2868,57 @@ export interface components {
         };
         Reauthenticate: {
             password: string;
+            /** @description Current TOTP code; required when an authenticator app is set up. */
+            code?: string;
+        };
+        SecondFactorChallenge: {
+            /** @description Pending sign-in; send it to `/auth/second-factor`. Never put it in a URL. */
+            token: string;
+            /** @description Second factors this account can use. */
+            factors: ("totp" | "passkey" | "recovery")[];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PendingLoginToken: {
+            token: string;
+        };
+        SecondFactorLogin: {
+            token: string;
+            /** @enum {string} */
+            method: "totp" | "passkey" | "recovery";
+            /** @description TOTP or recovery code (methods `totp` and `recovery`). */
+            code?: string;
+            /** @description From `/auth/second-factor/passkey-options` (method `passkey`). */
+            ceremonyId?: string;
+            /** @description Result of `PublicKeyCredential.toJSON()` (method `passkey`). */
+            credential?: {
+                [key: string]: unknown;
+            };
+        };
+        TOTPStatus: {
+            enabled: boolean;
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** @description The instance requires a second factor from this account (GOMNOM_REQUIRE_2FA). */
+            required: boolean;
+        };
+        TOTPSetup: {
+            /**
+             * @description Base32 secret for manual entry.
+             * @example JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+             */
+            secret: string;
+            /** @description `otpauth://totp/…` URI. */
+            uri: string;
+            /** @description The URI as QR code, a self-contained SVG document. */
+            qrCodeSvg: string;
+        };
+        TOTPCode: {
+            code: string;
+        };
+        TOTPConfirmed: {
+            /** @description New recovery codes, only if the account had none. Shown once. */
+            recoveryCodes?: string[];
         };
         RecoveryCodeStatus: {
             remaining: number;
@@ -4376,6 +4537,56 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    beginSecondFactorPasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingLoginToken"];
+            };
+        };
+        responses: {
+            /** @description Ceremony started. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnCeremony"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    secondFactorLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorLogin"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getAuthMethods: {
         parameters: {
             query?: never;
@@ -4962,6 +5173,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTOTPStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TOTPStatus"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    beginTOTPSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setup started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TOTPSetup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeTOTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmTOTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TOTPCode"];
+            };
+        };
+        responses: {
+            /** @description Active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TOTPConfirmed"];
+                };
             };
             default: components["responses"]["Problem"];
         };

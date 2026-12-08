@@ -53,6 +53,7 @@ Internally the roles map to these permissions:
 
 - **Family:** both adults owner, children member.
 - **Shared flat or larger group:** one owner, the people who plan with them admin, everyone else member.
-- **Helping someone set up:** create the household, invite the responsible person as owner, then leave it, so you keep no access to their data. In emergencies the operator CLI helps without membership (`gomnom user set-password`, `gomnom user disable`, `gomnom household delete`).
+- **Helping someone set up:** create the household, invite the responsible person as owner, then leave it, so you keep no access to their data. In emergencies the operator CLI helps without membership (`gomnom user set-password`, `gomnom user reset-2fa`, `gomnom user disable`, `gomnom household delete`).
+- **Second factor:** the operator can require an authenticator app for owners and admins or for everyone (`GOMNOM_REQUIRE_2FA`, [ADR 0016](adr/0016-two-factor-authentication.md)). Households cannot set this themselves, because an account can belong to several of them.
 
 [Index](README.md) · [Deutsch](../de/roles.md)

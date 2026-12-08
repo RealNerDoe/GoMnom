@@ -37,7 +37,17 @@ func writeServiceError(logger *slog.Logger) func(http.ResponseWriter, *http.Requ
 		}
 		var rejected *service.JobRejectedError
 		var quota *service.QuotaError
+		var challenge *service.SecondFactorChallenge
 		switch {
+		case errors.As(err, &challenge):
+			p := NewProblem(http.StatusUnauthorized, ProblemSecondFactorRequired, "Enter a code from your authenticator app, use a passkey or a recovery code.")
+			p.SecondFactor = toChallenge(challenge)
+			w.Header().Set("Cache-Control", "no-store")
+			WriteProblem(w, r, p)
+		case errors.Is(err, service.ErrSecondFactorFailed):
+			writeProblem(w, r, http.StatusUnauthorized, ProblemSecondFactorFailed, "")
+		case errors.Is(err, service.ErrSecondFactorExpired):
+			writeProblem(w, r, http.StatusUnauthorized, ProblemSecondFactorExpired, "")
 		case errors.As(err, &quota):
 			writeProblem(w, r, http.StatusConflict, ProblemQuota, quota.Error())
 		case errors.Is(err, service.ErrSignupDisabled):

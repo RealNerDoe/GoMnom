@@ -75,6 +75,9 @@ export type Diet = Schemas['Diet']
 export type NutritionTarget = Schemas['NutritionTarget']
 export type PlanNutrition = Schemas['PlanNutrition']
 export type MacroCheck = Schemas['MacroCheck']
+export type SecondFactorChallenge = Schemas['SecondFactorChallenge']
+export type TOTPStatus = Schemas['TOTPStatus']
+export type TOTPSetup = Schemas['TOTPSetup']
 
 /** Error carrying the RFC 9457 problem returned by the server. */
 export class ApiError extends Error {
@@ -101,6 +104,7 @@ export class ApiError extends Error {
 
 let csrfToken = ''
 let onUnauthenticated: () => void = () => {}
+let onSecondFactorSetupRequired: () => void = () => {}
 
 /** Set by the session store after sign-in and on every /me load. */
 export function setCsrfToken(token: string): void {
@@ -112,6 +116,11 @@ export function setUnauthenticatedHandler(fn: () => void): void {
   onUnauthenticated = fn
 }
 
+/** Called when the instance requires a second factor this account lacks (ADR 0016). */
+export function setSecondFactorSetupHandler(fn: () => void): void {
+  onSecondFactorSetupRequired = fn
+}
+
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 const sessionMiddleware: Middleware = {
@@ -119,10 +128,14 @@ const sessionMiddleware: Middleware = {
     if (UNSAFE.has(request.method) && csrfToken) request.headers.set('X-CSRF-Token', csrfToken)
     return request
   },
-  onResponse({ response, request }) {
+  async onResponse({ response, request }) {
     if (response.status === 401 && csrfToken && !request.url.endsWith('/auth/password-login')) {
       csrfToken = ''
       onUnauthenticated()
+    }
+    if (response.status === 403 && csrfToken) {
+      const problem = (await response.clone().json().catch(() => null)) as Problem | null
+      if (problem?.type === 'urn:gomnom:problem:second-factor-setup-required') onSecondFactorSetupRequired()
     }
     return response
   },

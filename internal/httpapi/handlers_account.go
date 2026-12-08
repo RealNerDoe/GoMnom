@@ -36,7 +36,15 @@ func (s *apiServer) me(ctx context.Context, userID, csrf string) (Me, error) {
 	if err != nil {
 		return Me{}, err
 	}
-	return Me{User: toUser(u), Households: toSummaries(hs), CsrfToken: csrf}, nil
+	totp, err := s.deps.Service.TOTPEnabled(ctx, userID)
+	if err != nil {
+		return Me{}, err
+	}
+	setup, err := s.deps.Service.SecondFactorSetupRequired(ctx, userID)
+	if err != nil {
+		return Me{}, err
+	}
+	return Me{User: toUser(u), Households: toSummaries(hs), CsrfToken: csrf, TotpEnabled: totp, SecondFactorSetupRequired: setup}, nil
 }
 
 func (s *apiServer) PasswordLogin(ctx context.Context, req PasswordLoginRequestObject) (PasswordLoginResponseObject, error) {
@@ -53,6 +61,8 @@ func (s *apiServer) PasswordLogin(ctx context.Context, req PasswordLoginRequestO
 	}
 	ns, err := s.deps.Service.PasswordLogin(ctx, req.Body.Email, req.Body.Password, r.UserAgent())
 	if err != nil {
+		// A second factor still missing keeps the account counter: it is
+		// reset only when the whole sign-in succeeded.
 		if errors.Is(err, service.ErrInvalidCredentials) {
 			s.deps.LoginAccountLimiter.Allow(account)
 		}

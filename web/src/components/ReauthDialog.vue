@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, call } from '@/api/client'
+import { ApiError, api, call } from '@/api/client'
 import { isCancelled, passkeysSupported } from '@/api/webauthn'
 import { finishReauth, reauthOpen } from '@/composables/reauth'
 import { useSessionStore } from '@/stores/session'
@@ -12,6 +12,9 @@ const session = useSessionStore()
 const dialog = ref<HTMLDialogElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const password = ref('')
+const code = ref('')
+// With an authenticator app, the password alone is not enough (ADR 0016).
+const needsCode = computed(() => session.me?.totpEnabled === true)
 const error = ref('')
 const busy = ref(false)
 const canPasskey = passkeysSupported()
@@ -19,6 +22,7 @@ const canPasskey = passkeysSupported()
 watch(reauthOpen, async (open) => {
   if (open) {
     password.value = ''
+    code.value = ''
     error.value = ''
     dialog.value?.showModal()
     await nextTick()
@@ -32,10 +36,13 @@ async function withPassword(): Promise<void> {
   busy.value = true
   error.value = ''
   try {
-    await call(api.POST('/auth/reauthenticate', { body: { password: password.value } }))
+    const body = needsCode.value ? { password: password.value, code: code.value } : { password: password.value }
+    await call(api.POST('/auth/reauthenticate', { body }))
     finishReauth(true)
-  } catch {
-    error.value = t('reauth.failed')
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 429) error.value = t('login.rateLimited', { seconds: e.retryAfter ?? 60 })
+    else if (e instanceof ApiError && e.fields['/code'] && !e.fields['/password']) error.value = t('totp.wrongCode')
+    else error.value = t('reauth.failed')
   } finally {
     busy.value = false
   }
@@ -85,6 +92,20 @@ async function withPasskey(): Promise<void> {
           autocomplete="current-password"
         >
       </div>
+      <div
+        v-if="needsCode"
+        class="field"
+      >
+        <label for="reauth-code">{{ t('totp.code') }}</label>
+        <input
+          id="reauth-code"
+          v-model="code"
+          name="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="8"
+        >
+      </div>
       <p
         v-if="error"
         class="alert error"
@@ -95,7 +116,7 @@ async function withPasskey(): Promise<void> {
       <div class="actions">
         <button
           type="submit"
-          :disabled="busy || !password"
+          :disabled="busy || !password || (needsCode && !code)"
         >
           {{ t('reauth.confirm') }}
         </button>

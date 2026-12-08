@@ -18,7 +18,7 @@ Deadlines run automatically; notifications arrive by push or e-mail.
 
 - The operator creates the first account on the server (`gomnom user create-owner`). Everyone else joins by invitation link.
 - Switch the language at the top right (DE/EN).
-- After the first sign-in, add a **passkey** (fingerprint, face or device PIN) under *Account* in the menu behind your avatar. Create recovery codes there as well.
+- After the first sign-in, add a **passkey** (fingerprint, face or device PIN) under *Account* in the menu behind your avatar. Create recovery codes there as well. If you sign in with a password, you can add an **authenticator app** there too; the password sign-in then also asks for a 6-digit code. Some instances require that for owners and admins.
 
 ## 2. Overview
 

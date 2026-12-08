@@ -61,7 +61,7 @@ location / {
 
 ## Secrets
 
-Every setting also accepts `<KEY>_FILE` with the path of a file **inside the container** that holds the value; a trailing line break is removed. Use it for `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY` and `GOMNOM_VAPID_PRIVATE_KEY`, for example with a Compose secret:
+Every setting also accepts `<KEY>_FILE` with the path of a file **inside the container** that holds the value; a trailing line break is removed. Use it for `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY`, `GOMNOM_VAPID_PRIVATE_KEY` and `GOMNOM_TOTP_KEY`, for example with a Compose secret:
 
 ```yaml
 services:
@@ -76,6 +76,8 @@ secrets:
 ```
 
 Set either the value or `_FILE`: both at once, even an empty `GOMNOM_SMTP_PASSWORD=` in `.env`, stop the start with an error.
+
+`GOMNOM_TOTP_KEY` encrypts the secrets of authenticator apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Without it, GoMnom generates a key on first start and keeps it in the database; then a stolen backup contains both. Create one with `openssl rand -base64 32`, store it as a secret outside the data volume and keep a copy apart from the backups. If the key is lost or changed, the log reports at startup how many setups cannot be read; those people sign in with a passkey or a recovery code (or `gomnom user reset-2fa`) and set up the app again.
 
 ## Raspberry Pi
 
@@ -127,13 +129,14 @@ docker compose pull && docker compose up -d
 
 - Migrations run on start after an automatic backup. Read the release notes before major versions.
 - Downgrades are not supported: the database schema only moves forward. To go back, restore the backup written before the migration with the older image.
-- Push subscriptions survive upgrades as long as the VAPID key stays (it is kept in the database or in `GOMNOM_VAPID_PRIVATE_KEY_FILE`).
+- Push subscriptions survive upgrades as long as the VAPID key stays (it is kept in the database or in `GOMNOM_VAPID_PRIVATE_KEY_FILE`). The same applies to authenticator apps and `GOMNOM_TOTP_KEY`.
 
 ## Hosting for several households
 
 - `GOMNOM_SIGNUP_ENABLED=true` lets people create an account with a household of their own; otherwise accounts come only from invitations and `gomnom user create-owner`.
 - Quotas: `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER`, `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD`, `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD`.
-- Operator CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`.
+- Operator CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`, `gomnom user reset-2fa`.
+- `GOMNOM_REQUIRE_2FA=managers` (or `all`) requires an authenticator app from everyone who manages a household and signs in with a password.
 - Rate limits: 20 sign-ins per minute and address (then one per minute), 5 failed attempts per account; URL imports per household 30 in a row, then one every 10 seconds (`GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL`); limits for test messages and confirmation mails (per member), invitation mails (per member and household) and password changes (5 per 15 minutes and account).
 
 ## Load test

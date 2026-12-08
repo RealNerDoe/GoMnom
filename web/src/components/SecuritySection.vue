@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<!-- Passkeys and recovery codes of the signed-in user. -->
+<!-- Passkeys, authenticator app (ADR 0016) and recovery codes of the signed-in user. -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { ApiError, api, call, type Identity, type Passkey } from '@/api/client'
+import { ApiError, api, call, type Identity, type Passkey, type TOTPSetup, type TOTPStatus } from '@/api/client'
 import { createPasskey, isCancelled, passkeysSupported } from '@/api/webauthn'
 import { useErrorText } from '@/composables/errors'
 import { confirmDialog, promptDialog } from '@/composables/dialog'
 import { withReauth } from '@/composables/reauth'
+import { useSessionStore } from '@/stores/session'
 
 const { t, d } = useI18n()
 const errorText = useErrorText()
@@ -20,6 +21,13 @@ const identities = ref<Identity[]>([])
 const oidcAvailable = ref(false)
 const oidcName = ref('')
 const remaining = ref<number | null>(null)
+const session = useSessionStore()
+const totp = ref<TOTPStatus | null>(null)
+const totpSetup = ref<TOTPSetup | null>(null)
+const totpCode = ref('')
+const totpCodeInput = ref<HTMLInputElement | null>(null)
+const totpError = ref('')
+const qrSource = computed(() => (totpSetup.value ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(totpSetup.value.qrCodeSvg) : ''))
 const codes = ref<string[]>([])
 const message = ref('')
 const error = ref('')
@@ -28,6 +36,7 @@ const busy = ref(false)
 async function load(): Promise<void> {
   try {
     passkeys.value = (await call(api.GET('/me/passkeys'))).items
+    totp.value = await call(api.GET('/me/totp'))
     remaining.value = (await call(api.GET('/me/recovery-codes'))).remaining
     const ids = await call(api.GET('/me/identities'))
     identities.value = ids.items
@@ -128,6 +137,65 @@ const generate = () =>
     if (res) codes.value = res.codes
     await load()
   })
+
+const startTOTP = () =>
+  act(async () => {
+    const setup = await withReauth(() => call(api.POST('/me/totp')))
+    if (!setup) return
+    totpSetup.value = setup
+    totpCode.value = ''
+    totpError.value = ''
+    await nextTick()
+    totpCodeInput.value?.focus()
+  })
+
+async function confirmTOTP(): Promise<void> {
+  busy.value = true
+  totpError.value = ''
+  message.value = ''
+  try {
+    const res = await withReauth(() => call(api.POST('/me/totp/confirm', { body: { code: totpCode.value } })))
+    if (!res) return
+    totpSetup.value = null
+    totpCode.value = ''
+    if (res.recoveryCodes?.length) codes.value = res.recoveryCodes
+    message.value = t('totp.enabled')
+    await session.refresh()
+    await load()
+  } catch (e) {
+    if (e instanceof ApiError && e.fields['/code']) totpError.value = t('totp.wrongCode')
+    else if (e instanceof ApiError && e.status === 429) totpError.value = t('login.rateLimited', { seconds: e.retryAfter ?? 60 })
+    else totpError.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+function cancelTOTP(): void {
+  totpSetup.value = null
+  totpCode.value = ''
+  totpError.value = ''
+}
+
+const removeTOTP = () =>
+  act(async () => {
+    const warning = totp.value?.required ? t('totp.confirmRemoveRequired') : t('totp.confirmRemove')
+    if (!(await confirmDialog(warning, { confirmLabel: t('totp.remove'), danger: true }))) return
+    const done = await withReauth(async () => {
+      await call(api.DELETE('/me/totp'))
+      return true
+    })
+    if (!done) return
+    message.value = t('totp.removed')
+    await session.refresh()
+    await load()
+  })
+
+async function copySecret(): Promise<void> {
+  if (!totpSetup.value) return
+  await navigator.clipboard.writeText(totpSetup.value.secret)
+  message.value = t('security.copied')
+}
 
 async function copyCodes(): Promise<void> {
   await navigator.clipboard.writeText(codes.value.join('\n'))
@@ -240,6 +308,130 @@ function downloadCodes(): void {
       >
         {{ t('security.unsupported') }}
       </p>
+    </div>
+
+    <div
+      class="card-section"
+      data-testid="totp"
+    >
+      <p class="label">
+        {{ t('totp.title') }}
+      </p>
+      <p
+        class="hint"
+        style="margin: 0.15rem 0 0.75rem"
+      >
+        {{ t('totp.hint') }}
+      </p>
+      <p
+        v-if="totp?.required && !totp.enabled"
+        class="alert info"
+        role="status"
+      >
+        {{ t('totp.requiredHint') }}
+      </p>
+      <form
+        v-if="totpSetup"
+        class="form-grid totp-setup"
+        novalidate
+        @submit.prevent="confirmTOTP"
+      >
+        <ol class="steps">
+          <li>{{ t('totp.step1') }}</li>
+          <li>{{ t('totp.step2') }}</li>
+        </ol>
+        <img
+          class="totp-qr"
+          :src="qrSource"
+          :alt="t('totp.qrAlt')"
+          width="200"
+          height="200"
+        >
+        <details>
+          <summary>{{ t('totp.manual') }}</summary>
+          <p class="hint">
+            {{ t('totp.manualHint') }}
+          </p>
+          <p>
+            <code
+              class="totp-secret"
+              data-testid="totp-secret"
+            >{{ totpSetup.secret }}</code>
+          </p>
+          <button
+            type="button"
+            class="ghost"
+            @click="copySecret"
+          >
+            {{ t('security.copy') }}
+          </button>
+        </details>
+        <div class="field">
+          <label for="totp-code">{{ t('totp.code') }}</label>
+          <input
+            id="totp-code"
+            ref="totpCodeInput"
+            v-model="totpCode"
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="8"
+            :aria-invalid="totpError ? 'true' : undefined"
+            :aria-describedby="totpError ? 'totp-error' : undefined"
+          >
+        </div>
+        <p
+          v-if="totpError"
+          id="totp-error"
+          class="alert error"
+          role="alert"
+        >
+          {{ totpError }}
+        </p>
+        <div class="actions">
+          <button
+            type="submit"
+            data-testid="totp-confirm"
+            :disabled="busy || totpCode.replace(/\s/g, '').length < 6"
+          >
+            {{ t('totp.activate') }}
+          </button>
+          <button
+            type="button"
+            class="ghost"
+            @click="cancelTOTP"
+          >
+            {{ t('reauth.cancel') }}
+          </button>
+        </div>
+      </form>
+      <template v-else-if="totp?.enabled">
+        <p
+          class="hint"
+          style="margin-bottom: 0.75rem"
+        >
+          {{ totp.confirmedAt ? t('totp.activeSince', { time: d(new Date(totp.confirmedAt), 'short') }) : t('totp.active') }}
+        </p>
+        <button
+          type="button"
+          class="ghost danger"
+          data-testid="totp-remove"
+          :disabled="busy"
+          @click="removeTOTP"
+        >
+          {{ t('totp.remove') }}
+        </button>
+      </template>
+      <button
+        v-else
+        type="button"
+        data-testid="totp-start"
+        :class="{ secondary: !totp?.required }"
+        :disabled="busy"
+        @click="startTOTP"
+      >
+        {{ t('totp.setUp') }}
+      </button>
     </div>
 
     <div

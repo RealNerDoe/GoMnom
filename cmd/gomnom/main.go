@@ -44,6 +44,8 @@ Commands:
                         create a user owning a new household
   user set-password --email <e-mail> [--password-stdin]
                         reset a password and sign the user out everywhere
+  user reset-2fa --email <e-mail>
+                        remove a lost authenticator app (TOTP) of an account
   user list             list all accounts
   user disable|enable --email <e-mail>
                         block an account (signs it out) or unblock it
@@ -203,6 +205,9 @@ func cmdRun(logOut io.Writer) error {
 	}
 	svc.ConfigureAI(cfg.AIMode, aiClient, aiMetrics)
 	if err := configureNotifications(ctx, cfg, svc); err != nil {
+		return err
+	}
+	if err := configureTwoFactor(ctx, cfg, svc, logger); err != nil {
 		return err
 	}
 

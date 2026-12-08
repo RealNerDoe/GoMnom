@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/RealNerDoe/GoMnom/internal/auth"
 )
 
 // Prefix is the common prefix of all configuration keys.
@@ -68,6 +70,11 @@ type Config struct {
 	// MCPHTTPEnabled allows the remote MCP endpoint with its OAuth server
 	// (ADR 0013); see MCPHTTP for when it is actually on.
 	MCPHTTPEnabled bool
+	// Require2FA is off, managers or all (ADR 0016).
+	Require2FA string
+	// TOTPKey encrypts TOTP secrets (32 bytes, base64 or hex); empty means
+	// a key generated on first start and kept in the database.
+	TOTPKey string
 }
 
 // MCPHTTP reports whether the remote MCP endpoint is on: it needs a public
@@ -203,6 +210,8 @@ var known = map[string]string{
 	"QUOTA_HOUSEHOLDS_PER_USER":   "10",
 	"QUOTA_MEMBERS_PER_HOUSEHOLD": "20",
 	"QUOTA_RECIPES_PER_HOUSEHOLD": "5000",
+	"REQUIRE_2FA":                 "off",
+	"TOTP_KEY":                    "",
 	"ENV_FILE":                    ".env",
 }
 
@@ -286,6 +295,12 @@ func Load(lookup LookupFunc, environ []string) (Result, error) {
 	c.Quotas = Quotas{HouseholdsPerUser: p.integer("QUOTA_HOUSEHOLDS_PER_USER", 0, 1000),
 		MembersPerHousehold: p.integer("QUOTA_MEMBERS_PER_HOUSEHOLD", 0, 1000), RecipesPerHousehold: p.integer("QUOTA_RECIPES_PER_HOUSEHOLD", 0, 100000)}
 	c.FrontendURL = p.baseURL("FRONTEND_URL")
+	c.Require2FA = p.oneOf("REQUIRE_2FA", "off", "managers", "all")
+	if c.TOTPKey = strings.TrimSpace(p.raw("TOTP_KEY")); c.TOTPKey != "" {
+		if _, err := auth.ParseKey(c.TOTPKey); err != nil {
+			p.fail("TOTP_KEY", err.Error())
+		}
+	}
 	c.VAPID = VAPID{PrivateKey: p.str("VAPID_PRIVATE_KEY"), Subject: p.str("VAPID_SUBJECT")}
 	if c.VAPID.Subject == "" {
 		c.VAPID.Subject = defaultVAPIDSubject(c)

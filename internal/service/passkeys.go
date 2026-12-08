@@ -89,8 +89,9 @@ func (s *Service) RequireRecentAuth(sess storage.Session) error {
 }
 
 // Reauthenticate confirms the password and refreshes the session's
-// authentication time.
-func (s *Service) Reauthenticate(ctx context.Context, userID, sessionID, password string) error {
+// authentication time. With TOTP set up, the password alone is not
+// enough: code must be a current TOTP code (ADR 0016).
+func (s *Service) Reauthenticate(ctx context.Context, userID, sessionID, password, code string) error {
 	hash, err := storage.GetPasswordHash(ctx, s.db.R, userID)
 	if errors.Is(err, storage.ErrNotFound) {
 		s.hasher.VerifyDummy(ctx, password)
@@ -104,6 +105,20 @@ func (s *Service) Reauthenticate(ctx context.Context, userID, sessionID, passwor
 			return invalid("/password", "does not match")
 		}
 		return err
+	}
+	hasTOTP, err := storage.HasConfirmedTOTP(ctx, s.db.R, userID)
+	if err != nil {
+		return err
+	}
+	if hasTOTP {
+		if code == "" {
+			return invalid("/code", "enter the code from your authenticator app")
+		}
+		if err := s.checkTOTP(ctx, userID, code); errors.Is(err, ErrSecondFactorFailed) {
+			return invalid("/code", "does not match")
+		} else if err != nil {
+			return err
+		}
 	}
 	return storage.SetSessionAuthenticated(ctx, s.db.W, userID, sessionID, s.now())
 }

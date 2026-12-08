@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createRouter, createWebHistory } from 'vue-router'
-import { setUnauthenticatedHandler } from './api/client'
+import { setSecondFactorSetupHandler, setUnauthenticatedHandler } from './api/client'
 import { useSessionStore } from './stores/session'
 import HomeView from './views/HomeView.vue'
 import { startPath } from './lib/navTabs'
@@ -75,8 +75,18 @@ router.beforeEach(async (to) => {
     return to.name === 'login' && signedIn ? safeNext(to.query.next) : true
   }
   if (!signedIn) return { name: 'login', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
+  // The instance requires a second factor (ADR 0016): only the account
+  // page works until it is set up.
+  if (session.me?.secondFactorSetupRequired && to.name !== 'account') return { name: 'account', query: { setup2fa: '1' } }
   if (to.path === '/') return startPath(session.user?.navTabs)
   return true
+})
+
+setSecondFactorSetupHandler(() => {
+  const session = useSessionStore()
+  void session.refresh().then(() => {
+    if (router.currentRoute.value.name !== 'account') void router.push({ name: 'account', query: { setup2fa: '1' } })
+  })
 })
 
 setUnauthenticatedHandler(() => {

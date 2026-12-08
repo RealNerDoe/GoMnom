@@ -22,7 +22,7 @@ import (
 
 func cmdUser(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: gomnom user create-owner|set-password|list|disable|enable [flags]")
+		return errors.New("usage: gomnom user create-owner|set-password|reset-2fa|list|disable|enable [flags]")
 	}
 	switch args[0] {
 	case "list":
@@ -33,6 +33,8 @@ func cmdUser(args []string, stdin io.Reader, stdout io.Writer) error {
 		return cmdCreateOwner(args[1:], stdin, stdout)
 	case "set-password":
 		return cmdSetPassword(args[1:], stdin, stdout)
+	case "reset-2fa":
+		return cmdResetTwoFactor(args[1:], stdout)
 	default:
 		return fmt.Errorf("unknown user command %q", args[0])
 	}

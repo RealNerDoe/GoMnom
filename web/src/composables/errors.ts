@@ -17,6 +17,8 @@ export function useErrorText(): (e: unknown) => string {
         return t('errors.csrf')
       case 'last-owner':
         return t('members.lastOwner')
+      case 'second-factor-setup-required':
+        return t('errors.secondFactorSetup')
       default:
         return e.problem?.detail ?? e.problem?.title ?? t('errors.generic')
     }
