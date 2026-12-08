@@ -317,3 +317,27 @@ func TestSMTPPortAndTLSWarn(t *testing.T) {
 		}
 	}
 }
+
+func TestTwoFactorConfig(t *testing.T) {
+	res, err := Load(lookupMap(noEnvFile(t, map[string]string{})), nil)
+	if err != nil || res.Config.Require2FA != "off" || res.Config.TOTPKey != "" {
+		t.Fatalf("defaults: %q %q %v", res.Config.Require2FA, res.Config.TOTPKey, err)
+	}
+	keyFile := filepath.Join(t.TempDir(), "totp.key")
+	if err := os.WriteFile(keyFile, []byte(strings.Repeat("ab", 32)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := noEnvFile(t, map[string]string{"GOMNOM_REQUIRE_2FA": "managers", "GOMNOM_TOTP_KEY_FILE": keyFile})
+	res, err = Load(lookupMap(env), environOf(env))
+	if err != nil || res.Config.Require2FA != "managers" || res.Config.TOTPKey != strings.Repeat("ab", 32) || len(res.Warnings) != 0 {
+		t.Fatalf("configured: %q %q %v %v", res.Config.Require2FA, res.Config.TOTPKey, err, res.Warnings)
+	}
+	for name, bad := range map[string]map[string]string{
+		"REQUIRE_2FA": {"GOMNOM_REQUIRE_2FA": "admins"},
+		"TOTP_KEY":    {"GOMNOM_TOTP_KEY": "too short"},
+	} {
+		if _, err := Load(lookupMap(noEnvFile(t, bad)), nil); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

@@ -87,6 +87,7 @@ func NewHandler(d Deps) http.Handler {
 	}
 	api = withCSRF(d.Config.PublicBaseURL)(api)
 	if d.Service != nil {
+		api = withSecondFactorRequirement(d.Service)(api)
 		api = withSession(d.Service, d.LoginIPLimiter)(api)
 	}
 

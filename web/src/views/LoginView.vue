@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, api, call } from '@/api/client'
+import { ApiError, api, call, type SecondFactorChallenge } from '@/api/client'
 import { isCancelled, passkeysSupported } from '@/api/webauthn'
 import { useErrorText } from '@/composables/errors'
 import { safeNext } from '@/router'
@@ -16,7 +16,11 @@ const route = useRoute()
 const router = useRouter()
 const errorText = useErrorText()
 
-const mode = ref<'login' | 'recovery'>('login')
+const mode = ref<'login' | 'recovery' | 'second'>('login')
+// Pending sign-in after a correct password (ADR 0016).
+const challenge = ref<SecondFactorChallenge | null>(null)
+const secondMethod = ref<'totp' | 'recovery'>('totp')
+const secondInput = ref<HTMLInputElement | null>(null)
 const email = ref('')
 const password = ref('')
 const code = ref('')
@@ -57,7 +61,7 @@ async function withOIDC(): Promise<void> {
 }
 
 function explain(e: unknown, invalid: string): string {
-  if (e instanceof ApiError && (e.slug === 'invalid-credentials' || e.slug === 'passkey-failed')) return invalid
+  if (e instanceof ApiError && (e.slug === 'invalid-credentials' || e.slug === 'passkey-failed' || e.slug === 'second-factor-failed')) return invalid
   if (e instanceof ApiError && e.status === 429) return t('login.rateLimited', { seconds: e.retryAfter ?? 60 })
   return errorText(e)
 }
@@ -78,11 +82,71 @@ async function run(action: () => Promise<void>, invalid: string, next: () => str
 }
 
 const withPasskey = () => run(() => session.passkeyLogin(), t('login.passkeyFailed'), () => safeNext(route.query.next))
-const withPassword = () => run(() => session.login(email.value, password.value), t('login.failed'), () => safeNext(route.query.next))
+async function withPassword(): Promise<void> {
+  busy.value = true
+  error.value = ''
+  try {
+    const pending = await session.login(email.value, password.value)
+    password.value = ''
+    if (pending) {
+      challenge.value = pending
+      secondMethod.value = 'totp'
+      code.value = ''
+      mode.value = 'second'
+      await nextTick()
+      secondInput.value?.focus()
+      return
+    }
+    await router.replace(safeNext(route.query.next))
+  } catch (e) {
+    error.value = explain(e, t('login.failed'))
+  } finally {
+    busy.value = false
+  }
+}
+
+/** A used-up or expired pending sign-in starts over with the password. */
+function restartIfExpired(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.slug !== 'second-factor-expired') return false
+  challenge.value = null
+  mode.value = 'login'
+  error.value = t('twoStep.expired')
+  return true
+}
+
+async function finishSecond(action: () => Promise<void>): Promise<void> {
+  busy.value = true
+  error.value = ''
+  try {
+    await action()
+    code.value = ''
+    await router.replace(safeNext(route.query.next))
+  } catch (e) {
+    if (restartIfExpired(e)) return
+    if (isCancelled(e)) return
+    error.value = explain(e, secondMethod.value === 'totp' ? t('twoStep.wrongCode') : t('twoStep.wrongRecovery'))
+    code.value = ''
+    secondInput.value?.focus()
+  } finally {
+    busy.value = false
+  }
+}
+
+const withSecondCode = () => finishSecond(() => session.secondFactor(challenge.value!.token, secondMethod.value, code.value))
+const withSecondPasskey = () => finishSecond(() => session.secondFactorPasskey(challenge.value!.token))
+
+async function switchSecond(m: 'totp' | 'recovery'): Promise<void> {
+  secondMethod.value = m
+  code.value = ''
+  error.value = ''
+  await nextTick()
+  secondInput.value?.focus()
+}
 const withRecovery = () => run(() => session.recoveryLogin(email.value, code.value), t('login.recoveryFailed'), () => '/account?recovered=1')
 
 function switchMode(m: 'login' | 'recovery'): void {
   mode.value = m
+  challenge.value = null
   error.value = ''
 }
 </script>
@@ -97,8 +161,8 @@ function switchMode(m: 'login' | 'recovery'): void {
       height="163"
     >
     <div class="card-head">
-      <h1>{{ mode === 'login' ? t('login.title') : t('login.useRecovery') }}</h1>
-      <p>{{ t('login.subtitle') }}</p>
+      <h1>{{ mode === 'login' ? t('login.title') : mode === 'second' ? t('twoStep.title') : t('login.useRecovery') }}</h1>
+      <p>{{ mode === 'second' ? (secondMethod === 'totp' ? t('twoStep.subtitle') : t('twoStep.recoverySubtitle')) : t('login.subtitle') }}</p>
     </div>
 
     <div
@@ -200,6 +264,80 @@ function switchMode(m: 'login' | 'recovery'): void {
         {{ t('login.firstAccount') }}
       </p>
     </div>
+
+    <form
+      v-else-if="mode === 'second' && challenge"
+      class="form-grid"
+      novalidate
+      data-testid="second-factor"
+      @submit.prevent="withSecondCode"
+    >
+      <div class="field">
+        <label for="second-code">{{ secondMethod === 'totp' ? t('totp.code') : t('login.recoveryCode') }}</label>
+        <input
+          id="second-code"
+          ref="secondInput"
+          v-model="code"
+          name="code"
+          :inputmode="secondMethod === 'totp' ? 'numeric' : 'text'"
+          autocomplete="one-time-code"
+          :autocapitalize="secondMethod === 'totp' ? 'off' : 'characters'"
+          spellcheck="false"
+          :maxlength="secondMethod === 'totp' ? 8 : 24"
+          :placeholder="secondMethod === 'totp' ? '123456' : 'XXXX-XXXX-XXXX-XXXX'"
+        >
+      </div>
+      <p
+        v-if="error"
+        class="alert error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <button
+        type="submit"
+        :disabled="busy || !code"
+      >
+        {{ t('twoStep.submit') }}
+      </button>
+      <button
+        v-if="canPasskey && challenge.factors.includes('passkey')"
+        type="button"
+        class="secondary"
+        data-testid="second-factor-passkey"
+        :disabled="busy"
+        @click="withSecondPasskey"
+      >
+        {{ t('twoStep.passkey') }}
+      </button>
+      <p class="hint">
+        <button
+          v-if="secondMethod === 'totp' && challenge.factors.includes('recovery')"
+          type="button"
+          class="linklike"
+          @click="switchSecond('recovery')"
+        >
+          {{ t('login.useRecovery') }}
+        </button>
+        <button
+          v-else-if="secondMethod === 'recovery'"
+          type="button"
+          class="linklike"
+          @click="switchSecond('totp')"
+        >
+          {{ t('twoStep.useApp') }}
+        </button>
+      </p>
+      <p class="hint">
+        <button
+          type="button"
+          class="linklike"
+          @click="switchMode('login')"
+        >
+          {{ t('login.backToLogin') }}
+        </button>
+      </p>
+    </form>
 
     <form
       v-else

@@ -57,6 +57,17 @@
     "oidcUnavailable": "The identity provider cannot be reached right now.",
     "signup": "Create an account with your own household"
   },
+  "twoStep": {
+    "title": "Second step",
+    "subtitle": "Enter the 6-digit code from your authenticator app.",
+    "recoverySubtitle": "Enter one of your recovery codes. Each code works once.",
+    "submit": "Confirm",
+    "passkey": "Use a passkey instead",
+    "useApp": "Use the authenticator app",
+    "wrongCode": "The code is wrong or was already used. Wait for the next one.",
+    "wrongRecovery": "This recovery code is wrong or was already used.",
+    "expired": "The sign-in expired or had too many attempts. Please enter your password again."
+  },
   "home": {
     "title": "Hello, {name}",
     "household": "Household {name}",
@@ -263,7 +274,8 @@
     "network": "The server is not reachable.",
     "forbidden": "You are not allowed to do this.",
     "validation": "Please check the highlighted fields.",
-    "csrf": "Your session is out of date. Please reload the page."
+    "csrf": "Your session is out of date. Please reload the page.",
+    "secondFactorSetup": "Set up a second factor under Account first."
   },
   "offline": {
     "message": "You are offline. Changes cannot be saved until the connection is back."
@@ -316,6 +328,28 @@
     "taken": "This {name} account is already linked to another GoMnom account.",
     "linkFailed": "Linking failed. Please try again.",
     "noIdentity": "Not linked."
+  },
+  "totp": {
+    "title": "Authenticator app",
+    "hint": "With an app such as Aegis, 2FAS, Google Authenticator or your password manager, signing in with a password also asks for a 6-digit code. Passkeys and single sign-on do not need it.",
+    "setUp": "Set up authenticator app",
+    "step1": "Scan the QR code with your authenticator app.",
+    "step2": "Enter the 6-digit code the app shows to activate it.",
+    "qrAlt": "QR code for the authenticator app",
+    "manual": "Cannot scan? Enter the key by hand",
+    "manualHint": "Type: time-based (TOTP), 6 digits, 30 seconds.",
+    "code": "Code from the authenticator app",
+    "activate": "Activate",
+    "wrongCode": "The code does not match. Check that the time on your phone is correct.",
+    "enabled": "Authenticator app activated. From now on, signing in with a password asks for a code.",
+    "active": "Active.",
+    "activeSince": "Active since {time}.",
+    "remove": "Remove authenticator app",
+    "confirmRemove": "Remove the authenticator app? Signing in with a password then needs only the password.",
+    "confirmRemoveRequired": "This instance requires a second factor. After removing the app, you can only use GoMnom again once you set it up anew. Remove it?",
+    "removed": "Authenticator app removed.",
+    "requiredHint": "This instance requires a second factor for your account.",
+    "requiredBanner": "This instance requires a second factor for your account. Set up an authenticator app under \"Sign-in and security\" to use GoMnom again."
   },
   "reauth": {
     "title": "Confirm it's you",

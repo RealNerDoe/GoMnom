@@ -6,7 +6,7 @@ GoMnom is self-hosted: all data stays in the operator's SQLite database. There i
 
 | Data                                                                                                                   | Purpose                                      | Who sees it                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Account: e-mail, name, language, password hash (Argon2id), passkeys (public keys), recovery codes (hashes), OIDC links | Sign-in                                      | the member; e-mail also owners and admins of their households                             |
+| Account: e-mail, name, language, password hash (Argon2id), passkeys (public keys), authenticator app (encrypted secret), recovery codes (hashes), OIDC links | Sign-in                                      | the member; e-mail also owners and admins of their households                             |
 | Sessions: browser, times                                                                                               | Staying signed in                            | the member (*Account*)                                                                    |
 | Memberships and roles                                                                                                  | Households                                   | the household                                                                             |
 | Allergens and excluded ingredients per account (for all households)                                                    | Hard rule when choosing dishes (health data) | only the member; others see that a recipe is excluded, never whose rule                   |
@@ -32,12 +32,12 @@ Server logs contain IP addresses, paths and request IDs, but never tokens, passw
 
 ## Export
 
-- **Account** (*Account → Your data*, `GET /api/v1/me/export`): everything stored about the member as JSON: account with allergens and excluded ingredients, memberships, sessions, passkey names, votes and ballots, absences, favorites, ratings with comments, preferences, notification settings, devices and deliveries, calendar feeds, connected apps, activity. Secrets (hashes, tokens, keys) are left out.
+- **Account** (*Account → Your data*, `GET /api/v1/me/export`): everything stored about the member as JSON: account with allergens and excluded ingredients, memberships, sessions, passkey names, whether and since when an authenticator app is set up, votes and ballots, absences, favorites, ratings with comments, preferences, notification settings, devices and deliveries, calendar feeds, connected apps, activity. Secrets (hashes, tokens, keys) are left out.
 - **Household** (owners and admins, *Manage household → General → Household data*, `GET /api/v1/households/{id}/export`): recipes with all versions, cycles, decisions, plans, shopping lists, pantry, prices and settings; members only with name and role; ratings only as aggregates. No e-mail addresses, votes, comments or preferences of members.
 
 ## Deletion
 
-- **Account** (*Account → Delete account*, recent sign-in required): deletes the account with memberships, sessions, passkeys, votes, ratings, preferences, devices, deliveries, calendar feeds and connected apps. Households where the member is the only one are deleted with everything in them. A last owner of a household with other members must hand over ownership first. Shared content (recipes, plans, shopping lists) stays with the household; it keeps an opaque author ID that no longer resolves to a person.
+- **Account** (*Account → Delete account*, recent sign-in required): deletes the account with memberships, sessions, passkeys, authenticator app, votes, ratings, preferences, devices, deliveries, calendar feeds and connected apps. Households where the member is the only one are deleted with everything in them. A last owner of a household with other members must hand over ownership first. Shared content (recipes, plans, shopping lists) stays with the household; it keeps an opaque author ID that no longer resolves to a person.
 - **Household** (owner, recent sign-in): deletes the household with all its data.
 - **Operator:** `gomnom household delete --id … --name …`, `gomnom user disable --email …`.
 - Deleted data remains in backups until they are rotated.

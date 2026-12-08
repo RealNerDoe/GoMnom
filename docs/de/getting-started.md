@@ -18,7 +18,7 @@ Die Fristen laufen automatisch, Benachrichtigungen kommen per Push oder E-Mail.
 
 - Das erste Konto legt der Betreiber auf dem Server an (`gomnom user create-owner`). Alle weiteren kommen per Einladungslink.
 - Oben rechts stellst du die Sprache um (DE/EN).
-- Nach der ersten Anmeldung lohnt ein **Passkey** (Fingerabdruck, Gesicht oder Geräte-PIN) unter *Konto* im Menü hinter deinem Avatar. Dort erzeugst du auch Recovery-Codes für den Notfall.
+- Nach der ersten Anmeldung lohnt ein **Passkey** (Fingerabdruck, Gesicht oder Geräte-PIN) unter *Konto* im Menü hinter deinem Avatar. Dort erzeugst du auch Recovery-Codes für den Notfall. Wenn du dich per Passwort anmeldest, kannst du dort außerdem eine **Authenticator-App** hinzufügen; die Anmeldung per Passwort fragt dann zusätzlich nach einem 6-stelligen Code. Manche Instanzen verlangen das für Owner und Admins.
 
 ## 2. Übersicht
 

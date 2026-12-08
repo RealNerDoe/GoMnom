@@ -24,7 +24,7 @@ With many households on one instance (ADR 0014), a taken-over account weighs mor
 
 ### When the second factor is required
 
-- **Password sign-in** of an account with a second factor set up: always.
+- **Password sign-in** of an account with a confirmed TOTP: always. A passkey alone does not make the password sign-in two-step, so existing accounts do not change their behaviour unasked; once TOTP is set up, a passkey of the account is accepted as the second step.
 - **Passkey sign-in:** never. The passkey covers both factors.
 - **OIDC sign-in:** never. That is the identity provider's job.
 - **Sign-in with a recovery code:** never. The code replaces both factors, works only once and is meant for the case that passkey and authenticator are missing.
@@ -51,9 +51,9 @@ With many households on one instance (ADR 0014), a taken-over account weighs mor
 ### Requiring it for accounts
 
 - New setting **`GOMNOM_REQUIRE_2FA`**: `off` (default), `managers` (owners and admins in at least one household) or `all`.
-- The requirement is met if the account has **a passkey or TOTP**, or signs in through OIDC.
+- The requirement is met if the account has **a confirmed TOTP** or **no password** (passkey or OIDC only): then there is no weak password path left. An account with a password and only a passkey still needs TOTP, because its password sign-in would otherwise stay single-step.
 - Whoever does not meet it only reaches the setup page after signing in. Until then the session only allows that page, signing out and reading the own account; all other calls answer `403` with `second-factor-setup-required`.
-- Whoever newly becomes owner or admin is subject to the requirement at the next sign-in.
+- The requirement is checked on **every request** against the current state, so it applies to running sessions at once: when the operator switches it on, when someone becomes owner or admin, or when TOTP is removed.
 - Households cannot set the requirement themselves. An account can be in several households, and a household should not set rules for the whole account.
 
 ### Storage

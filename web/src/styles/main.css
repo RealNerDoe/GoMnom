@@ -1397,6 +1397,22 @@ input.compact {
   padding-left: 1.25rem;
 }
 
+/* Authenticator app setup (ADR 0016): the QR code keeps its white
+   background in dark mode so every camera can read it. */
+.totp-qr {
+  display: block;
+  width: min(200px, 100%);
+  height: auto;
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.totp-secret {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
 .steps li {
   padding: 0.35rem 0 0.75rem;
 }

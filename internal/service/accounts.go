@@ -190,6 +190,14 @@ func (s *Service) PasswordLogin(ctx context.Context, email, password, userAgent 
 			_ = storage.SetPasswordHash(ctx, s.db.W, u.ID, h, s.now())
 		}
 	}
+	// With TOTP set up the password is only the first step (ADR 0016).
+	// This is checked after the password, so without it nobody learns
+	// whether an account uses a second factor.
+	if hasTOTP, err := storage.HasConfirmedTOTP(ctx, s.db.R, u.ID); err != nil {
+		return out, err
+	} else if hasTOTP {
+		return out, s.startSecondFactor(ctx, u, userAgent)
+	}
 	return s.startSession(ctx, u, "password", userAgent)
 }
 
@@ -200,6 +208,11 @@ func (s *Service) loginFailed(ctx context.Context, userID string) error {
 }
 
 func (s *Service) startSession(ctx context.Context, u storage.User, method, userAgent string) (NewSession, error) {
+	return s.startSessionWith(ctx, u, method, userAgent, nil)
+}
+
+// startSessionWith also records extra audit details (e.g. the second factor).
+func (s *Service) startSessionWith(ctx context.Context, u storage.User, method, userAgent string, details map[string]any) (NewSession, error) {
 	now := s.now()
 	token := auth.NewToken("")
 	sess := storage.Session{
@@ -212,8 +225,12 @@ func (s *Service) startSession(ctx context.Context, u storage.User, method, user
 		if err := storage.InsertSession(ctx, tx, sess); err != nil {
 			return err
 		}
+		d := map[string]any{"method": method}
+		for k, v := range details {
+			d[k] = v
+		}
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: u.ID, Action: "login.succeeded", TargetType: "session",
-			TargetID: sess.ID, Details: map[string]any{"method": method}, CreatedAt: now})
+			TargetID: sess.ID, Details: d, CreatedAt: now})
 	})
 	return NewSession{Session: sess, Token: token, User: u}, err
 }
@@ -354,6 +371,9 @@ func (s *Service) RevokeSession(ctx context.Context, userID, sessionID string) e
 
 // PurgeExpired removes expired sessions.
 func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
+	if _, err := storage.PurgeExpiredPendingLogins(ctx, s.db.W, s.now()); err != nil {
+		return 0, err
+	}
 	return storage.PurgeExpiredSessions(ctx, s.db.W, s.now())
 }
 

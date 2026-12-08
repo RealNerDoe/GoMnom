@@ -53,6 +53,7 @@ Intern entsprechen die Rollen diesen Rechten:
 
 - **Familie:** beide Erwachsenen Owner, Kinder Mitglied.
 - **WG oder größere Gruppe:** eine Person Owner, wer mitplant Admin, alle anderen Mitglied.
-- **Beim Einrichten helfen:** Haushalt anlegen, die verantwortliche Person als Owner einladen und danach austreten; so behält man keinen Zugriff auf ihre Daten. Im Notfall hilft die Betreiber-CLI ohne Mitgliedschaft (`gomnom user set-password`, `gomnom user disable`, `gomnom household delete`).
+- **Beim Einrichten helfen:** Haushalt anlegen, die verantwortliche Person als Owner einladen und danach austreten; so behält man keinen Zugriff auf ihre Daten. Im Notfall hilft die Betreiber-CLI ohne Mitgliedschaft (`gomnom user set-password`, `gomnom user reset-2fa`, `gomnom user disable`, `gomnom household delete`).
+- **Zweiter Faktor:** Der Betreiber kann eine Authenticator-App für Owner und Admins oder für alle verlangen (`GOMNOM_REQUIRE_2FA`, [ADR 0016](adr/0016-two-factor-authentication.md)). Haushalte können das nicht selbst festlegen, weil ein Konto zu mehreren gehören kann.
 
 [Index](README.md) · [English](../en/roles.md)

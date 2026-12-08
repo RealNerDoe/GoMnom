@@ -96,6 +96,15 @@ function device(ua: string): string {
     <p>{{ t('account.subtitle') }}</p>
   </header>
   <p
+    v-if="session.me?.secondFactorSetupRequired"
+    class="alert info"
+    role="status"
+    style="margin-bottom: 1rem"
+    data-testid="second-factor-required"
+  >
+    {{ t('totp.requiredBanner') }}
+  </p>
+  <p
     v-if="recovered"
     class="alert info"
     role="status"

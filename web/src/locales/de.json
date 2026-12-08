@@ -57,6 +57,17 @@
     "oidcUnavailable": "Der Identity Provider ist gerade nicht erreichbar.",
     "signup": "Neues Konto mit eigenem Haushalt anlegen"
   },
+  "twoStep": {
+    "title": "Zweiter Schritt",
+    "subtitle": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+    "recoverySubtitle": "Gib einen deiner Wiederherstellungscodes ein. Jeder Code funktioniert einmal.",
+    "submit": "Bestätigen",
+    "passkey": "Stattdessen Passkey verwenden",
+    "useApp": "Authenticator-App verwenden",
+    "wrongCode": "Der Code ist falsch oder wurde schon verwendet. Warte auf den nächsten.",
+    "wrongRecovery": "Dieser Wiederherstellungscode ist falsch oder wurde schon verwendet.",
+    "expired": "Die Anmeldung ist abgelaufen oder hatte zu viele Versuche. Bitte gib dein Passwort noch einmal ein."
+  },
   "home": {
     "title": "Hallo, {name}",
     "household": "Haushalt {name}",
@@ -263,7 +274,8 @@
     "network": "Der Server ist nicht erreichbar.",
     "forbidden": "Das darfst du nicht.",
     "validation": "Bitte die markierten Felder prüfen.",
-    "csrf": "Deine Sitzung ist veraltet. Bitte die Seite neu laden."
+    "csrf": "Deine Sitzung ist veraltet. Bitte die Seite neu laden.",
+    "secondFactorSetup": "Richte zuerst unter Konto einen zweiten Faktor ein."
   },
   "offline": {
     "message": "Du bist offline. Änderungen können erst gespeichert werden, wenn die Verbindung wieder da ist."
@@ -316,6 +328,28 @@
     "taken": "Dieses {name}-Konto ist bereits mit einem anderen GoMnom-Konto verknüpft.",
     "linkFailed": "Verknüpfen fehlgeschlagen. Bitte erneut versuchen.",
     "noIdentity": "Nicht verknüpft."
+  },
+  "totp": {
+    "title": "Authenticator-App",
+    "hint": "Mit einer App wie Aegis, 2FAS, Google Authenticator oder deinem Passwortmanager fragt die Anmeldung per Passwort zusätzlich nach einem 6-stelligen Code. Passkeys und Single Sign-on brauchen ihn nicht.",
+    "setUp": "Authenticator-App einrichten",
+    "step1": "Scanne den QR-Code mit deiner Authenticator-App.",
+    "step2": "Gib den 6-stelligen Code aus der App ein, um sie zu aktivieren.",
+    "qrAlt": "QR-Code für die Authenticator-App",
+    "manual": "Scannen klappt nicht? Schlüssel von Hand eingeben",
+    "manualHint": "Art: zeitbasiert (TOTP), 6 Ziffern, 30 Sekunden.",
+    "code": "Code aus der Authenticator-App",
+    "activate": "Aktivieren",
+    "wrongCode": "Der Code passt nicht. Prüfe, ob die Uhrzeit auf deinem Handy stimmt.",
+    "enabled": "Authenticator-App aktiviert. Ab jetzt fragt die Anmeldung per Passwort nach einem Code.",
+    "active": "Aktiv.",
+    "activeSince": "Aktiv seit {time}.",
+    "remove": "Authenticator-App entfernen",
+    "confirmRemove": "Authenticator-App entfernen? Für die Anmeldung per Passwort reicht dann wieder das Passwort.",
+    "confirmRemoveRequired": "Diese Instanz verlangt einen zweiten Faktor. Nach dem Entfernen kannst du GoMnom erst wieder nutzen, wenn du die App neu eingerichtet hast. Trotzdem entfernen?",
+    "removed": "Authenticator-App entfernt.",
+    "requiredHint": "Diese Instanz verlangt für dein Konto einen zweiten Faktor.",
+    "requiredBanner": "Diese Instanz verlangt für dein Konto einen zweiten Faktor. Richte unter „Anmeldung und Sicherheit“ eine Authenticator-App ein, um GoMnom wieder zu nutzen."
   },
   "reauth": {
     "title": "Bitte bestätigen",

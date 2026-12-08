@@ -54,6 +54,11 @@ const (
 	ProblemNotCooked            = "not-cooked"
 	ProblemQuota                = "quota-exceeded"
 	ProblemSignupDisabled       = "signup-disabled"
+
+	ProblemSecondFactorRequired      = "second-factor-required"
+	ProblemSecondFactorFailed        = "second-factor-failed"
+	ProblemSecondFactorExpired       = "second-factor-expired"
+	ProblemSecondFactorSetupRequired = "second-factor-setup-required"
 )
 
 var problemTitles = map[string]string{
@@ -93,6 +98,11 @@ var problemTitles = map[string]string{
 	ProblemNotCooked:            "Not cooked yet",
 	ProblemQuota:                "Limit reached",
 	ProblemSignupDisabled:       "Self-registration is disabled",
+
+	ProblemSecondFactorRequired:      "Second factor required",
+	ProblemSecondFactorFailed:        "Second factor not accepted",
+	ProblemSecondFactorExpired:       "Sign-in expired, enter the password again",
+	ProblemSecondFactorSetupRequired: "Set up a second factor first",
 }
 
 // NewProblem builds a problem of the given slug.

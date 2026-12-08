@@ -24,7 +24,7 @@ Mit vielen Haushalten auf einer Instanz (ADR 0014) wiegt ein übernommenes Konto
 
 ### Wann der zweite Faktor verlangt wird
 
-- **Passwort-Anmeldung** eines Kontos mit eingerichtetem zweitem Faktor: immer.
+- **Passwort-Anmeldung** eines Kontos mit bestätigtem TOTP: immer. Ein Passkey allein macht die Passwort-Anmeldung nicht zweistufig, damit bestehende Konten ihr Verhalten nicht ungefragt ändern; ist TOTP eingerichtet, gilt ein Passkey des Kontos als zweiter Schritt.
 - **Passkey-Anmeldung:** nie. Der Passkey erfüllt beide Faktoren.
 - **OIDC-Anmeldung:** nie. Dafür ist der Identity Provider zuständig.
 - **Anmeldung mit Wiederherstellungscode:** nie. Der Code ersetzt beide Faktoren, gilt nur einmal und ist für den Fall gedacht, dass Passkey und Authenticator fehlen.
@@ -51,9 +51,9 @@ Mit vielen Haushalten auf einer Instanz (ADR 0014) wiegt ein übernommenes Konto
 ### Pflicht für Konten
 
 - Neue Einstellung **`GOMNOM_REQUIRE_2FA`**: `off` (Standard), `managers` (Owner und Admins in mindestens einem Haushalt) oder `all`.
-- Als erfüllt gilt die Pflicht, wenn das Konto **einen Passkey oder TOTP** hat, oder wenn es sich per OIDC anmeldet.
+- Als erfüllt gilt die Pflicht, wenn das Konto **ein bestätigtes TOTP** oder **kein Passwort** hat (nur Passkey oder OIDC): Dann bleibt kein schwacher Weg über das Passwort. Ein Konto mit Passwort und nur einem Passkey braucht trotzdem TOTP, weil seine Passwort-Anmeldung sonst einstufig bliebe.
 - Wer die Pflicht nicht erfüllt, kommt nach der Anmeldung nur auf die Seite zum Einrichten. Die Sitzung erlaubt bis dahin nur diese Seite, das Abmelden und die Abfrage des eigenen Kontos; alle übrigen Aufrufe antworten mit `403` und `second-factor-setup-required`.
-- Wird jemand neu Owner oder Admin, greift die Pflicht bei der nächsten Anmeldung.
+- Die Pflicht wird bei **jeder Anfrage** gegen den aktuellen Stand geprüft und gilt damit sofort auch für laufende Sitzungen: wenn der Betreiber sie einschaltet, wenn jemand Owner oder Admin wird oder wenn TOTP entfernt wird.
 - Haushalte können die Pflicht nicht selbst festlegen. Ein Konto kann in mehreren Haushalten sein, und ein Haushalt soll keine Regeln für das ganze Konto setzen.
 
 ### Speicherung

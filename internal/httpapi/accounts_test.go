@@ -42,6 +42,9 @@ func newEnvAt(t *testing.T, now func() time.Time) *env {
 	if err := svc.SyncCatalog(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := svc.ConfigureTwoFactor(context.Background(), service.Require2FAOff, ""); err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Config{UIEnabled: true, DefaultTimezone: time.UTC}
 	h := NewHandler(Deps{Config: cfg, DB: db, Service: svc, Idempotency: storage.NewIdempotencyStore(db, nil)})
 	return &env{t: t, db: db, svc: svc, h: h}
@@ -531,6 +534,7 @@ func TestEveryOperationNeedsAuthentication(t *testing.T) {
 	public := map[string]bool{
 		"GET /system/info": true, "GET /openapi.yaml": true, "POST /auth/logout": true,
 		"POST /auth/password-login": true, "POST /auth/passkey-login/options": true,
+		"POST /auth/second-factor": true, "POST /auth/second-factor/passkey-options": true, // the pending token is the credential (ADR 0016)
 		"POST /auth/passkey-login": true, "POST /auth/recovery-login": true,
 		"POST /invitations/preview": true, "POST /invitations/register": true,
 		"GET /auth/methods": true, "POST /auth/oidc/start": true, "GET /auth/oidc/callback": true,

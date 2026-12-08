@@ -131,7 +131,11 @@ func (s *apiServer) Reauthenticate(ctx context.Context, req ReauthenticateReques
 	if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
 		return nil, rateLimitedError{wait}
 	}
-	if err := s.deps.Service.Reauthenticate(ctx, p.User.ID, p.Session.ID, req.Body.Password); err != nil {
+	code := ""
+	if req.Body.Code != nil {
+		code = *req.Body.Code
+	}
+	if err := s.deps.Service.Reauthenticate(ctx, p.User.ID, p.Session.ID, req.Body.Password, code); err != nil {
 		var v *service.ValidationError
 		if errors.As(err, &v) {
 			s.deps.LoginAccountLimiter.Allow(account)

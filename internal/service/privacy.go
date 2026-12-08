@@ -85,6 +85,8 @@ func (s *Service) ExportMe(ctx context.Context, userID string) (map[string]any, 
 			FROM memberships m JOIN households h ON h.id = m.household_id WHERE m.user_id = ?`},
 		{"sessions", nil, `SELECT created_at, last_seen_at, expires_at, user_agent FROM sessions WHERE user_id = ?`},
 		{"passkeys", nil, `SELECT name, created_at, last_used_at FROM webauthn_credentials WHERE user_id = ?`},
+		// Whether and since when an authenticator app is set up, never the secret.
+		{"authenticatorApp", nil, `SELECT created_at, confirmed_at FROM totp_credentials WHERE user_id = ?`},
 		{"oidcIdentities", nil, `SELECT issuer, email, created_at, last_used_at FROM oidc_identities WHERE user_id = ?`},
 		{"votes", nil, `SELECT c.household_id, c.week, p.class, json_extract(v.content, '$.title') AS recipe, cv.vote, cv.updated_at
 			FROM cycle_votes cv JOIN cycles c ON c.id = cv.cycle_id JOIN cycle_proposals p ON p.id = cv.proposal_id

@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { forgetPush } from '@/composables/push'
 import { computed, ref } from 'vue'
-import { api, call, setCsrfToken, type HouseholdSummary, type Me } from '@/api/client'
+import { ApiError, api, call, setCsrfToken, type HouseholdSummary, type Me, type SecondFactorChallenge } from '@/api/client'
 import { getPasskey } from '@/api/webauthn'
 import { setLocale, type Locale } from '@/i18n'
 import { claimShoppingStorage, useShoppingStore } from './shopping'
@@ -47,8 +47,36 @@ export const useSessionStore = defineStore('session', () => {
     return me.value !== null
   }
 
-  async function login(email: string, password: string): Promise<void> {
-    const data = await call(api.POST('/auth/password-login', { body: { email, password } }))
+  /**
+   * Signs in with e-mail and password. With an authenticator app set up
+   * (ADR 0016) it returns the pending sign-in instead; finish it with
+   * secondFactor().
+   */
+  async function login(email: string, password: string): Promise<SecondFactorChallenge | null> {
+    try {
+      const data = await call(api.POST('/auth/password-login', { body: { email, password } }))
+      apply(data)
+      setLocale(data.user.locale as Locale)
+      return null
+    } catch (e) {
+      if (e instanceof ApiError && e.slug === 'second-factor-required' && e.problem?.secondFactor) return e.problem.secondFactor
+      throw e
+    }
+  }
+
+  /** Second step of a password sign-in: TOTP, recovery code or passkey. */
+  async function secondFactor(token: string, method: 'totp' | 'recovery', code: string): Promise<void> {
+    const data = await call(api.POST('/auth/second-factor', { body: { token, method, code } }))
+    apply(data)
+    setLocale(data.user.locale as Locale)
+  }
+
+  async function secondFactorPasskey(token: string): Promise<void> {
+    const ceremony = await call(api.POST('/auth/second-factor/passkey-options', { body: { token } }))
+    const credential = await getPasskey(ceremony.options)
+    const data = await call(
+      api.POST('/auth/second-factor', { body: { token, method: 'passkey', ceremonyId: ceremony.ceremonyId, credential } }),
+    )
     apply(data)
     setLocale(data.user.locale as Locale)
   }
@@ -111,5 +139,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { me, user, households, current, loaded, ensure, login, passkeyLogin, recoveryLogin, registerWithInvitation, logout, refresh, reset, selectHousehold }
+  return { me, user, households, current, loaded, ensure, login, secondFactor, secondFactorPasskey, passkeyLogin, recoveryLogin, registerWithInvitation, logout, refresh, reset, selectHousehold }
 })

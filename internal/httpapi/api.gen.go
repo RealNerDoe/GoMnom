@@ -1347,6 +1347,48 @@ func (e Scope) Valid() bool {
 	}
 }
 
+// Defines values for SecondFactorChallengeFactors.
+const (
+	SecondFactorChallengeFactorsPasskey  SecondFactorChallengeFactors = "passkey"
+	SecondFactorChallengeFactorsRecovery SecondFactorChallengeFactors = "recovery"
+	SecondFactorChallengeFactorsTotp     SecondFactorChallengeFactors = "totp"
+)
+
+// Valid indicates whether the value is a known member of the SecondFactorChallengeFactors enum.
+func (e SecondFactorChallengeFactors) Valid() bool {
+	switch e {
+	case SecondFactorChallengeFactorsPasskey:
+		return true
+	case SecondFactorChallengeFactorsRecovery:
+		return true
+	case SecondFactorChallengeFactorsTotp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecondFactorLoginMethod.
+const (
+	SecondFactorLoginMethodPasskey  SecondFactorLoginMethod = "passkey"
+	SecondFactorLoginMethodRecovery SecondFactorLoginMethod = "recovery"
+	SecondFactorLoginMethodTotp     SecondFactorLoginMethod = "totp"
+)
+
+// Valid indicates whether the value is a known member of the SecondFactorLoginMethod enum.
+func (e SecondFactorLoginMethod) Valid() bool {
+	switch e {
+	case SecondFactorLoginMethodPasskey:
+		return true
+	case SecondFactorLoginMethodRecovery:
+		return true
+	case SecondFactorLoginMethodTotp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionInfoMethod.
 const (
 	SessionInfoMethodOidc     SessionInfoMethod = "oidc"
@@ -2414,7 +2456,16 @@ type Me struct {
 	// CsrfToken Send as `X-CSRF-Token` with every unsafe request of this session.
 	CsrfToken  string             `json:"csrfToken"`
 	Households []HouseholdSummary `json:"households"`
-	User       User               `json:"user"`
+
+	// SecondFactorSetupRequired The instance requires a second factor (GOMNOM_REQUIRE_2FA) and this
+	// account has none. Until it is set up, only reading the own account,
+	// setting up TOTP and signing out are allowed; everything else answers
+	// 403 `second-factor-setup-required`.
+	SecondFactorSetupRequired bool `json:"secondFactorSetupRequired"`
+
+	// TotpEnabled An authenticator app is set up; password confirmations then need a code.
+	TotpEnabled bool `json:"totpEnabled"`
+	User        User `json:"user"`
 }
 
 // MeUpdate defines model for MeUpdate.
@@ -2782,6 +2833,11 @@ type PasswordLogin struct {
 	Password string `json:"password"`
 }
 
+// PendingLoginToken defines model for PendingLoginToken.
+type PendingLoginToken struct {
+	Token string `json:"token"`
+}
+
 // PlanChange defines model for PlanChange.
 type PlanChange struct {
 	// Assignments Slot index → dish ID (a winning proposal of the slot's class).
@@ -2938,10 +2994,11 @@ type Problem struct {
 	Instance *string       `json:"instance,omitempty"`
 
 	// RemainingCorrections For rejected agent results, how many corrections the lease still allows.
-	RemainingCorrections *int    `json:"remainingCorrections,omitempty"`
-	RequestId            *string `json:"requestId,omitempty"`
-	Status               int     `json:"status"`
-	Title                string  `json:"title"`
+	RemainingCorrections *int                   `json:"remainingCorrections,omitempty"`
+	RequestId            *string                `json:"requestId,omitempty"`
+	SecondFactor         *SecondFactorChallenge `json:"secondFactor,omitempty"`
+	Status               int                    `json:"status"`
+	Title                string                 `json:"title"`
 
 	// Type URI identifying the problem type.
 	//
@@ -3119,7 +3176,9 @@ type RatingTask struct {
 
 // Reauthenticate defines model for Reauthenticate.
 type Reauthenticate struct {
-	Password string `json:"password"`
+	// Code Current TOTP code; required when an authenticator app is set up.
+	Code     *string `json:"code,omitempty"`
+	Password string  `json:"password"`
 }
 
 // Recipe defines model for Recipe.
@@ -3443,6 +3502,37 @@ type Schedule struct {
 // Scope defines model for Scope.
 type Scope string
 
+// SecondFactorChallenge defines model for SecondFactorChallenge.
+type SecondFactorChallenge struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Factors Second factors this account can use.
+	Factors []SecondFactorChallengeFactors `json:"factors"`
+
+	// Token Pending sign-in; send it to `/auth/second-factor`. Never put it in a URL.
+	Token string `json:"token"`
+}
+
+// SecondFactorChallengeFactors defines model for SecondFactorChallenge.Factors.
+type SecondFactorChallengeFactors string
+
+// SecondFactorLogin defines model for SecondFactorLogin.
+type SecondFactorLogin struct {
+	// CeremonyId From `/auth/second-factor/passkey-options` (method `passkey`).
+	CeremonyId *string `json:"ceremonyId,omitempty"`
+
+	// Code TOTP or recovery code (methods `totp` and `recovery`).
+	Code *string `json:"code,omitempty"`
+
+	// Credential Result of `PublicKeyCredential.toJSON()` (method `passkey`).
+	Credential *map[string]any         `json:"credential,omitempty"`
+	Method     SecondFactorLoginMethod `json:"method"`
+	Token      string                  `json:"token"`
+}
+
+// SecondFactorLoginMethod defines model for SecondFactorLogin.Method.
+type SecondFactorLoginMethod string
+
 // ServiceAccount defines model for ServiceAccount.
 type ServiceAccount struct {
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -3737,6 +3827,40 @@ type SystemInfo struct {
 	//
 	// Examples: 0.1.0
 	Version string `json:"version"`
+}
+
+// TOTPCode defines model for TOTPCode.
+type TOTPCode struct {
+	Code string `json:"code"`
+}
+
+// TOTPConfirmed defines model for TOTPConfirmed.
+type TOTPConfirmed struct {
+	// RecoveryCodes New recovery codes, only if the account had none. Shown once.
+	RecoveryCodes *[]string `json:"recoveryCodes,omitempty"`
+}
+
+// TOTPSetup defines model for TOTPSetup.
+type TOTPSetup struct {
+	// QrCodeSvg The URI as QR code, a self-contained SVG document.
+	QrCodeSvg string `json:"qrCodeSvg"`
+
+	// Secret Base32 secret for manual entry.
+	//
+	// Examples: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+	Secret string `json:"secret"`
+
+	// Uri `otpauth://totp/…` URI.
+	Uri string `json:"uri"`
+}
+
+// TOTPStatus defines model for TOTPStatus.
+type TOTPStatus struct {
+	ConfirmedAt *time.Time `json:"confirmedAt,omitempty"`
+	Enabled     bool       `json:"enabled"`
+
+	// Required The instance requires a second factor from this account (GOMNOM_REQUIRE_2FA).
+	Required bool `json:"required"`
 }
 
 // Targets Soft goals for suggestions (estimates).
@@ -4061,6 +4185,12 @@ type ReauthenticateJSONRequestBody = Reauthenticate
 // RecoveryLoginJSONRequestBody defines body for RecoveryLogin for application/json ContentType.
 type RecoveryLoginJSONRequestBody = RecoveryLogin
 
+// SecondFactorLoginJSONRequestBody defines body for SecondFactorLogin for application/json ContentType.
+type SecondFactorLoginJSONRequestBody = SecondFactorLogin
+
+// BeginSecondFactorPasskeyJSONRequestBody defines body for BeginSecondFactorPasskey for application/json ContentType.
+type BeginSecondFactorPasskeyJSONRequestBody = PendingLoginToken
+
 // SignupJSONRequestBody defines body for Signup for application/json ContentType.
 type SignupJSONRequestBody = Signup
 
@@ -4199,6 +4329,9 @@ type ChangePasswordJSONRequestBody = PasswordChange
 // AddPushDeviceJSONRequestBody defines body for AddPushDevice for application/json ContentType.
 type AddPushDeviceJSONRequestBody = PushDeviceCreate
 
+// ConfirmTOTPJSONRequestBody defines body for ConfirmTOTP for application/json ContentType.
+type ConfirmTOTPJSONRequestBody = TOTPCode
+
 // ApproveOAuthRequestJSONRequestBody defines body for ApproveOAuthRequest for application/json ContentType.
 type ApproveOAuthRequestJSONRequestBody = OAuthApproval
 
@@ -4252,6 +4385,12 @@ type ServerInterface interface {
 	// RecoveryLogin Sign in with a one-time recovery code.
 	// (POST /auth/recovery-login)
 	RecoveryLogin(w http.ResponseWriter, r *http.Request)
+	// SecondFactorLogin Finish a password sign-in with the second factor.
+	// (POST /auth/second-factor)
+	SecondFactorLogin(w http.ResponseWriter, r *http.Request)
+	// BeginSecondFactorPasskey Start a passkey check as the second step after the password.
+	// (POST /auth/second-factor/passkey-options)
+	BeginSecondFactorPasskey(w http.ResponseWriter, r *http.Request)
 	// Signup Create an account with its own household (only when self-registration is enabled).
 	// (POST /auth/signup)
 	Signup(w http.ResponseWriter, r *http.Request)
@@ -4642,6 +4781,18 @@ type ServerInterface interface {
 	// RevokeMySession Sign out one session.
 	// (DELETE /me/sessions/{sessionId})
 	RevokeMySession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// RemoveTOTP Remove the authenticator app (recent sign-in required).
+	// (DELETE /me/totp)
+	RemoveTOTP(w http.ResponseWriter, r *http.Request)
+	// GetTOTPStatus Whether an authenticator app (TOTP) is set up.
+	// (GET /me/totp)
+	GetTOTPStatus(w http.ResponseWriter, r *http.Request)
+	// BeginTOTPSetup Start setting up an authenticator app (recent sign-in required).
+	// (POST /me/totp)
+	BeginTOTPSetup(w http.ResponseWriter, r *http.Request)
+	// ConfirmTOTP Activate the authenticator app with a first code (recent sign-in required).
+	// (POST /me/totp/confirm)
+	ConfirmTOTP(w http.ResponseWriter, r *http.Request)
 	// GetOAuthRequest A pending app connection, for the consent page (ADR 0013).
 	// (GET /oauth/requests/{requestId})
 	GetOAuthRequest(w http.ResponseWriter, r *http.Request, requestId OAuthRequestId)
@@ -4991,6 +5142,34 @@ func (siw *ServerInterfaceWrapper) RecoveryLogin(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RecoveryLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SecondFactorLogin operation middleware
+func (siw *ServerInterfaceWrapper) SecondFactorLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SecondFactorLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginSecondFactorPasskey operation middleware
+func (siw *ServerInterfaceWrapper) BeginSecondFactorPasskey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginSecondFactorPasskey(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9189,6 +9368,62 @@ func (siw *ServerInterfaceWrapper) RevokeMySession(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveTOTP operation middleware
+func (siw *ServerInterfaceWrapper) RemoveTOTP(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveTOTP(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTOTPStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTOTPStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginTOTPSetup operation middleware
+func (siw *ServerInterfaceWrapper) BeginTOTPSetup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginTOTPSetup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmTOTP operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmTOTP(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmTOTP(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOAuthRequest operation middleware
 func (siw *ServerInterfaceWrapper) GetOAuthRequest(w http.ResponseWriter, r *http.Request) {
 
@@ -9432,6 +9667,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.GetOpenAPISpec)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/password-login", wrapper.PasswordLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-factor/passkey-options", wrapper.BeginSecondFactorPasskey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-factor", wrapper.SecondFactorLogin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/methods", wrapper.GetAuthMethods)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/start", wrapper.StartOIDCLogin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
@@ -9458,6 +9695,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/identities", wrapper.ListIdentities)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/identities", wrapper.StartIdentityLink)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/identities/{identityId}", wrapper.UnlinkIdentity)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/totp", wrapper.RemoveTOTP)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/totp", wrapper.GetTOTPStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/totp", wrapper.BeginTOTPSetup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/totp/confirm", wrapper.ConfirmTOTP)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/recovery-codes", wrapper.GetRecoveryCodeStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/recovery-codes", wrapper.CreateRecoveryCodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households", wrapper.ListHouseholds)
@@ -10356,6 +10597,104 @@ type RecoveryLogindefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RecoveryLogindefaultApplicationProblemPlusJSONResponse) VisitRecoveryLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SecondFactorLoginRequestObject struct {
+	Body *SecondFactorLoginJSONRequestBody
+}
+
+type SecondFactorLoginResponseObject interface {
+	VisitSecondFactorLoginResponse(w http.ResponseWriter) error
+}
+
+type SecondFactorLogin200JSONResponse Me
+
+func (response SecondFactorLogin200JSONResponse) VisitSecondFactorLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SecondFactorLogindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SecondFactorLogindefaultApplicationProblemPlusJSONResponse) VisitSecondFactorLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactorPasskeyRequestObject struct {
+	Body *BeginSecondFactorPasskeyJSONRequestBody
+}
+
+type BeginSecondFactorPasskeyResponseObject interface {
+	VisitBeginSecondFactorPasskeyResponse(w http.ResponseWriter) error
+}
+
+type BeginSecondFactorPasskey200JSONResponse WebAuthnCeremony
+
+func (response BeginSecondFactorPasskey200JSONResponse) VisitBeginSecondFactorPasskeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginSecondFactorPasskeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BeginSecondFactorPasskeydefaultApplicationProblemPlusJSONResponse) VisitBeginSecondFactorPasskeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -17134,6 +17473,193 @@ func (response RevokeMySessiondefaultApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type RemoveTOTPRequestObject struct {
+}
+
+type RemoveTOTPResponseObject interface {
+	VisitRemoveTOTPResponse(w http.ResponseWriter) error
+}
+
+type RemoveTOTP204Response struct {
+}
+
+func (response RemoveTOTP204Response) VisitRemoveTOTPResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveTOTPdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveTOTPdefaultApplicationProblemPlusJSONResponse) VisitRemoveTOTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTOTPStatusRequestObject struct {
+}
+
+type GetTOTPStatusResponseObject interface {
+	VisitGetTOTPStatusResponse(w http.ResponseWriter) error
+}
+
+type GetTOTPStatus200JSONResponse TOTPStatus
+
+func (response GetTOTPStatus200JSONResponse) VisitGetTOTPStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTOTPStatusdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetTOTPStatusdefaultApplicationProblemPlusJSONResponse) VisitGetTOTPStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginTOTPSetupRequestObject struct {
+}
+
+type BeginTOTPSetupResponseObject interface {
+	VisitBeginTOTPSetupResponse(w http.ResponseWriter) error
+}
+
+type BeginTOTPSetup201JSONResponse TOTPSetup
+
+func (response BeginTOTPSetup201JSONResponse) VisitBeginTOTPSetupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginTOTPSetupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BeginTOTPSetupdefaultApplicationProblemPlusJSONResponse) VisitBeginTOTPSetupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTOTPRequestObject struct {
+	Body *ConfirmTOTPJSONRequestBody
+}
+
+type ConfirmTOTPResponseObject interface {
+	VisitConfirmTOTPResponse(w http.ResponseWriter) error
+}
+
+type ConfirmTOTP200JSONResponse TOTPConfirmed
+
+func (response ConfirmTOTP200JSONResponse) VisitConfirmTOTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmTOTPdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmTOTPdefaultApplicationProblemPlusJSONResponse) VisitConfirmTOTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOAuthRequestRequestObject struct {
 	RequestId OAuthRequestId `json:"requestId"`
 }
@@ -17498,6 +18024,12 @@ type StrictServerInterface interface {
 	// RecoveryLogin Sign in with a one-time recovery code.
 	// (POST /auth/recovery-login)
 	RecoveryLogin(ctx context.Context, request RecoveryLoginRequestObject) (RecoveryLoginResponseObject, error)
+	// SecondFactorLogin Finish a password sign-in with the second factor.
+	// (POST /auth/second-factor)
+	SecondFactorLogin(ctx context.Context, request SecondFactorLoginRequestObject) (SecondFactorLoginResponseObject, error)
+	// BeginSecondFactorPasskey Start a passkey check as the second step after the password.
+	// (POST /auth/second-factor/passkey-options)
+	BeginSecondFactorPasskey(ctx context.Context, request BeginSecondFactorPasskeyRequestObject) (BeginSecondFactorPasskeyResponseObject, error)
 	// Signup Create an account with its own household (only when self-registration is enabled).
 	// (POST /auth/signup)
 	Signup(ctx context.Context, request SignupRequestObject) (SignupResponseObject, error)
@@ -17888,6 +18420,18 @@ type StrictServerInterface interface {
 	// RevokeMySession Sign out one session.
 	// (DELETE /me/sessions/{sessionId})
 	RevokeMySession(ctx context.Context, request RevokeMySessionRequestObject) (RevokeMySessionResponseObject, error)
+	// RemoveTOTP Remove the authenticator app (recent sign-in required).
+	// (DELETE /me/totp)
+	RemoveTOTP(ctx context.Context, request RemoveTOTPRequestObject) (RemoveTOTPResponseObject, error)
+	// GetTOTPStatus Whether an authenticator app (TOTP) is set up.
+	// (GET /me/totp)
+	GetTOTPStatus(ctx context.Context, request GetTOTPStatusRequestObject) (GetTOTPStatusResponseObject, error)
+	// BeginTOTPSetup Start setting up an authenticator app (recent sign-in required).
+	// (POST /me/totp)
+	BeginTOTPSetup(ctx context.Context, request BeginTOTPSetupRequestObject) (BeginTOTPSetupResponseObject, error)
+	// ConfirmTOTP Activate the authenticator app with a first code (recent sign-in required).
+	// (POST /me/totp/confirm)
+	ConfirmTOTP(ctx context.Context, request ConfirmTOTPRequestObject) (ConfirmTOTPResponseObject, error)
 	// GetOAuthRequest A pending app connection, for the consent page (ADR 0013).
 	// (GET /oauth/requests/{requestId})
 	GetOAuthRequest(ctx context.Context, request GetOAuthRequestRequestObject) (GetOAuthRequestResponseObject, error)
@@ -18412,6 +18956,68 @@ func (sh *strictHandler) RecoveryLogin(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RecoveryLoginResponseObject); ok {
 		if err := validResponse.VisitRecoveryLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SecondFactorLogin operation middleware
+func (sh *strictHandler) SecondFactorLogin(w http.ResponseWriter, r *http.Request) {
+	var request SecondFactorLoginRequestObject
+
+	var body SecondFactorLoginJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SecondFactorLogin(ctx, request.(SecondFactorLoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SecondFactorLogin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SecondFactorLoginResponseObject); ok {
+		if err := validResponse.VisitSecondFactorLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginSecondFactorPasskey operation middleware
+func (sh *strictHandler) BeginSecondFactorPasskey(w http.ResponseWriter, r *http.Request) {
+	var request BeginSecondFactorPasskeyRequestObject
+
+	var body BeginSecondFactorPasskeyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BeginSecondFactorPasskey(ctx, request.(BeginSecondFactorPasskeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginSecondFactorPasskey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginSecondFactorPasskeyResponseObject); ok {
+		if err := validResponse.VisitBeginSecondFactorPasskeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22142,6 +22748,109 @@ func (sh *strictHandler) RevokeMySession(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeMySessionResponseObject); ok {
 		if err := validResponse.VisitRevokeMySessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveTOTP operation middleware
+func (sh *strictHandler) RemoveTOTP(w http.ResponseWriter, r *http.Request) {
+	var request RemoveTOTPRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveTOTP(ctx, request.(RemoveTOTPRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveTOTP")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveTOTPResponseObject); ok {
+		if err := validResponse.VisitRemoveTOTPResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTOTPStatus operation middleware
+func (sh *strictHandler) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetTOTPStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTOTPStatus(ctx, request.(GetTOTPStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTOTPStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTOTPStatusResponseObject); ok {
+		if err := validResponse.VisitGetTOTPStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginTOTPSetup operation middleware
+func (sh *strictHandler) BeginTOTPSetup(w http.ResponseWriter, r *http.Request) {
+	var request BeginTOTPSetupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BeginTOTPSetup(ctx, request.(BeginTOTPSetupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginTOTPSetup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginTOTPSetupResponseObject); ok {
+		if err := validResponse.VisitBeginTOTPSetupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmTOTP operation middleware
+func (sh *strictHandler) ConfirmTOTP(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmTOTPRequestObject
+
+	var body ConfirmTOTPJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmTOTP(ctx, request.(ConfirmTOTPRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmTOTP")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmTOTPResponseObject); ok {
+		if err := validResponse.VisitConfirmTOTPResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

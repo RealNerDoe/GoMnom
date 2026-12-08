@@ -61,7 +61,7 @@ location / {
 
 ## Geheimnisse
 
-Jede Einstellung akzeptiert auch `<KEY>_FILE` mit dem Pfad einer Datei **im Container**, die den Wert enthält; ein Zeilenumbruch am Ende wird entfernt. Das gilt etwa für `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY` und `GOMNOM_VAPID_PRIVATE_KEY`, zum Beispiel mit einem Compose-Secret:
+Jede Einstellung akzeptiert auch `<KEY>_FILE` mit dem Pfad einer Datei **im Container**, die den Wert enthält; ein Zeilenumbruch am Ende wird entfernt. Das gilt etwa für `GOMNOM_SMTP_PASSWORD`, `GOMNOM_OIDC_CLIENT_SECRET`, `GOMNOM_AI_API_KEY`, `GOMNOM_VAPID_PRIVATE_KEY` und `GOMNOM_TOTP_KEY`, zum Beispiel mit einem Compose-Secret:
 
 ```yaml
 services:
@@ -76,6 +76,8 @@ secrets:
 ```
 
 Entweder den Wert oder `_FILE` setzen: beides zugleich, auch ein leeres `GOMNOM_SMTP_PASSWORD=` in der `.env`, bricht den Start mit einer Fehlermeldung ab.
+
+`GOMNOM_TOTP_KEY` verschlüsselt die Geheimnisse der Authenticator-Apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Ohne ihn erzeugt GoMnom beim ersten Start einen Schlüssel und legt ihn in der Datenbank ab; ein gestohlenes Backup enthält dann beides. Einen erzeugen mit `openssl rand -base64 32`, als Secret außerhalb des Datenvolumes ablegen und eine Kopie getrennt von den Backups aufbewahren. Geht der Schlüssel verloren oder wird er gewechselt, meldet das Log beim Start, wie viele Einrichtungen nicht lesbar sind; die Betroffenen melden sich per Passkey oder Recovery-Code an (oder per `gomnom user reset-2fa`) und richten die App neu ein.
 
 ## Raspberry Pi
 
@@ -127,13 +129,14 @@ docker compose pull && docker compose up -d
 
 - Migrationen laufen beim Start nach einem automatischen Backup. Vor Hauptversionen die Release Notes lesen.
 - Downgrades werden nicht unterstützt: Das Schema geht nur vorwärts. Zurück geht es, indem man das vor der Migration geschriebene Backup mit dem älteren Image wiederherstellt.
-- Push-Abos überstehen Upgrades, solange der VAPID-Schlüssel bleibt (er liegt in der Datenbank oder in `GOMNOM_VAPID_PRIVATE_KEY_FILE`).
+- Push-Abos überstehen Upgrades, solange der VAPID-Schlüssel bleibt (er liegt in der Datenbank oder in `GOMNOM_VAPID_PRIVATE_KEY_FILE`). Dasselbe gilt für Authenticator-Apps und `GOMNOM_TOTP_KEY`.
 
 ## Hosting für mehrere Haushalte
 
 - `GOMNOM_SIGNUP_ENABLED=true` lässt Menschen selbst ein Konto mit eigenem Haushalt anlegen; sonst entstehen Konten nur über Einladungen und `gomnom user create-owner`.
 - Quoten: `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER`, `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD`, `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD`.
-- Betreiber-CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`.
+- Betreiber-CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`, `gomnom user reset-2fa`.
+- `GOMNOM_REQUIRE_2FA=managers` (oder `all`) verlangt von allen, die einen Haushalt verwalten und sich per Passwort anmelden, eine Authenticator-App.
 - Rate Limits: 20 Anmeldungen pro Minute und Adresse (danach eine pro Minute), 5 Fehlversuche pro Konto; URL-Importe pro Haushalt 30 am Stück, danach einer alle 10 Sekunden (`GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL`); Grenzen für Testnachrichten und Bestätigungsmails (pro Mitglied), Einladungsmails (pro Mitglied und Haushalt) und Passwortänderungen (5 pro 15 Minuten und Konto).
 
 ## Lasttest

@@ -155,3 +155,38 @@ func InvitationMail(locale, inviter, household, link string, expires time.Time) 
 		Text: inviter + " invites you to join the household \"" + household + "\" on GoMnom and plan the week together.\n\n" + link +
 			"\n\nThe invitation is valid until " + FormatTime(expires, locale) + " and can be used once."}
 }
+
+// Changes to the sign-in that the person is told about by e-mail
+// (ADR 0016), so an unexpected change does not go unnoticed.
+const (
+	SecurityTOTPEnabled  = "totp.enabled"
+	SecurityTOTPDisabled = "totp.disabled"
+	SecurityTOTPReset    = "totp.reset"
+)
+
+// SecurityMail describes a change to the sign-in. It contains no link,
+// so it cannot be imitated for phishing.
+func SecurityMail(locale, event string) Mail {
+	type text struct{ subject, body string }
+	de := map[string]text{
+		SecurityTOTPEnabled: {"Zwei-Faktor-Anmeldung für GoMnom eingerichtet",
+			"Für dein GoMnom-Konto ist jetzt eine Authenticator-App eingerichtet. Nach dem Passwort fragt GoMnom ab sofort nach einem Code aus der App."},
+		SecurityTOTPDisabled: {"Zwei-Faktor-Anmeldung für GoMnom entfernt",
+			"Die Authenticator-App wurde von deinem GoMnom-Konto entfernt. Für die Anmeldung mit Passwort reicht jetzt wieder das Passwort."},
+		SecurityTOTPReset: {"Zwei-Faktor-Anmeldung für GoMnom zurückgesetzt",
+			"Der Betreiber deiner GoMnom-Instanz hat die Authenticator-App deines Kontos zurückgesetzt. Richte sie unter Konto → Sicherheit neu ein."},
+	}
+	en := map[string]text{
+		SecurityTOTPEnabled: {"Two-factor sign-in set up for GoMnom",
+			"An authenticator app is now set up for your GoMnom account. After the password, GoMnom now asks for a code from the app."},
+		SecurityTOTPDisabled: {"Two-factor sign-in removed for GoMnom",
+			"The authenticator app was removed from your GoMnom account. Signing in with a password now needs only the password again."},
+		SecurityTOTPReset: {"Two-factor sign-in reset for GoMnom",
+			"The operator of your GoMnom instance reset the authenticator app of your account. Set it up again under Account → Security."},
+	}
+	t, hint := en[event], "If this was not you, sign in, check Account → Security and change your password, or contact the operator of your instance."
+	if locale == "de" {
+		t, hint = de[event], "Wenn du das nicht warst, melde dich an, prüfe Konto → Sicherheit und ändere dein Passwort, oder wende dich an den Betreiber deiner Instanz."
+	}
+	return Mail{Subject: t.subject, Text: t.body + "\n\n" + hint}
+}

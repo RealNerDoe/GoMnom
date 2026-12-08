@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.21.0
+  version: 0.22.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -128,12 +128,71 @@ paths:
         Sets the session cookie. Wrong e-mail and wrong password are not
         distinguished. Attempts are rate limited per client address and per
         account (429 with `Retry-After`).
+
+        If the account has TOTP set up (ADR 0016), a correct password answers
+        401 `second-factor-required` instead, without a cookie. The problem
+        carries `secondFactor` with a pending sign-in token (valid for five
+        minutes and five attempts) and the factors the account can use;
+        finish with `POST /auth/second-factor`.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/PasswordLogin"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/second-factor/passkey-options:
+    post:
+      operationId: beginSecondFactorPasskey
+      security: []
+      tags: [auth]
+      summary: Start a passkey check as the second step after the password.
+      description: |
+        Options for `navigator.credentials.get()`, limited to the passkeys of
+        the pending account. Does not count as an attempt. An unknown or
+        expired token answers 401 `second-factor-expired`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PendingLoginToken"
+      responses:
+        "200":
+          description: Ceremony started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAuthnCeremony"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/second-factor:
+    post:
+      operationId: secondFactorLogin
+      security: []
+      tags: [auth]
+      summary: Finish a password sign-in with the second factor.
+      description: |
+        Checks a TOTP code, a recovery code (used up) or a passkey assertion
+        and sets the session cookie. A wrong factor answers 401
+        `second-factor-failed`; after five attempts, or after five minutes,
+        the pending sign-in is gone (401 `second-factor-expired`) and the
+        password has to be entered again. A TOTP code is never accepted twice.
+        Rate limited like the password sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecondFactorLogin"
       responses:
         "200":
           description: Signed in.
@@ -292,7 +351,8 @@ paths:
         Adding or removing passkeys and creating recovery codes require a
         sign-in within the last ten minutes (403 `reauthentication-required`).
         This endpoint refreshes that time with the password; a passkey sign-in
-        does the same.
+        does the same. With TOTP set up, `code` must be a current code from
+        the authenticator app as well (422 on `/code` otherwise).
       requestBody:
         required: true
         content:
@@ -610,6 +670,70 @@ paths:
       responses:
         "204":
           description: Unlinked.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/totp:
+    get:
+      operationId: getTOTPStatus
+      tags: [account]
+      summary: Whether an authenticator app (TOTP) is set up.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TOTPStatus"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: beginTOTPSetup
+      tags: [account]
+      summary: Start setting up an authenticator app (recent sign-in required).
+      description: |
+        Creates a new secret and returns it once, as text, as `otpauth://` URI
+        and as QR code (SVG, generated on the server). It becomes active only
+        after `POST /me/totp/confirm`; a new call replaces an unconfirmed
+        setup. With an active app, 409 `conflict`: remove it first.
+      responses:
+        "201":
+          description: Setup started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TOTPSetup"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeTOTP
+      tags: [account]
+      summary: Remove the authenticator app (recent sign-in required).
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/totp/confirm:
+    post:
+      operationId: confirmTOTP
+      tags: [account]
+      summary: Activate the authenticator app with a first code (recent sign-in required).
+      description: |
+        A wrong code answers 422 on `/code`. If the account has no recovery
+        codes yet, ten are created and returned once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TOTPCode"
+      responses:
+        "200":
+          description: Active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TOTPConfirmed"
         default:
           $ref: "#/components/responses/Problem"
   /me/recovery-codes:
@@ -3468,6 +3592,8 @@ components:
         remainingCorrections:
           type: integer
           description: For rejected agent results, how many corrections the lease still allows.
+        secondFactor:
+          $ref: "#/components/schemas/SecondFactorChallenge"
     FieldError:
       type: object
       required: [field, message]
@@ -3518,10 +3644,20 @@ components:
       x-enum-varnames: [NavTabOverview, NavTabVote, NavTabPlan, NavTabShopping, NavTabRatings]
     Me:
       type: object
-      required: [user, households, csrfToken]
+      required: [user, households, csrfToken, totpEnabled, secondFactorSetupRequired]
       properties:
         user:
           $ref: "#/components/schemas/User"
+        totpEnabled:
+          type: boolean
+          description: An authenticator app is set up; password confirmations then need a code.
+        secondFactorSetupRequired:
+          type: boolean
+          description: |
+            The instance requires a second factor (GOMNOM_REQUIRE_2FA) and this
+            account has none. Until it is set up, only reading the own account,
+            setting up TOTP and signing out are allowed; everything else answers
+            403 `second-factor-setup-required`.
         households:
           type: array
           items:
@@ -3734,6 +3870,99 @@ components:
         password:
           type: string
           maxLength: 1024
+        code:
+          type: string
+          maxLength: 32
+          description: Current TOTP code; required when an authenticator app is set up.
+    SecondFactorChallenge:
+      type: object
+      required: [token, factors, expiresAt]
+      properties:
+        token:
+          type: string
+          description: Pending sign-in; send it to `/auth/second-factor`. Never put it in a URL.
+        factors:
+          type: array
+          description: Second factors this account can use.
+          items:
+            type: string
+            enum: [totp, passkey, recovery]
+        expiresAt:
+          type: string
+          format: date-time
+    PendingLoginToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+    SecondFactorLogin:
+      type: object
+      additionalProperties: false
+      required: [token, method]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+        method:
+          type: string
+          enum: [totp, passkey, recovery]
+        code:
+          type: string
+          maxLength: 64
+          description: TOTP or recovery code (methods `totp` and `recovery`).
+        ceremonyId:
+          type: string
+          maxLength: 64
+          description: From `/auth/second-factor/passkey-options` (method `passkey`).
+        credential:
+          type: object
+          description: Result of `PublicKeyCredential.toJSON()` (method `passkey`).
+          additionalProperties: true
+    TOTPStatus:
+      type: object
+      required: [enabled, required]
+      properties:
+        enabled:
+          type: boolean
+        confirmedAt:
+          type: string
+          format: date-time
+        required:
+          type: boolean
+          description: The instance requires a second factor from this account (GOMNOM_REQUIRE_2FA).
+    TOTPSetup:
+      type: object
+      required: [secret, uri, qrCodeSvg]
+      properties:
+        secret:
+          type: string
+          description: Base32 secret for manual entry.
+          examples: ["JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"]
+        uri:
+          type: string
+          description: "`otpauth://totp/…` URI."
+        qrCodeSvg:
+          type: string
+          description: The URI as QR code, a self-contained SVG document.
+    TOTPCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 32
+    TOTPConfirmed:
+      type: object
+      properties:
+        recoveryCodes:
+          type: array
+          description: New recovery codes, only if the account had none. Shown once.
+          items:
+            type: string
     RecoveryCodeStatus:
       type: object
       required: [remaining]
