@@ -1544,6 +1544,9 @@ button.icon {
 /* catalog */
 .list-row.column {
   flex-direction: column;
+  /* Single line: with wrap the line width would follow the content
+     (e.g. a nowrap sub line) and the row would overflow the card. */
+  flex-wrap: nowrap;
   align-items: stretch;
 }
 
@@ -1934,6 +1937,11 @@ a.button.secondary {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+/* Portions, leftovers and devices matter while cooking: wrap, don't cut. */
+.cooking-row .list-sub {
+  white-space: normal;
 }
 
 .hints {
