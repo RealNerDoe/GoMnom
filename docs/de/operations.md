@@ -29,7 +29,7 @@ printf '%s\n' "$pw" | docker compose exec -T gomnom /gomnom user create-owner \
 Danach anmelden, die Startrezepte hinzufügen, den Zeitplan des Haushalts setzen und die anderen einladen (*Mitglieder → Jemanden einladen*).
 
 - Die Daten liegen in `./volumes/gomnom`; der Container läuft als `GOMNOM_UID:GOMNOM_GID` (Standard 1000:1000) mit schreibgeschütztem Dateisystem und ohne Capabilities.
-- Images: `nerdoe/gomnom` (Docker Hub) und `ghcr.io/realnerdoe/gomnom`, beide multi-arch (amd64, arm64) mit SBOM und Provenance. Eine Hauptversion (`:1`) oder eine genaue Version (`:1.0.0`) festlegen; bis `1.0.0` erschienen ist, den Release Candidate festlegen (z. B. `:1.0.0-rc5`), denn `:1` gibt es noch nicht. `edge` folgt dem Entwicklungszweig.
+- Images: `nerdoe/gomnom` (Docker Hub) und `ghcr.io/realnerdoe/gomnom`, beide multi-arch (amd64, arm64) mit SBOM und Provenance. Eine Hauptversion (`:1`) oder eine genaue Version (`:1.0.0`) festlegen; bis `1.0.0` erschienen ist, den Release Candidate festlegen (z. B. `:1.0.0-rc6`), denn `:1` gibt es noch nicht. `edge` folgt dem Entwicklungszweig.
 
 ## Reverse Proxy
 

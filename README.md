@@ -8,7 +8,7 @@ Self-hosted, collaborative meal planning for households.
 
 GoMnom runs the weekly cycle of a household: recipe suggestions, a shared vote with fair tie-breaking, a meal plan with batch cooking, a shopping list and ratings that improve the next suggestions. The PWA is the main interface; notifications arrive via Web Push or e-mail. AI is optional and replaceable: it may suggest recipes but never decides votes, permissions or shopping quantities.
 
-> **Status:** release candidate `1.0.0-rc5`. Usable; expect small changes until `1.0.0`. What is covered: [docs/implementation-status.md](docs/implementation-status.md). Further changes are proposed as ADRs ([docs/en/adr](docs/en/adr)).
+> **Status:** release candidate `1.0.0-rc6`. Usable; expect small changes until `1.0.0`. What is covered: [docs/implementation-status.md](docs/implementation-status.md). Further changes are proposed as ADRs ([docs/en/adr](docs/en/adr)).
 
 - Go · SQLite · Vue 3 PWA · one container (linux/amd64, linux/arm64; runs on a Raspberry Pi)
 - API-first: REST `/api/v1`, described by [OpenAPI 3.1](api/openapi.yaml)
