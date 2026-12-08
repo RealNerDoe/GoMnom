@@ -21,29 +21,52 @@ type RecipeShare struct {
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 	RevokedAt     *time.Time
-	AcceptedCount int
+	AcceptedAt    *time.Time
+	DeclinedAt    *time.Time
 }
 
-// Usable reports whether the invitation can still be previewed and accepted.
-func (s RecipeShare) Usable(now time.Time) bool { return s.RevokedAt == nil && now.Before(s.ExpiresAt) }
+// Share states as the sharing household sees them.
+const (
+	ShareOpen     = "open"
+	ShareAccepted = "accepted"
+	ShareDeclined = "declined"
+	ShareRevoked  = "revoked"
+	ShareExpired  = "expired"
+)
+
+// Status is the state of the link at now.
+func (s RecipeShare) Status(now time.Time) string {
+	switch {
+	case s.AcceptedAt != nil:
+		return ShareAccepted
+	case s.DeclinedAt != nil:
+		return ShareDeclined
+	case s.RevokedAt != nil:
+		return ShareRevoked
+	case !now.Before(s.ExpiresAt):
+		return ShareExpired
+	}
+	return ShareOpen
+}
+
+// Usable reports whether the link can still be previewed, accepted or
+// declined. Links are single use.
+func (s RecipeShare) Usable(now time.Time) bool { return s.Status(now) == ShareOpen }
 
 const shareCols = `s.id, s.token_hash, s.household_id, s.recipe_id, s.recipe_version, s.include_source, s.created_by,
-	COALESCE(u.display_name, ''), s.created_at, s.expires_at, s.revoked_at, s.accepted_count`
+	COALESCE(u.display_name, ''), s.created_at, s.expires_at, s.revoked_at, s.accepted_at, s.declined_at`
 
 func scanShare(row interface{ Scan(...any) error }) (RecipeShare, error) {
 	var s RecipeShare
 	var include int
 	var c, e int64
-	var revoked sql.NullInt64
+	var revoked, accepted, declined sql.NullInt64
 	if err := row.Scan(&s.ID, &s.TokenHash, &s.HouseholdID, &s.RecipeID, &s.RecipeVersion, &include, &s.CreatedBy,
-		&s.CreatedByName, &c, &e, &revoked, &s.AcceptedCount); err != nil {
+		&s.CreatedByName, &c, &e, &revoked, &accepted, &declined); err != nil {
 		return s, notFound(err)
 	}
 	s.IncludeSource, s.CreatedAt, s.ExpiresAt = include == 1, fromMS(c), fromMS(e)
-	if revoked.Valid {
-		t := fromMS(revoked.Int64)
-		s.RevokedAt = &t
-	}
+	s.RevokedAt, s.AcceptedAt, s.DeclinedAt = optTime(revoked), optTime(accepted), optTime(declined)
 	return s, nil
 }
 
@@ -74,7 +97,7 @@ func ListRecipeShares(ctx context.Context, q Querier, householdID, recipeID stri
 	since := ms(now.Add(-30 * 24 * time.Hour))
 	rows, err := q.QueryContext(ctx, `SELECT `+shareCols+` FROM recipe_shares s LEFT JOIN users u ON u.id = s.created_by
 		WHERE s.household_id = ? AND s.recipe_id = ? AND s.expires_at > ? AND (s.revoked_at IS NULL OR s.revoked_at > ?)
-		ORDER BY s.created_at DESC, s.id`, householdID, recipeID, since, since)
+		ORDER BY s.created_at DESC, s.id DESC`, householdID, recipeID, since, since)
 	if err != nil {
 		return nil, err
 	}
@@ -93,21 +116,28 @@ func ListRecipeShares(ctx context.Context, q Querier, householdID, recipeID stri
 // CountOpenRecipeShares counts usable invitations of a household.
 func CountOpenRecipeShares(ctx context.Context, q Querier, householdID string, now time.Time) (int, error) {
 	var n int
-	err := q.QueryRowContext(ctx, `SELECT count(*) FROM recipe_shares WHERE household_id = ? AND revoked_at IS NULL AND expires_at > ?`,
+	err := q.QueryRowContext(ctx, `SELECT count(*) FROM recipe_shares WHERE household_id = ? AND revoked_at IS NULL
+		AND accepted_at IS NULL AND declined_at IS NULL AND expires_at > ?`,
 		householdID, ms(now)).Scan(&n)
 	return n, err
 }
 
-// RevokeRecipeShare ends an invitation; already revoked ones are ErrNotFound.
+// RevokeRecipeShare ends an open invitation; used or revoked ones are ErrNotFound.
 func RevokeRecipeShare(ctx context.Context, q Querier, householdID, recipeID, id string, now time.Time) error {
-	r, err := q.ExecContext(ctx, `UPDATE recipe_shares SET revoked_at = ? WHERE household_id = ? AND recipe_id = ? AND id = ? AND revoked_at IS NULL`,
-		ms(now), householdID, recipeID, id)
+	r, err := q.ExecContext(ctx, `UPDATE recipe_shares SET revoked_at = ? WHERE household_id = ? AND recipe_id = ? AND id = ?
+		AND revoked_at IS NULL AND accepted_at IS NULL AND declined_at IS NULL`, ms(now), householdID, recipeID, id)
 	return affected(r, err)
 }
 
-// CountRecipeShareAccepted adds one acceptance.
-func CountRecipeShareAccepted(ctx context.Context, q Querier, id string) error {
-	r, err := q.ExecContext(ctx, `UPDATE recipe_shares SET accepted_count = accepted_count + 1 WHERE id = ?`, id)
+// CloseRecipeShare marks an open link as accepted or declined. It
+// succeeds only once, so concurrent requests cannot both use the link.
+func CloseRecipeShare(ctx context.Context, q Querier, id string, accepted bool, now time.Time) error {
+	col := "declined_at"
+	if accepted {
+		col = "accepted_at"
+	}
+	r, err := q.ExecContext(ctx, `UPDATE recipe_shares SET `+col+` = ? WHERE id = ? AND revoked_at IS NULL
+		AND accepted_at IS NULL AND declined_at IS NULL AND expires_at > ?`, ms(now), id, ms(now))
 	return affected(r, err)
 }
 

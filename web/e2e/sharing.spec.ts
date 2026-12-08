@@ -37,5 +37,18 @@ test('a recipe is shared by link and saved as a copy in another household', asyn
   await expect(page.getByTestId('shared-by')).toContainText(`E2E-Share A ${stamp}`)
   const { body: copies } = await apiCall(page, 'GET', `/households/${to.id}/recipes`)
   expect(copies.items.map((r: { title: string }) => r.title)).toContain('Geteilter Linseneintopf')
-  expect(problems).toEqual([])
+
+  // Single use: the link is gone once the copy is saved.
+  await page.goto(link)
+  await expect(page.getByTestId('share-page').getByRole('alert')).toBeVisible()
+
+  // Declining ends a link as well; the sharing household sees the outcome.
+  const { body: second } = await apiCall(page, 'POST', `/households/${from.id}/recipes/${recipe.id}/shares`, {})
+  await page.goto(second.url)
+  await page.getByTestId('decline-shared').click()
+  await page.getByTestId('app-dialog').locator('button[type=submit]').click()
+  await expect(page.getByTestId('share-declined')).toBeVisible()
+  const { body: list } = await apiCall(page, 'GET', `/households/${from.id}/recipes/${recipe.id}/shares`)
+  expect(list.items.map((x: { status: string }) => x.status)).toEqual(['declined', 'accepted'])
+  expect(problems.filter((p) => !p.includes('the server responded with a status of 410'))).toEqual([])
 })

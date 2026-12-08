@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.23.0
+  version: 0.24.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -1727,8 +1727,9 @@ paths:
       tags: [recipes]
       summary: Invitations to copy this recipe (owners and admins, ADR 0015).
       description: |
-        Open ones and those that ended in the last 30 days. Only the number of
-        acceptances is shown, never who accepted. Members get 403.
+        Open ones and those that ended in the last 30 days, with their status
+        (open, accepted, declined, revoked, expired); never who accepted or
+        declined. Members get 403.
       responses:
         "200":
           description: Invitations, newest first.
@@ -1743,11 +1744,11 @@ paths:
       tags: [recipes]
       summary: Share the current version with other households (owners and admins).
       description: |
-        Creates a reusable invitation for exactly the current version. Anyone
-        with the link and an account on this instance can see the recipe and
-        save an independent copy in one of their households. The token is
-        returned once; the link has it in the URL fragment. Rate limited per
-        person (429).
+        Creates a single-use invitation for exactly the current version.
+        Anyone with the link and an account on this instance can see the
+        recipe and either save an independent copy in one of their households
+        or decline; either ends the link at once. The token is returned once;
+        the link has it in the URL fragment. Rate limited per person (429).
       requestBody:
         required: true
         content:
@@ -1788,9 +1789,9 @@ paths:
       tags: [recipes]
       summary: Show a shared recipe before saving a copy (signed in).
       description: |
-        The token is sent in the body, never in the URL. Unknown, revoked or
-        expired tokens, and recipes deleted since, answer 410
-        `recipe-share-invalid`; wrong tokens are rate limited per person.
+        The token is sent in the body, never in the URL. Unknown, used,
+        declined, revoked or expired tokens, and recipes deleted since, answer
+        410 `recipe-share-invalid`; wrong tokens are rate limited per person.
         Ingredients of the sharing household's own catalog come without ID.
         `targets` lists the caller's households and whether a copy is
         already there.
@@ -1815,7 +1816,8 @@ paths:
       tags: [recipes]
       summary: Save an independent copy in one of my households.
       description: |
-        The copy starts at version 1 with origin `shared`. Ingredients of the
+        Ends the link (single use). The copy starts at version 1 with origin
+        `shared`. Ingredients of the
         sharing household's own catalog are matched by name in the target
         household or become unmapped lines. 409 `already-copied` if the target
         already has a copy of this version, 409 `conflict` for the sharing
@@ -1833,6 +1835,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RecipeShareAccepted"
+        default:
+          $ref: "#/components/responses/Problem"
+  /recipe-shares/decline:
+    post:
+      operationId: declineRecipeShare
+      tags: [recipes]
+      summary: Decline a shared recipe; the link ends at once.
+      description: |
+        The sharing household sees that the link was declined, not by whom.
+        Invalid links answer 410 `recipe-share-invalid`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeShareToken"
+      responses:
+        "204":
+          description: Declined.
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/recipes/{recipeId}/favorite:
@@ -4484,7 +4505,7 @@ components:
           format: date-time
     RecipeShare:
       type: object
-      required: [id, version, includeSource, createdBy, createdAt, expiresAt, acceptedCount, active]
+      required: [id, version, includeSource, createdBy, createdAt, expiresAt, status]
       properties:
         id:
           type: string
@@ -4502,15 +4523,14 @@ components:
         expiresAt:
           type: string
           format: date-time
-        revokedAt:
+        status:
+          type: string
+          enum: [open, accepted, declined, revoked, expired]
+          description: Links are single use; never says who accepted or declined.
+        closedAt:
           type: string
           format: date-time
-        acceptedCount:
-          type: integer
-          description: How often a copy was saved; never by whom.
-        active:
-          type: boolean
-          description: Neither expired nor revoked.
+          description: When it was accepted, declined or revoked.
     RecipeShareList:
       type: object
       required: [items]
