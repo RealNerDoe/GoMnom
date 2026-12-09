@@ -77,7 +77,7 @@ secrets:
 
 Set either the value or `_FILE`: both at once, even an empty `GOMNOM_SMTP_PASSWORD=` in `.env`, stop the start with an error.
 
-`GOMNOM_TOTP_KEY` encrypts the secrets of authenticator apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Without it, GoMnom generates a key on first start and keeps it in the database; then a stolen backup contains both. Create one with `openssl rand -base64 32`, store it as a secret outside the data volume and keep a copy apart from the backups. If the key is lost or changed, the log reports at startup how many setups cannot be read; those people sign in with a passkey or a recovery code (or `gomnom user reset-2fa`) and set up the app again.
+`GOMNOM_TOTP_KEY` encrypts the secrets of authenticator apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Without it, GoMnom generates a key on first start and keeps it in the database; then a stolen backup contains both. Create one with `openssl rand -base64 32`, store it as a secret outside the data volume and keep a copy apart from the backups. If the key is lost or changed, the log reports at startup how many setups cannot be read; those people sign in with a passkey or a recovery code (or `gomnom user reset-2fa`) and set up the app again. Moving a generated key out of the database without new setups: [FAQ](faq.md#how-do-i-move-the-generated-key-out-of-the-database-without-new-setups).
 
 ## Raspberry Pi
 
