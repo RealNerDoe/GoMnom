@@ -4,7 +4,7 @@ GoMnom is a self-hosted service for collaborative meal planning. A single Go bin
 
 **Contents:** [Architecture](#architecture) · [Configuration](#configuration) · [Running with Docker Compose](#running-with-docker-compose) · [CLI](#cli) · [Sign-in](#sign-in) · [Integrations](#integrations-and-api-tokens) · [Backup and restore](#backup-and-restore) · [API](#api) · [Development](#development) · [Decisions](#architecture-decisions)
 
-**More:** [Getting started](getting-started.md) (tour with screenshots) · [Quick start](quickstart.md) (try it locally) · [Operations](operations.md) (installation, proxy, Raspberry Pi, monitoring, backups, upgrades, load test) · [Example .env](dotenv.md) · [Privacy](privacy.md) · [Accessibility](accessibility.md)
+**More:** [Getting started](getting-started.md) (tour with screenshots) · [Quick start](quickstart.md) (try it locally) · [Operations](operations.md) (installation, proxy, Raspberry Pi, monitoring, backups, upgrades, load test) · [Example .env](dotenv.md) · [FAQ](faq.md) · [Privacy](privacy.md) · [Accessibility](accessibility.md)
 
 ## Architecture
 

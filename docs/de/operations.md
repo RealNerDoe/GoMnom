@@ -77,7 +77,7 @@ secrets:
 
 Entweder den Wert oder `_FILE` setzen: beides zugleich, auch ein leeres `GOMNOM_SMTP_PASSWORD=` in der `.env`, bricht den Start mit einer Fehlermeldung ab.
 
-`GOMNOM_TOTP_KEY` verschlüsselt die Geheimnisse der Authenticator-Apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Ohne ihn erzeugt GoMnom beim ersten Start einen Schlüssel und legt ihn in der Datenbank ab; ein gestohlenes Backup enthält dann beides. Einen erzeugen mit `openssl rand -base64 32`, als Secret außerhalb des Datenvolumes ablegen und eine Kopie getrennt von den Backups aufbewahren. Geht der Schlüssel verloren oder wird er gewechselt, meldet das Log beim Start, wie viele Einrichtungen nicht lesbar sind; die Betroffenen melden sich per Passkey oder Recovery-Code an (oder per `gomnom user reset-2fa`) und richten die App neu ein.
+`GOMNOM_TOTP_KEY` verschlüsselt die Geheimnisse der Authenticator-Apps ([ADR 0016](adr/0016-two-factor-authentication.md)). Ohne ihn erzeugt GoMnom beim ersten Start einen Schlüssel und legt ihn in der Datenbank ab; ein gestohlenes Backup enthält dann beides. Einen erzeugen mit `openssl rand -base64 32`, als Secret außerhalb des Datenvolumes ablegen und eine Kopie getrennt von den Backups aufbewahren. Geht der Schlüssel verloren oder wird er gewechselt, meldet das Log beim Start, wie viele Einrichtungen nicht lesbar sind; die Betroffenen melden sich per Passkey oder Recovery-Code an (oder per `gomnom user reset-2fa`) und richten die App neu ein. Einen erzeugten Schlüssel aus der Datenbank übernehmen, ohne neu einzurichten: [FAQ](faq.md#wie-übernehme-ich-den-erzeugten-schlüssel-aus-der-datenbank-ohne-neu-einzurichten).
 
 ## Raspberry Pi
 
