@@ -4,7 +4,7 @@ GoMnom is a self-hosted service for collaborative meal planning. A single Go bin
 
 **Contents:** [Architecture](#architecture) · [Configuration](#configuration) · [Running with Docker Compose](#running-with-docker-compose) · [CLI](#cli) · [Sign-in](#sign-in) · [Integrations](#integrations-and-api-tokens) · [Backup and restore](#backup-and-restore) · [API](#api) · [Development](#development) · [Decisions](#architecture-decisions)
 
-**More:** [Getting started](getting-started.md) (tour with screenshots) · [Quick start](quickstart.md) (try it locally) · [Operations](operations.md) (installation, proxy, Raspberry Pi, monitoring, backups, upgrades, load test) · [Privacy](privacy.md) · [Accessibility](accessibility.md)
+**More:** [Getting started](getting-started.md) (tour with screenshots) · [Quick start](quickstart.md) (try it locally) · [Operations](operations.md) (installation, proxy, Raspberry Pi, monitoring, backups, upgrades, load test) · [Example .env](dotenv.md) · [Privacy](privacy.md) · [Accessibility](accessibility.md)
 
 ## Architecture
 
@@ -26,6 +26,8 @@ Phase-by-phase progress: [implementation-status.md](../implementation-status.md)
 ## Configuration
 
 Configuration comes from environment variables. An optional dotenv file (`GOMNOM_ENV_FILE`, default `.env`) is read as well; the real environment wins. Every key also accepts `<KEY>_FILE` with a path to a file containing the value, for secrets. Invalid values stop the start with a message naming the key; unknown `GOMNOM_*` keys are logged as warnings, except the ones Docker Compose reads from the same `.env` (`GOMNOM_IMAGE`, `GOMNOM_DOMAIN`, `GOMNOM_HOST_PORT`, `GOMNOM_UID`, `GOMNOM_GID`).
+
+A complete, commented `.env` with every key and the changes per version: [Example .env](dotenv.md).
 
 Household settings (schedules, devices, diets, notification targets) are stored in the database and edited in the PWA, not here.
 
