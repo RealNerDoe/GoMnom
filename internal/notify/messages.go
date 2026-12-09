@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Events members can be notified about.
@@ -118,7 +119,7 @@ func Render(event, locale string, d Data) Message {
 		m.Body = pick("Benachrichtigungen kommen auf diesem Weg an.", "Notifications reach you this way.")
 	}
 	if d.Household != "" {
-		m.Title = d.Household + ": " + m.Title
+		m.Title = OneLine(d.Household) + ": " + m.Title
 	}
 	return m
 }
@@ -146,6 +147,8 @@ func VerificationMail(locale, link string) Mail {
 
 // InvitationMail invites someone to a household.
 func InvitationMail(locale, inviter, household, link string, expires time.Time) Mail {
+	// Names come from users; older data may still hold line breaks.
+	inviter, household = OneLine(inviter), OneLine(household)
 	if locale == "de" {
 		return Mail{Subject: inviter + " lädt dich zu „" + household + "“ in GoMnom ein",
 			Text: inviter + " lädt dich ein, dem Haushalt „" + household + "“ in GoMnom beizutreten und gemeinsam die Woche zu planen.\n\n" + link +
@@ -162,6 +165,13 @@ const (
 	SecurityTOTPEnabled  = "totp.enabled"
 	SecurityTOTPDisabled = "totp.disabled"
 	SecurityTOTPReset    = "totp.reset"
+	// Further changes to the sign-in (audit finding L2).
+	SecurityPasswordChanged = "password.changed"
+	SecurityPasswordReset   = "password.reset"
+	SecurityRecoveryLogin   = "recovery_code.used"
+	SecurityRecoveryCodes   = "recovery_codes.created"
+	SecurityPasskeyAdded    = "passkey.added"
+	SecurityPasskeyRemoved  = "passkey.removed"
 )
 
 // SecurityMail describes a change to the sign-in. It contains no link,
@@ -175,6 +185,18 @@ func SecurityMail(locale, event string) Mail {
 			"Die Authenticator-App wurde von deinem GoMnom-Konto entfernt. Für die Anmeldung mit Passwort reicht jetzt wieder das Passwort."},
 		SecurityTOTPReset: {"Zwei-Faktor-Anmeldung für GoMnom zurückgesetzt",
 			"Der Betreiber deiner GoMnom-Instanz hat die Authenticator-App deines Kontos zurückgesetzt. Richte sie unter Konto → Sicherheit neu ein."},
+		SecurityPasswordChanged: {"Passwort für GoMnom geändert",
+			"Das Passwort deines GoMnom-Kontos wurde geändert. Andere Sitzungen und verbundene KI-Apps wurden abgemeldet."},
+		SecurityPasswordReset: {"Passwort für GoMnom zurückgesetzt",
+			"Der Betreiber deiner GoMnom-Instanz hat das Passwort deines Kontos zurückgesetzt. Alle Sitzungen und verbundenen KI-Apps wurden abgemeldet."},
+		SecurityRecoveryLogin: {"Anmeldung mit Wiederherstellungscode bei GoMnom",
+			"Jemand hat sich mit einem deiner Wiederherstellungscodes bei GoMnom angemeldet. Der Code ist damit verbraucht."},
+		SecurityRecoveryCodes: {"Neue Wiederherstellungscodes für GoMnom",
+			"Für dein GoMnom-Konto wurden neue Wiederherstellungscodes erzeugt. Die alten gelten nicht mehr."},
+		SecurityPasskeyAdded: {"Neuer Passkey für GoMnom",
+			"Zu deinem GoMnom-Konto wurde ein Passkey hinzugefügt. Mit ihm kann man sich ohne Passwort anmelden."},
+		SecurityPasskeyRemoved: {"Passkey von GoMnom entfernt",
+			"Von deinem GoMnom-Konto wurde ein Passkey entfernt."},
 	}
 	en := map[string]text{
 		SecurityTOTPEnabled: {"Two-factor sign-in set up for GoMnom",
@@ -183,10 +205,29 @@ func SecurityMail(locale, event string) Mail {
 			"The authenticator app was removed from your GoMnom account. Signing in with a password now needs only the password again."},
 		SecurityTOTPReset: {"Two-factor sign-in reset for GoMnom",
 			"The operator of your GoMnom instance reset the authenticator app of your account. Set it up again under Account → Security."},
+		SecurityPasswordChanged: {"Password changed for GoMnom",
+			"The password of your GoMnom account was changed. Other sessions and connected AI apps were signed out."},
+		SecurityPasswordReset: {"Password reset for GoMnom",
+			"The operator of your GoMnom instance reset the password of your account. All sessions and connected AI apps were signed out."},
+		SecurityRecoveryLogin: {"Sign-in with a recovery code on GoMnom",
+			"Someone signed in to GoMnom with one of your recovery codes. That code is now used up."},
+		SecurityRecoveryCodes: {"New recovery codes for GoMnom",
+			"New recovery codes were created for your GoMnom account. The old ones no longer work."},
+		SecurityPasskeyAdded: {"New passkey for GoMnom",
+			"A passkey was added to your GoMnom account. It signs in without a password."},
+		SecurityPasskeyRemoved: {"Passkey removed from GoMnom",
+			"A passkey was removed from your GoMnom account."},
 	}
 	t, hint := en[event], "If this was not you, sign in, check Account → Security and change your password, or contact the operator of your instance."
 	if locale == "de" {
 		t, hint = de[event], "Wenn du das nicht warst, melde dich an, prüfe Konto → Sicherheit und ändere dein Passwort, oder wende dich an den Betreiber deiner Instanz."
 	}
 	return Mail{Subject: t.subject, Text: t.body + "\n\n" + hint}
+}
+
+// OneLine turns control characters (line breaks, tabs) in user-provided
+// names into spaces, so a name cannot start a paragraph or a link in a
+// mail.
+func OneLine(s string) string {
+	return strings.Join(strings.FieldsFunc(s, unicode.IsControl), " ")
 }

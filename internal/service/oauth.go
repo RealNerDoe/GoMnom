@@ -561,14 +561,17 @@ func pkceMatches(verifier, challenge string) bool {
 	return auth.Equal(base64.RawURLEncoding.EncodeToString(sum[:]), challenge)
 }
 
-// activeGrant loads a grant that is not revoked and whose person is still
-// a member of the household.
+// activeGrant loads a grant that is not revoked, whose person is still a
+// member of the household and whose account is not disabled.
 func activeGrant(ctx context.Context, q storage.Querier, id string) (storage.OAuthGrant, error) {
 	g, err := storage.GetOAuthGrant(ctx, q, id)
 	if err != nil {
 		return g, err
 	}
 	if g.RevokedAt != nil {
+		return g, storage.ErrNotFound
+	}
+	if u, err := storage.GetUser(ctx, q, g.UserID); err != nil || u.Disabled {
 		return g, storage.ErrNotFound
 	}
 	if _, err := storage.GetMembership(ctx, q, g.HouseholdID, g.UserID); err != nil {

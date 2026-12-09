@@ -249,3 +249,16 @@ func TestHSTSOnlyWhenSecure(t *testing.T) {
 		t.Error("HSTS must not be set for untrusted forwarded proto")
 	}
 }
+
+// Audit finding R2: anonymous requests leave no idempotency records.
+func TestAnonymousRequestsAreNotStoredForIdempotency(t *testing.T) {
+	e := newEnv(t)
+	for i := range 3 {
+		e.client().do("POST", "/api/v1/auth/password-login", map[string]string{"email": "nobody@example.org", "password": "wrong password!"},
+			map[string]string{"Idempotency-Key": fmt.Sprintf("k%d", i)})
+	}
+	var n int
+	if err := e.db.R.QueryRow(`SELECT count(*) FROM idempotency_keys`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("stored records: %d %v", n, err)
+	}
+}

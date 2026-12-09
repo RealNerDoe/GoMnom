@@ -36,6 +36,15 @@ func configureTwoFactor(ctx context.Context, cfg config.Config, svc *service.Ser
 	return nil
 }
 
+// configureCLIMail lets operator commands send security e-mails to the
+// person concerned, if SMTP is set up.
+func configureCLIMail(cfg config.Config, svc *service.Service) {
+	if cfg.SMTP.Enabled() {
+		svc.ConfigureNotifications(service.NotifyConfig{Enabled: true, Mail: &notify.SMTPSender{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port,
+			Username: cfg.SMTP.Username, Password: cfg.SMTP.Password, From: *cfg.SMTP.From, TLS: cfg.SMTP.TLS}})
+	}
+}
+
 // cmdResetTwoFactor removes the authenticator app of an account whose
 // owner lost it. Only operators can do this, through the CLI.
 func cmdResetTwoFactor(args []string, stdout io.Writer) error {
@@ -52,10 +61,7 @@ func cmdResetTwoFactor(args []string, stdout io.Writer) error {
 		return err
 	}
 	return withService(func(ctx context.Context, svc *service.Service) error {
-		if cfg.SMTP.Enabled() {
-			svc.ConfigureNotifications(service.NotifyConfig{Enabled: true, Mail: &notify.SMTPSender{Host: cfg.SMTP.Host, Port: cfg.SMTP.Port,
-				Username: cfg.SMTP.Username, Password: cfg.SMTP.Password, From: *cfg.SMTP.From, TLS: cfg.SMTP.TLS}})
-		}
+		configureCLIMail(cfg, svc)
 		found, err := svc.ResetTOTPByEmail(ctx, *email)
 		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("no account with e-mail %s", *email)

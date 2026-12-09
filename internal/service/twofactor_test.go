@@ -137,3 +137,60 @@ func TestPendingLoginsArePurged(t *testing.T) {
 		t.Fatalf("pending logins left: %d %v", n, err)
 	}
 }
+
+func TestPendingLoginAllowsFiveAttempts(t *testing.T) {
+	e := newCycleEnv(t, 1, false)
+	if _, err := e.svc.ConfigureTwoFactor(e.ctx, Require2FAOff, ""); err != nil {
+		t.Fatal(err)
+	}
+	secret := e.enableTOTP(e.members[0])
+	_, err := e.svc.PasswordLogin(e.ctx, "owner@example.org", "correct horse battery", "test")
+	var ch *SecondFactorChallenge
+	if !errors.As(err, &ch) {
+		t.Fatalf("challenge: %v", err)
+	}
+	for i := range 5 {
+		if _, err := e.svc.FinishSecondFactor(e.ctx, RelyingParty{}, SecondFactorInput{Token: ch.Token, Method: FactorTOTP, Code: "000000"}); !errors.Is(err, ErrSecondFactorFailed) {
+			t.Fatalf("attempt %d: %v", i, err)
+		}
+	}
+	code := auth.TOTPCode(secret, auth.TOTPStep(e.clock.Now()), auth.TOTPDigits)
+	if _, err := e.svc.FinishSecondFactor(e.ctx, RelyingParty{}, SecondFactorInput{Token: ch.Token, Method: FactorTOTP, Code: code}); !errors.Is(err, ErrSecondFactorExpired) {
+		t.Fatalf("sixth attempt with the right code: %v", err)
+	}
+}
+
+// Audit finding L2: changes to the sign-in are mailed to the person.
+func TestSecurityMailsForSignInChanges(t *testing.T) {
+	e := newCycleEnv(t, 1, false)
+	_, mail := e.enableNotify("https://meals.example.org", true)
+	owner := e.members[0]
+	subjects := func() []string {
+		mail.mu.Lock()
+		defer mail.mu.Unlock()
+		out := make([]string, len(mail.sent))
+		for i, m := range mail.sent {
+			out[i] = m.mail.Subject
+		}
+		return out
+	}
+	codes, err := e.svc.CreateRecoveryCodes(e.ctx, e.session(owner))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.RecoveryLogin(e.ctx, "owner@example.org", codes[0], "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ChangePassword(e.ctx, owner, e.session(owner), "correct horse battery", "another long password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SetPasswordByEmail(e.ctx, "owner@example.org", "correct horse battery"); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(subjects(), " | ")
+	for _, want := range []string{"Neue Wiederherstellungscodes", "Anmeldung mit Wiederherstellungscode", "Passwort für GoMnom geändert", "Passwort für GoMnom zurückgesetzt"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing mail %q in %s", want, got)
+		}
+	}
+}

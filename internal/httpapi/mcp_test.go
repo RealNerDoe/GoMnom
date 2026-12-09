@@ -449,3 +449,69 @@ func TestMCPDisabled(t *testing.T) {
 		t.Error("MCP off for https")
 	}
 }
+
+// TestMCPAppsEndWithTheAccount is the regression test for the audit
+// finding M2: AI app connections do not outlive a disabled account or a
+// password reset.
+func TestMCPAppsEndWithTheAccount(t *testing.T) {
+	e := newMCPEnv(t)
+	anna, h := e.owner("anna@example.org")
+	person := e.signedIn("anna@example.org")
+	scopes := []string{"recipes:read"}
+	ping := func(token string) int { return rpc(e.bearer(token), "ping", nil).Code }
+
+	// Disabled without revocation (e.g. older data): the grant no longer counts.
+	tok, client := connect(t, e, person, h.ID, scopes)
+	if code := ping(tok.AccessToken); code != 200 {
+		t.Fatalf("ping: %d", code)
+	}
+	if _, err := e.db.W.Exec(`UPDATE users SET disabled_at = 1 WHERE id = ?`, anna.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code := ping(tok.AccessToken); code != 401 {
+		t.Fatalf("token of a disabled account: %d", code)
+	}
+	refresh := url.Values{"grant_type": {"refresh_token"}, "client_id": {client}, "refresh_token": {tok.RefreshToken}}
+	if rr := form(e.client(), "/oauth/token", refresh); decodeToken(t, rr).Error != "invalid_grant" {
+		t.Fatalf("refresh of a disabled account: %s", rr.Body)
+	}
+	if _, err := e.db.W.Exec(`UPDATE users SET disabled_at = NULL WHERE id = ?`, anna.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Disabling through the CLI, a CLI password reset and an own password
+	// change revoke all connections.
+	steps := []struct {
+		name string
+		act  func()
+	}{
+		{"disable", func() {
+			if err := e.svc.OperatorSetDisabled(context.Background(), "anna@example.org", true); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.svc.OperatorSetDisabled(context.Background(), "anna@example.org", false); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"set-password", func() {
+			if err := e.svc.SetPasswordByEmail(context.Background(), "anna@example.org", testPassword); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		// Last: the password differs afterwards.
+		{"own change", func() {
+			if rr := person.do("PUT", "/api/v1/me/password", map[string]string{"currentPassword": testPassword, "newPassword": testPassword + "!"}, nil); rr.Code != 204 {
+				t.Fatalf("change password: %d %s", rr.Code, rr.Body)
+			}
+		}},
+	}
+	for _, step := range steps {
+		name, act := step.name, step.act
+		person = e.signedIn("anna@example.org")
+		tok, _ := connect(t, e, person, h.ID, scopes)
+		act()
+		if code := ping(tok.AccessToken); code != 401 {
+			t.Fatalf("%s: token still works (%d)", name, code)
+		}
+	}
+}

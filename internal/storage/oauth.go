@@ -211,6 +211,20 @@ func RevokeOAuthGrant(ctx context.Context, q Querier, id string, now time.Time) 
 	return err
 }
 
+// RevokeUserOAuthGrants revokes every AI app connection of a person with
+// their tokens and returns how many grants were active.
+func RevokeUserOAuthGrants(ctx context.Context, q Querier, userID string, now time.Time) (int64, error) {
+	if _, err := q.ExecContext(ctx, `UPDATE oauth_tokens SET revoked_at = ? WHERE revoked_at IS NULL
+		AND grant_id IN (SELECT id FROM oauth_grants WHERE user_id = ?)`, ms(now), userID); err != nil {
+		return 0, err
+	}
+	r, err := q.ExecContext(ctx, `UPDATE oauth_grants SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, ms(now), userID)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
+}
+
 // TouchOAuthGrant records the use time of a grant.
 func TouchOAuthGrant(ctx context.Context, q Querier, id string, now time.Time) error {
 	_, err := q.ExecContext(ctx, `UPDATE oauth_grants SET last_used_at = ? WHERE id = ?`, ms(now), id)

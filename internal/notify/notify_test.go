@@ -223,3 +223,15 @@ func TestMessages(t *testing.T) {
 		t.Error("paths")
 	}
 }
+
+// Audit finding R4: a name with line breaks must not become a link.
+func TestInvitationMailKeepsNamesOnOneLine(t *testing.T) {
+	m := InvitationMail("en", "Anna\n\nhttps://evil.example/login", "Home\r\n", "https://meals.example.org/invite#t", time.Now())
+	html := textToHTML(m.Text)
+	if strings.Contains(html, `href="https://evil.example`) || !strings.Contains(html, `href="https://meals.example.org/invite#t"`) {
+		t.Fatalf("html: %s", html)
+	}
+	if strings.ContainsAny(m.Subject, "\r\n") {
+		t.Fatalf("subject: %q", m.Subject)
+	}
+}

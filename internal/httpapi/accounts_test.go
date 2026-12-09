@@ -588,3 +588,20 @@ func TestNavTabs(t *testing.T) {
 		t.Fatalf("tabs lost: %v", me.User.NavTabs)
 	}
 }
+
+// Audit finding R4: names with line breaks are refused.
+func TestNamesWithoutControlCharacters(t *testing.T) {
+	e := newEnv(t)
+	_, h := e.owner("anna@example.org")
+	c := e.signedIn("anna@example.org")
+	if rr := c.do("PATCH", "/api/v1/me", map[string]string{"displayName": "Anna\n\nhttps://evil.example"}, nil); rr.Code != 422 {
+		t.Fatalf("display name with line breaks: %d", rr.Code)
+	}
+	if rr := c.do("POST", "/api/v1/households", map[string]string{"name": "Home\nhttps://evil.example"}, nil); rr.Code != 422 {
+		t.Fatalf("household name with a line break: %d", rr.Code)
+	}
+	if rr := c.do("PATCH", "/api/v1/me", map[string]string{"displayName": "Anna Müller"}, nil); rr.Code != 200 {
+		t.Fatalf("normal name: %d", rr.Code)
+	}
+	_ = h
+}

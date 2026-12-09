@@ -165,7 +165,12 @@ func cmdSetPassword(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	cfg, _, err := loadConfig()
+	if err != nil {
+		return err
+	}
 	return withService(func(ctx context.Context, svc *service.Service) error {
+		configureCLIMail(cfg, svc)
 		if err := svc.SetPasswordByEmail(ctx, *email, password); err != nil {
 			if errors.Is(err, storage.ErrNotFound) {
 				return fmt.Errorf("no account with e-mail %s", *email)
