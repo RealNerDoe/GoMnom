@@ -320,6 +320,9 @@ func (s *Service) ResetTOTPByEmail(ctx context.Context, email string) (bool, err
 		if err := storage.DeleteUserPendingLogins(ctx, tx, u.ID); err != nil {
 			return err
 		}
+		if _, err := storage.RevokeUserOAuthGrants(ctx, tx, u.ID, now); err != nil {
+			return err
+		}
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{Action: "totp.reset", TargetType: "user", TargetID: u.ID,
 			Details: map[string]any{"via": "cli"}, CreatedAt: now})
 	})
@@ -453,6 +456,7 @@ func (s *Service) FinishSecondFactor(ctx context.Context, rp RelyingParty, in Se
 	if in.Method == FactorRecovery {
 		_ = storage.InsertAudit(ctx, s.db.W, storage.AuditEvent{ActorUserID: u.ID, Action: "recovery_code.used", TargetType: "user",
 			TargetID: u.ID, CreatedAt: now})
+		s.securityMail(ctx, u.ID, notify.SecurityRecoveryLogin)
 	}
 	return s.startSessionWith(ctx, u, "password", p.UserAgent, map[string]any{"secondFactor": in.Method})
 }

@@ -5,7 +5,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -41,16 +40,16 @@ func (s *apiServer) BeginSecondFactorPasskey(ctx context.Context, req BeginSecon
 func (s *apiServer) SecondFactorLogin(ctx context.Context, req SecondFactorLoginRequestObject) (SecondFactorLoginResponseObject, error) {
 	w, r := httpFrom(ctx)
 	ip := ClientIPFrom(ctx).String()
-	if ok, wait := s.deps.LoginIPLimiter.Peek(ip); !ok {
+	if ok, wait := s.deps.LoginIPLimiter.Allow(ip); !ok {
 		return nil, rateLimitedError{wait}
 	}
-	// Failures count against the account like wrong passwords, so new
-	// pending sign-ins do not give an attacker who knows the password
-	// fresh attempts at the code.
+	// Attempts count against the account like passwords, before the check,
+	// so new pending sign-ins or concurrent requests give an attacker who
+	// knows the password no extra tries at the code.
 	email, _ := s.deps.Service.PendingLoginEmail(ctx, req.Body.Token)
 	account := strings.ToLower(email)
 	if account != "" {
-		if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
+		if ok, wait := s.deps.LoginAccountLimiter.Allow(account); !ok {
 			return nil, rateLimitedError{wait}
 		}
 	}
@@ -75,12 +74,6 @@ func (s *apiServer) SecondFactorLogin(ctx context.Context, req SecondFactorLogin
 	}
 	ns, err := s.deps.Service.FinishSecondFactor(ctx, rp, in)
 	if err != nil {
-		if errors.Is(err, service.ErrSecondFactorFailed) || errors.Is(err, service.ErrSecondFactorExpired) {
-			s.deps.LoginIPLimiter.Allow(ip)
-			if account != "" {
-				s.deps.LoginAccountLimiter.Allow(account)
-			}
-		}
 		return nil, err
 	}
 	if account != "" {
@@ -126,15 +119,11 @@ func (s *apiServer) ConfirmTOTP(ctx context.Context, req ConfirmTOTPRequestObjec
 		return nil, err
 	}
 	account := "totp:" + p.User.ID
-	if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
+	if ok, wait := s.deps.LoginAccountLimiter.Allow(account); !ok {
 		return nil, rateLimitedError{wait}
 	}
 	codes, err := s.deps.Service.ConfirmTOTP(ctx, p.Session, req.Body.Code)
 	if err != nil {
-		var v *service.ValidationError
-		if errors.As(err, &v) {
-			s.deps.LoginAccountLimiter.Allow(account)
-		}
 		return nil, err
 	}
 	s.deps.LoginAccountLimiter.Reset(account)

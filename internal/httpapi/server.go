@@ -142,8 +142,12 @@ func principalScope(r *http.Request) string {
 	if t, ok := ServiceFrom(r.Context()); ok {
 		return "service:" + t.Account.ID
 	}
-	return "anonymous"
+	return anonymousScope
 }
+
+// anonymousScope is the scope of requests without session or token; they
+// are not made idempotent.
+const anonymousScope = "anonymous"
 
 // routed reports the matched mux pattern to the access log.
 func routed(mux *http.ServeMux) http.Handler {

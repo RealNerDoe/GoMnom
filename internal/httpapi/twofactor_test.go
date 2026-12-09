@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,13 +189,16 @@ func TestSecondFactorAttemptsAndExpiry(t *testing.T) {
 
 	c := e.client()
 	ch := startLogin(t, c, "anna@example.org")
-	for i := range 5 {
+	// The password counted as the first of five attempts per account; four
+	// wrong codes use up the rest (the pending sign-in itself allows five,
+	// see the service tests).
+	for i := range 4 {
 		if rr := finishLogin(c, map[string]any{"token": ch.Token, "method": "totp", "code": "000000"}); rr.Code != 401 {
 			t.Fatalf("attempt %d: %d", i, rr.Code)
 		}
 	}
-	// Used up after five attempts, even with the right code; the account
-	// is now rate limited like after wrong passwords.
+	// Even the right code is refused now; the account is rate limited
+	// like after wrong passwords.
 	rr := finishLogin(c, map[string]any{"token": ch.Token, "method": "totp", "code": totpNow(secret, clock)})
 	if rr.Code != 429 && (rr.Code != 401 || problemType(t, rr) != ProblemSecondFactorExpired) {
 		t.Fatalf("after five attempts: %d %s", rr.Code, rr.Body)
@@ -305,5 +309,48 @@ func TestSecondFactorRequirement(t *testing.T) {
 	}
 	if rr := member.do("POST", "/api/v1/auth/logout", nil, nil); rr.Code != 204 {
 		t.Fatalf("logout: %d", rr.Code)
+	}
+}
+
+// TestConcurrentAttemptsAreLimited is the regression test for the audit
+// finding M1: attempts are counted before the check, so concurrent wrong
+// passwords or codes cannot all reach it.
+func TestConcurrentAttemptsAreLimited(t *testing.T) {
+	e, clock := newClockEnv(t)
+	e.owner("anna@example.org")
+	setupTOTP(t, e.signedIn("anna@example.org"), clock)
+
+	count := func(n int, attempt func(i int) int) map[int]int {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		codes := map[int]int{}
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				c := attempt(i)
+				mu.Lock()
+				codes[c]++
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
+		return codes
+	}
+	// One pending sign-in, then 50 concurrent wrong codes.
+	ch := startLogin(t, e.client(), "anna@example.org")
+	codes := count(50, func(int) int {
+		return finishLogin(e.client(), map[string]any{"token": ch.Token, "method": "totp", "code": "000000"}).Code
+	})
+	if codes[401] > 5 || codes[401]+codes[429] != 50 {
+		t.Fatalf("parallel wrong codes: %v", codes)
+	}
+
+	wrong := count(50, func(int) int {
+		c := e.client()
+		return c.do("POST", "/api/v1/auth/password-login", map[string]string{"email": "anna@example.org", "password": "wrong password!"}, nil).Code
+	})
+	if wrong[401] > 5 || wrong[401]+wrong[429] != 50 {
+		t.Fatalf("parallel wrong passwords: %v", wrong)
 	}
 }

@@ -4,7 +4,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/RealNerDoe/GoMnom/internal/service"
@@ -55,17 +54,16 @@ func (s *apiServer) PasswordLogin(ctx context.Context, req PasswordLoginRequestO
 	if ok, wait := s.deps.LoginIPLimiter.Allow(ClientIPFrom(ctx).String()); !ok {
 		return nil, rateLimitedError{wait}
 	}
+	// Every attempt counts before the password is checked, so concurrent
+	// requests cannot all pass the limit; success resets it.
 	account := strings.ToLower(strings.TrimSpace(req.Body.Email))
-	if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
+	if ok, wait := s.deps.LoginAccountLimiter.Allow(account); !ok {
 		return nil, rateLimitedError{wait}
 	}
 	ns, err := s.deps.Service.PasswordLogin(ctx, req.Body.Email, req.Body.Password, r.UserAgent())
 	if err != nil {
-		// A second factor still missing keeps the account counter: it is
-		// reset only when the whole sign-in succeeded.
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			s.deps.LoginAccountLimiter.Allow(account)
-		}
+		// A second factor still missing keeps the count: it is reset only
+		// when the whole sign-in succeeded.
 		return nil, err
 	}
 	s.deps.LoginAccountLimiter.Reset(account)

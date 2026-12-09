@@ -35,7 +35,7 @@ func TestIdempotency(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"echo":` + string(body) + `}`))
 	})
-	h := withRequestID(withIdempotency(storage.NewIdempotencyStore(db, nil), principalScope, discardLogger())(inner))
+	h := withRequestID(withIdempotency(storage.NewIdempotencyStore(db, nil), func(*http.Request) string { return "user:test" }, discardLogger())(inner))
 
 	post := func(key, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/api/v1/things", strings.NewReader(body))

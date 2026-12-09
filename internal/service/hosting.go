@@ -191,6 +191,9 @@ func (s *Service) OperatorSetDisabled(ctx context.Context, email string, disable
 			if _, err := storage.DeleteUserSessions(ctx, tx, u.ID, ""); err != nil {
 				return err
 			}
+			if _, err := storage.RevokeUserOAuthGrants(ctx, tx, u.ID, now); err != nil {
+				return err
+			}
 		}
 		action := "account.enabled"
 		if disabled {

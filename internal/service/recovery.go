@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/RealNerDoe/GoMnom/internal/auth"
+	"github.com/RealNerDoe/GoMnom/internal/notify"
 	"github.com/RealNerDoe/GoMnom/internal/storage"
 )
 
@@ -81,6 +82,9 @@ func (s *Service) CreateRecoveryCodes(ctx context.Context, sess storage.Session)
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: sess.UserID, Action: "recovery_codes.created",
 			TargetType: "user", TargetID: sess.UserID, CreatedAt: now})
 	})
+	if err == nil {
+		s.securityMail(ctx, sess.UserID, notify.SecurityRecoveryCodes)
+	}
 	return codes, err
 }
 
@@ -115,5 +119,6 @@ func (s *Service) RecoveryLogin(ctx context.Context, email, code, userAgent stri
 	}
 	_ = storage.InsertAudit(ctx, s.db.W, storage.AuditEvent{ActorUserID: u.ID, Action: "recovery_code.used", TargetType: "user",
 		TargetID: u.ID, CreatedAt: now})
+	s.securityMail(ctx, u.ID, notify.SecurityRecoveryLogin)
 	return s.startSession(ctx, u, "recovery", userAgent)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/RealNerDoe/GoMnom/internal/notify"
 	"github.com/RealNerDoe/GoMnom/internal/storage"
 )
 
@@ -255,6 +256,9 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, sess storage.Se
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: sess.UserID, Action: "passkey.added", TargetType: "passkey",
 			TargetID: row.ID, CreatedAt: now})
 	})
+	if err == nil {
+		s.securityMail(ctx, sess.UserID, notify.SecurityPasskeyAdded)
+	}
 	return toPasskey(row), err
 }
 
@@ -362,7 +366,7 @@ func (s *Service) DeletePasskey(ctx context.Context, sess storage.Session, id st
 		return err
 	}
 	now := s.now()
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := storage.GetPasskey(ctx, tx, sess.UserID, id); err != nil {
 			return err
 		}
@@ -379,6 +383,10 @@ func (s *Service) DeletePasskey(ctx context.Context, sess storage.Session, id st
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: sess.UserID, Action: "passkey.removed", TargetType: "passkey",
 			TargetID: id, CreatedAt: now})
 	})
+	if err == nil {
+		s.securityMail(ctx, sess.UserID, notify.SecurityPasskeyRemoved)
+	}
+	return err
 }
 
 // PurgeExpiredCeremonies removes stale WebAuthn ceremonies.

@@ -83,7 +83,12 @@ func TestNotificationsThroughTheAPI(t *testing.T) {
 	if rr := anna.do("POST", "/api/v1/me/email-verification", nil, nil); rr.Code != 204 {
 		t.Fatalf("verification: %d %s", rr.Code, rr.Body)
 	}
-	text := mail.sent[0].Text
+	var text string
+	for _, m := range mail.sent {
+		if strings.Contains(m.Text, "/verify-email#") {
+			text = m.Text
+		}
+	}
 	token := strings.Fields(text[strings.Index(text, "#")+1:])[0]
 	if rr := e.client().do("POST", "/api/v1/auth/email-verification/confirm", map[string]string{"token": token}, nil); rr.Code != 204 {
 		t.Fatalf("confirm: %d %s", rr.Code, rr.Body)

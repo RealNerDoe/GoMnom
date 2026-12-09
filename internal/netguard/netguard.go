@@ -67,9 +67,15 @@ var blocked = []netip.Prefix{
 	netip.MustParsePrefix("240.0.0.0/4"),     // reserved, incl. broadcast
 	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64 can map to private IPv4
 	netip.MustParsePrefix("64:ff9b:1::/48"),
-	netip.MustParsePrefix("2001:db8::/32"), // documentation
-	netip.MustParsePrefix("2002::/16"),     // 6to4 embeds IPv4
-	netip.MustParsePrefix("2001::/32"),     // Teredo embeds IPv4
+	netip.MustParsePrefix("2001:db8::/32"),  // documentation
+	netip.MustParsePrefix("2002::/16"),      // 6to4 embeds IPv4
+	netip.MustParsePrefix("2001::/32"),      // Teredo embeds IPv4
+	netip.MustParsePrefix("192.88.99.0/24"), // former 6to4 relay anycast
+	netip.MustParsePrefix("::/96"),          // IPv4-compatible (deprecated)
+	netip.MustParsePrefix("100::/64"),       // discard-only
+	netip.MustParsePrefix("2001:10::/28"),   // ORCHID (deprecated)
+	netip.MustParsePrefix("2001:20::/28"),   // ORCHIDv2
+	netip.MustParsePrefix("fec0::/10"),      // site-local (deprecated)
 }
 
 // Public reports whether ip is a public unicast address.

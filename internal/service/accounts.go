@@ -11,10 +11,12 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/RealNerDoe/GoMnom/internal/auth"
 	"github.com/RealNerDoe/GoMnom/internal/household"
+	"github.com/RealNerDoe/GoMnom/internal/notify"
 	"github.com/RealNerDoe/GoMnom/internal/storage"
 )
 
@@ -32,6 +34,11 @@ func validDisplayName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n < 1 || n > 60 {
 		return "", invalid("/displayName", "must be 1 to 60 characters")
+	}
+	// Names appear in e-mails: no line breaks or other control characters
+	// that could fake paragraphs or links there.
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", invalid("/displayName", "must not contain line breaks or control characters")
 	}
 	return name, nil
 }
@@ -133,16 +140,24 @@ func (s *Service) SetPasswordByEmail(ctx context.Context, email, password string
 		return err
 	}
 	now := s.now()
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if err := storage.SetPasswordHash(ctx, tx, u.ID, hash, now); err != nil {
 			return err
 		}
 		if _, err := storage.DeleteUserSessions(ctx, tx, u.ID, ""); err != nil {
 			return err
 		}
+		apps, err := storage.RevokeUserOAuthGrants(ctx, tx, u.ID, now)
+		if err != nil {
+			return err
+		}
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: u.ID, Action: "password.reset", TargetType: "user",
-			TargetID: u.ID, Details: map[string]any{"via": "cli"}, CreatedAt: now})
+			TargetID: u.ID, Details: map[string]any{"via": "cli", "appsRevoked": apps}, CreatedAt: now})
 	})
+	if err == nil {
+		s.securityMail(ctx, u.ID, notify.SecurityPasswordReset)
+	}
+	return err
 }
 
 // NewSession is a freshly created session; Token goes into the cookie and
@@ -339,7 +354,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID string, sess storag
 		return err
 	}
 	now := s.now()
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		if err := storage.SetPasswordHash(ctx, tx, userID, newHash, now); err != nil {
 			return err
 		}
@@ -347,9 +362,19 @@ func (s *Service) ChangePassword(ctx context.Context, userID string, sess storag
 		if err != nil {
 			return err
 		}
+		// Connected AI apps reconnect, too: a password change often
+		// follows a suspicion.
+		apps, err := storage.RevokeUserOAuthGrants(ctx, tx, userID, now)
+		if err != nil {
+			return err
+		}
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{ActorUserID: userID, Action: "password.changed", TargetType: "user",
-			TargetID: userID, Details: map[string]any{"otherSessionsRevoked": n}, CreatedAt: now})
+			TargetID: userID, Details: map[string]any{"otherSessionsRevoked": n, "appsRevoked": apps}, CreatedAt: now})
 	})
+	if err == nil {
+		s.securityMail(ctx, userID, notify.SecurityPasswordChanged)
+	}
+	return err
 }
 
 // Sessions lists the active sessions of a user.

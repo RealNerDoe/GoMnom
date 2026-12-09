@@ -39,7 +39,10 @@ func withIdempotency(store *storage.IdempotencyStore, scope ScopeFunc, logger *s
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := r.Header.Get("Idempotency-Key")
-			if key == "" || !isUnsafe(r.Method) {
+			// Only authenticated requests get a stored record: anonymous ones
+			// (sign-in, registration) would let anyone fill the table and
+			// keep responses such as a session's CSRF token for a day.
+			if key == "" || !isUnsafe(r.Method) || scope(r) == anonymousScope {
 				next.ServeHTTP(w, r)
 				return
 			}

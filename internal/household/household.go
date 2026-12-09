@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -216,6 +217,10 @@ func ValidateName(name string) error {
 	n := utf8.RuneCountInString(strings.TrimSpace(name))
 	if n < 1 || n > 80 {
 		return ValidationError{{Field: "/name", Message: "must be 1 to 80 characters"}}
+	}
+	// Names appear in e-mails: no line breaks or other control characters.
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return ValidationError{{Field: "/name", Message: "must not contain line breaks or control characters"}}
 	}
 	return nil
 }

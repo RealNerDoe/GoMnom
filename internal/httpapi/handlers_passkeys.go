@@ -103,14 +103,11 @@ func (s *apiServer) RecoveryLogin(ctx context.Context, req RecoveryLoginRequestO
 		return nil, rateLimitedError{wait}
 	}
 	account := strings.ToLower(strings.TrimSpace(req.Body.Email))
-	if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
+	if ok, wait := s.deps.LoginAccountLimiter.Allow(account); !ok {
 		return nil, rateLimitedError{wait}
 	}
 	ns, err := s.deps.Service.RecoveryLogin(ctx, req.Body.Email, req.Body.Code, r.UserAgent())
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			s.deps.LoginAccountLimiter.Allow(account)
-		}
 		return nil, err
 	}
 	s.deps.LoginAccountLimiter.Reset(account)
@@ -128,7 +125,7 @@ func (s *apiServer) Reauthenticate(ctx context.Context, req ReauthenticateReques
 		return nil, err
 	}
 	account := "reauth:" + p.User.ID
-	if ok, wait := s.deps.LoginAccountLimiter.Peek(account); !ok {
+	if ok, wait := s.deps.LoginAccountLimiter.Allow(account); !ok {
 		return nil, rateLimitedError{wait}
 	}
 	code := ""
@@ -136,10 +133,6 @@ func (s *apiServer) Reauthenticate(ctx context.Context, req ReauthenticateReques
 		code = *req.Body.Code
 	}
 	if err := s.deps.Service.Reauthenticate(ctx, p.User.ID, p.Session.ID, req.Body.Password, code); err != nil {
-		var v *service.ValidationError
-		if errors.As(err, &v) {
-			s.deps.LoginAccountLimiter.Allow(account)
-		}
 		return nil, err
 	}
 	s.deps.LoginAccountLimiter.Reset(account)
