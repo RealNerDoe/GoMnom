@@ -158,12 +158,13 @@ What GoMnom covers, by development phase, with the tests that back each phase's 
 
 Changes proposed as ADRs after the first release candidate.
 
-| ADR  | Scope                                                                                                                                                                                | State           |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| 0013 | Remote MCP endpoint with OAuth 2.1 for AI apps (recipes and AI jobs, acting as the person)                                                                                           | done (rc4, rc5) |
-| 0016 | Two-factor authentication: TOTP with QR code, two-step password sign-in (TOTP, passkey or recovery code), `GOMNOM_REQUIRE_2FA`, `gomnom user reset-2fa`; HTTP, service and E2E tests | done (rc6)      |
-| 0015 | Sharing recipes by single-use link: preview, independent copy with origin `shared`, decline, status without names, ingredient matching by name; HTTP and E2E tests                   | done (rc6)      |
-| 0014 | System maintainer on a separate port                                                                                                                                                 | planned for 1.1 |
+| ADR  | Scope                                                                                                                                                                                                                                                               | State           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 0013 | Remote MCP endpoint with OAuth 2.1 for AI apps (recipes and AI jobs, acting as the person)                                                                                                                                                                          | done (rc4, rc5) |
+| 0016 | Two-factor authentication: TOTP with QR code, two-step password sign-in (TOTP, passkey or recovery code), `GOMNOM_REQUIRE_2FA`, `gomnom user reset-2fa`; HTTP, service and E2E tests                                                                                | done (rc6)      |
+| 0015 | Sharing recipes by single-use link: preview, independent copy with origin `shared`, decline, status without names, ingredient matching by name; HTTP and E2E tests                                                                                                  | done (rc6)      |
+| –    | Security audit of 1.0.0-rc6: sign-in limits counted before the check, AI app connections end with the account, names without control characters, security mails, AI request cap, rating summary from three raters, netguard ranges, idempotency only when signed in | done (rc7)      |
+| 0014 | System maintainer on a separate port                                                                                                                                                                                                                                | planned for 1.1 |
 
 ## Open points
 
