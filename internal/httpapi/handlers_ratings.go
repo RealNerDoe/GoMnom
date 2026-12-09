@@ -106,7 +106,7 @@ func (s *apiServer) GetRecipeRatingSummary(ctx context.Context, req GetRecipeRat
 	if err != nil {
 		return nil, err
 	}
-	out := RatingSummary{Count: sum.Count, Effort: sum.Effort, Repeat: sum.Repeat}
+	out := RatingSummary{Count: sum.Count, Effort: sum.Effort, Repeat: sum.Repeat, TooFew: sum.TooFew}
 	if sum.AvgTaste > 0 {
 		v := float32(sum.AvgTaste)
 		out.AvgTaste = &v

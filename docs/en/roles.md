@@ -12,7 +12,9 @@ Every member of a household has one of three roles: owner, admin or member. The 
 | **Delete recipes** (ADR 0011)                                                                                                       | ✓                        | ✓                            | –         |
 | **Household settings:** General, Nutrition target, Recommendations, Notifications, AI                                               | ✓                        | ✓                            | read only |
 | **Steer the week:** add or remove proposals, cancel the vote, override winners, skip a week, retry a cycle, rearrange the meal plan | ✓                        | ✓                            | –         |
-| **AI suggestions:** apply or dismiss                                                                                                | ✓                        | ✓                            | –         |
+| **AI suggestions:** apply or dismiss a new plan order                                                                               | ✓                        | ✓                            | –         |
+| **AI suggestions:** apply or dismiss ingredient mappings of a recipe                                                                | ✓                        | ✓                            | ✓         |
+| **Recipe export** (`GET /recipes/export`, all recipes as JSON)                                                                      | ✓                        | ✓                            | ✓         |
 | **Starter recipes** and **household data export**                                                                                   | ✓                        | ✓                            | –         |
 | **Share recipes** with other households (ADR 0015)                                                                                  | ✓                        | ✓                            | –         |
 | **Integrations:** service accounts and tokens                                                                                       | ✓                        | ✓                            | –         |
@@ -27,17 +29,17 @@ Every member of a household has one of three roles: owner, admin or member. The 
 
 Internally the roles map to these permissions:
 
-| Permission                                                                        | Owner | Admin | Member |
-| --------------------------------------------------------------------------------- | :---: | :---: | :----: |
-| `household:read`                                                                  | ✓     | ✓     | ✓      |
-| `household:update` (settings, steering the week, AI suggestions, starter recipes) | ✓     | ✓     | –      |
-| `recipes:delete`                                                                  | ✓     | ✓     | –      |
-| `household:export`                                                                | ✓     | ✓     | –      |
-| `members:manage`                                                                  | ✓     | ✓     | –      |
-| `audit:read`                                                                      | ✓     | ✓     | –      |
-| `tokens:manage`                                                                   | ✓     | ✓     | –      |
-| `household:transfer`                                                              | ✓     | –     | –      |
-| `household:delete`                                                                | ✓     | –     | –      |
+| Permission                                                                                | Owner | Admin | Member |
+| ----------------------------------------------------------------------------------------- | :---: | :---: | :----: |
+| `household:read`                                                                          | ✓     | ✓     | ✓      |
+| `household:update` (settings, steering the week, plan order suggestions, starter recipes) | ✓     | ✓     | –      |
+| `recipes:delete`                                                                          | ✓     | ✓     | –      |
+| `household:export`                                                                        | ✓     | ✓     | –      |
+| `members:manage`                                                                          | ✓     | ✓     | –      |
+| `audit:read`                                                                              | ✓     | ✓     | –      |
+| `tokens:manage`                                                                           | ✓     | ✓     | –      |
+| `household:transfer`                                                                      | ✓     | –     | –      |
+| `household:delete`                                                                        | ✓     | –     | –      |
 
 ## Rules worth knowing
 

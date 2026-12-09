@@ -194,7 +194,14 @@ type RatingSummary struct {
 	AvgTaste float64 // 0 without taste ratings
 	Effort   map[string]int
 	Repeat   map[string]int
+	// TooFew hides the values: fewer than MinSummaryRaters other people
+	// rated, so the average would give their private ratings away.
+	TooFew bool
 }
+
+// MinSummaryRaters is how many different people must have rated before
+// the household sees averages and counts per answer (audit finding L5).
+const MinSummaryRaters = 3
 
 // RecipeRatingSummary returns what the household thinks of a recipe.
 func (s *Service) RecipeRatingSummary(ctx context.Context, userID, hh, recipeID string) (RatingSummary, error) {
@@ -208,6 +215,17 @@ func (s *Service) RecipeRatingSummary(ctx context.Context, userID, hh, recipeID 
 	ratings, err := storage.RecipeRatings(ctx, s.db.R, hh, recipeID)
 	if err != nil {
 		return sum, err
+	}
+	raters := map[string]bool{}
+	for _, r := range ratings {
+		raters[r.UserID] = true
+	}
+	// Only the viewer's own ratings reveal nothing to them; otherwise the
+	// values need enough people to stay anonymous.
+	onlyOwn := len(raters) == 1 && raters[userID]
+	if len(raters) < MinSummaryRaters && !onlyOwn {
+		sum.Count, sum.TooFew = len(ratings), true
+		return sum, nil
 	}
 	tastes := 0
 	for _, r := range ratings {

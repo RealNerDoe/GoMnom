@@ -67,7 +67,13 @@ type aiRuntime struct {
 	client  *ai.Client // nil unless internal_provider with a configured provider
 	metrics *ai.Metrics
 	wake    chan struct{}
+	// maxRequests caps provider requests per household and month, independent
+	// of prices (0: no cap).
+	maxRequests int
 }
+
+// ConfigureAILimit sets the monthly cap of provider requests per household.
+func (s *Service) ConfigureAILimit(maxRequests int) { s.aiCfg.maxRequests = maxRequests }
 
 // ConfigureAI sets the AI mode and, for internal_provider, the provider
 // client. Without a call AI is disabled.

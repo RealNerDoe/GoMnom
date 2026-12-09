@@ -8,7 +8,9 @@ Include affected versions, steps to reproduce and the impact you expect. Coordin
 
 ## Supported versions
 
-Until 1.0.0, only the latest release and the `edge` image receive fixes.
+Security fixes go into the latest minor version of 1.x (for example 1.2.x when 1.2 is current); older minor versions are not patched. Upgrading within 1.x keeps your data, because migrations only move forward and run automatically.
+
+Until 1.0.0 is released, only the latest release candidate receives fixes. The `edge` image follows the development branch and is not meant for production.
 
 ## Scope notes
 

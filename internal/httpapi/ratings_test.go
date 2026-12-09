@@ -36,11 +36,17 @@ func TestRatingsThroughTheAPI(t *testing.T) {
 	if rr := anna.do("PUT", rate, map[string]any{"skip": true}, nil); rr.Code != 200 {
 		t.Fatalf("skip: %d", rr.Code)
 	}
-	// Anna sees the aggregate, not Ben's comment or name.
+	// Anna sees neither Ben's comment nor, with a single other rater, his
+	// values: the average would be his rating (audit finding L5).
 	rr := anna.do("GET", "/api/v1/households/"+hh+"/recipes/"+ck.RecipeId+"/rating-summary", nil, nil)
 	sum := decodeJSON[RatingSummary](t, rr)
-	if sum.Count != 1 || sum.AvgTaste == nil || *sum.AvgTaste != 2 || sum.Repeat["no"] != 1 || containsAny(rr.Body.String(), "zu scharf", "ben") {
+	if sum.Count != 1 || !sum.TooFew || sum.AvgTaste != nil || len(sum.Repeat) != 0 || containsAny(rr.Body.String(), "zu scharf", "ben") {
 		t.Fatalf("summary: %s", rr.Body)
+	}
+	// Ben sees his own rating.
+	sum = decodeJSON[RatingSummary](t, ben.do("GET", "/api/v1/households/"+hh+"/recipes/"+ck.RecipeId+"/rating-summary", nil, nil))
+	if sum.TooFew || sum.AvgTaste == nil || *sum.AvgTaste != 2 || sum.Repeat["no"] != 1 {
+		t.Fatalf("own summary: %+v", sum)
 	}
 
 	prefs := decodeJSON[MyPreferences](t, ben.do("PUT", "/api/v1/households/"+hh+"/preferences",

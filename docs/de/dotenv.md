@@ -12,6 +12,7 @@ Diese Seite wird mit jeder neuen Einstellung ergänzt. Die Liste der Änderungen
 
 | Version     | Neue Schlüssel                                          | Hinweis                                                                           |
 | ----------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `1.0.0-rc7` | `GOMNOM_AI_MAX_REQUESTS_PER_MONTH`                      | Anfragegrenze für direkte KI-Provider (Security-Audit R1)                         |
 | `1.0.0-rc6` | `GOMNOM_REQUIRE_2FA`, `GOMNOM_TOTP_KEY`                 | Zwei-Faktor-Anmeldung ([ADR 0016](adr/0016-two-factor-authentication.md))         |
 | `1.0.0-rc4` | `GOMNOM_MCP_HTTP_ENABLED`                               | Entfernter MCP-Endpunkt für KI-Apps ([ADR 0013](adr/0013-remote-mcp-endpoint.md)) |
 | `1.0.0-rc4` | `GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL` | Tempo der URL-Importe pro Haushalt                                                |
@@ -102,6 +103,8 @@ GOMNOM_MCP_HTTP_ENABLED=true
 # Cents per million tokens, for budgets and metrics (0 for local models).
 #GOMNOM_AI_PRICE_INPUT_CENTS=0
 #GOMNOM_AI_PRICE_OUTPUT_CENTS=0
+# Provider requests per household and month, independent of prices (0 = no cap).
+GOMNOM_AI_MAX_REQUESTS_PER_MONTH=300
 
 # --- notifications --------------------------------------------------------------
 GOMNOM_NOTIFICATIONS_ENABLED=true

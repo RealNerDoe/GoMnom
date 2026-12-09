@@ -89,9 +89,13 @@ func TestRatingsAfterCooking(t *testing.T) {
 	if err := e.db.R.QueryRowContext(e.ctx, `SELECT count(*) FROM ratings`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("%d ratings for one batch", n)
 	}
-	sum, err := e.svc.RecipeRatingSummary(e.ctx, member, e.hh, batch.Dish.RecipeID)
-	if err != nil || sum.Count != 1 || sum.AvgTaste != 5 || sum.Repeat["yes"] != 1 {
-		t.Fatalf("summary: %v %+v", err, sum)
+	sum, err := e.svc.RecipeRatingSummary(e.ctx, owner, e.hh, batch.Dish.RecipeID)
+	if err != nil || sum.Count != 1 || sum.TooFew || sum.AvgTaste != 5 || sum.Repeat["yes"] != 1 {
+		t.Fatalf("own summary: %v %+v", err, sum)
+	}
+	// Another member would learn the owner's rating: hidden below three raters.
+	if sum, err = e.svc.RecipeRatingSummary(e.ctx, member, e.hh, batch.Dish.RecipeID); err != nil || !sum.TooFew || sum.AvgTaste != 0 || len(sum.Repeat) != 0 {
+		t.Fatalf("summary for others: %v %+v", err, sum)
 	}
 	if v, _ = e.svc.Ratings(e.ctx, owner, e.hh); len(v.Pending) != 0 || len(v.History) != 1 || v.History[0].Rating.Comment != "" {
 		t.Fatalf("after rating: %+v", v)

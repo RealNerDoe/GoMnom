@@ -1160,7 +1160,8 @@
     "derivedNone": "Nothing notable yet.",
     "summaryTitle": "Ratings in the household",
     "summaryHint": "Summarized, without names.",
-    "count": "{n} rating | {n} ratings"
+    "count": "{n} rating | {n} ratings",
+    "tooFew": "{n} rating so far; the summary appears once three people have rated, so nobody's rating can be worked out. | {n} ratings so far; the summary appears once three people have rated, so nobody's rating can be worked out."
   },
   "recommendations": {
     "title": "Recommendations",
