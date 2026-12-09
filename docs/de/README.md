@@ -4,7 +4,7 @@ GoMnom ist ein selbst gehosteter Dienst für gemeinsame Essensplanung. Ein einze
 
 **Inhalt:** [Architektur](#architektur) · [Konfiguration](#konfiguration) · [Betrieb mit Docker Compose](#betrieb-mit-docker-compose) · [CLI](#cli) · [Anmeldung](#anmeldung) · [Integrationen](#integrationen-und-api-tokens) · [Backup und Wiederherstellung](#backup-und-wiederherstellung) · [API](#api) · [Entwicklung](#entwicklung) · [Entscheidungen](#architekturentscheidungen)
 
-**Weiteres:** [Erste Schritte](getting-started.md) (Rundgang mit Screenshots) · [Schnellstart](quickstart.md) (lokal ausprobieren) · [Betrieb](operations.md) (Installation, Proxy, Raspberry Pi, Überwachung, Backups, Upgrades, Lasttest) · [Datenschutz](privacy.md) · [Barrierefreiheit](accessibility.md)
+**Weiteres:** [Erste Schritte](getting-started.md) (Rundgang mit Screenshots) · [Schnellstart](quickstart.md) (lokal ausprobieren) · [Betrieb](operations.md) (Installation, Proxy, Raspberry Pi, Überwachung, Backups, Upgrades, Lasttest) · [Beispiel-.env](dotenv.md) · [Datenschutz](privacy.md) · [Barrierefreiheit](accessibility.md)
 
 ## Architektur
 
@@ -26,6 +26,8 @@ Fortschritt je Phase: [implementation-status.md](../implementation-status.md).
 ## Konfiguration
 
 Die Konfiguration kommt aus Umgebungsvariablen. Zusätzlich wird eine optionale Dotenv-Datei gelesen (`GOMNOM_ENV_FILE`, Standard `.env`); die echte Umgebung hat Vorrang. Jeder Schlüssel akzeptiert auch `<KEY>_FILE` mit dem Pfad zu einer Datei, die den Wert enthält (für Geheimnisse). Ungültige Werte verhindern den Start mit einer Meldung, die den Schlüssel nennt; unbekannte `GOMNOM_*`-Schlüssel werden als Warnung protokolliert, außer denen, die Docker Compose aus derselben `.env` liest (`GOMNOM_IMAGE`, `GOMNOM_DOMAIN`, `GOMNOM_HOST_PORT`, `GOMNOM_UID`, `GOMNOM_GID`).
+
+Eine vollständige, kommentierte `.env` mit allen Schlüsseln und den Änderungen je Version: [Beispiel-.env](dotenv.md).
 
 Haushaltseinstellungen (Zeitpläne, Geräte, Ernährung, Benachrichtigungsziele) liegen in der Datenbank und werden in der PWA gepflegt, nicht hier.
 
