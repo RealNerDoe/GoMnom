@@ -813,6 +813,13 @@ fieldset:disabled .chip {
   align-items: center;
 }
 
+/* Column headings: the number is days before the planned week's Monday. */
+.schedule-head {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
 .schedule-row .schedule-label {
   font-weight: 600;
   font-size: 0.93rem;

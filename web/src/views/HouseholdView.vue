@@ -161,10 +161,15 @@ function onClassChange(i: number): void {
   if (slot) slot.mealsCovered = slot.class === 'batch' ? 2 : 1
 }
 
-/** Weekday and time a deadline falls on (week before the planned week). */
+/**
+ * Weekday, week and time a deadline falls on: daysBefore counts back from
+ * Monday 00:00 of the planned week, so 1-7 lie in the week before it and
+ * 8-14 in the week before that.
+ */
 function resolve(d: Deadline): string {
   const day = WEEKDAYS[(((7 - (d.daysBefore % 7)) % 7) + 7) % 7] ?? 'monday'
-  return t('household.resolves', { weekday: t(`weekdays.${day}`), time: d.time })
+  const key = d.daysBefore > 7 ? 'household.resolvesTwoWeeks' : 'household.resolves'
+  return t(key, { weekday: t(`weekdays.${day}`), time: d.time })
 }
 
 function err(field: string): string | undefined {
@@ -559,6 +564,14 @@ async function save(): Promise<void> {
           <p>{{ t('household.scheduleHint') }}</p>
         </div>
         <div class="schedule">
+          <div
+            class="schedule-row schedule-head"
+            aria-hidden="true"
+          >
+            <span />
+            <span>{{ t('household.daysBefore') }}</span>
+            <span>{{ t('household.time') }}</span>
+          </div>
           <div
             v-for="step in STEPS"
             :key="step"
