@@ -137,7 +137,7 @@ docker compose pull && docker compose up -d
 - Quoten: `GOMNOM_QUOTA_HOUSEHOLDS_PER_USER`, `GOMNOM_QUOTA_MEMBERS_PER_HOUSEHOLD`, `GOMNOM_QUOTA_RECIPES_PER_HOUSEHOLD`.
 - Betreiber-CLI: `gomnom user list|disable|enable`, `gomnom household list|delete`, `gomnom user set-password`, `gomnom user reset-2fa`.
 - `GOMNOM_REQUIRE_2FA=managers` (oder `all`) verlangt von allen, die einen Haushalt verwalten und sich per Passwort anmelden, eine Authenticator-App.
-- Rate Limits: 20 Anmeldungen pro Minute und Adresse (danach eine pro Minute), 5 Fehlversuche pro Konto; URL-Importe pro Haushalt 30 am Stück, danach einer alle 10 Sekunden (`GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL`); Grenzen für Testnachrichten und Bestätigungsmails (pro Mitglied), Einladungsmails (pro Mitglied und Haushalt) und Passwortänderungen (5 pro 15 Minuten und Konto).
+- Rate Limits: 20 Anmeldungen pro Minute und Adresse (danach eine pro Minute); 5 Versuche pro Konto, gezählt vor der Prüfung und nach einer erfolgreichen Anmeldung zurückgesetzt, danach einer alle 5 Minuten. Wer eine E-Mail-Adresse kennt, kann die Passwort-Anmeldung dieses Kontos deshalb für einige Minuten blockieren; Passkeys und Single Sign-on funktionieren weiter. Das ist der Preis dafür, dass sich Passwörter praktisch nicht erraten lassen; URL-Importe pro Haushalt 30 am Stück, danach einer alle 10 Sekunden (`GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL`); Grenzen für Testnachrichten und Bestätigungsmails (pro Mitglied), Einladungsmails (pro Mitglied und Haushalt) und Passwortänderungen (5 sofort pro Konto, danach eine alle 15 Minuten).
 
 ## Lasttest
 

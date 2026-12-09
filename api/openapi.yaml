@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.24.0
+  version: 0.25.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -7059,10 +7059,16 @@ components:
             $ref: "#/components/schemas/RatingTask"
     RatingSummary:
       type: object
-      required: [count, effort, repeat]
+      required: [count, effort, repeat, tooFew]
       properties:
         count:
           type: integer
+        tooFew:
+          type: boolean
+          description: |
+            Fewer than three people rated (and not only the caller): average and
+            counts per answer are left out, so nobody's private rating can be
+            worked out.
         avgTaste:
           type: number
         effort:

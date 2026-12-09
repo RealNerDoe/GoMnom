@@ -341,3 +341,32 @@ func TestTwoFactorConfig(t *testing.T) {
 		}
 	}
 }
+
+// Audit finding R1: a remote provider without prices is flagged.
+func TestAIPriceWarning(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env  map[string]string
+		warn bool
+	}{
+		"anthropic without prices": {map[string]string{"GOMNOM_AI_PROVIDER": "anthropic", "GOMNOM_AI_API_KEY": "k"}, true},
+		"public openai":            {map[string]string{"GOMNOM_AI_MODEL": "m", "GOMNOM_AI_API_KEY": "k"}, true},
+		"remote compatible":        {map[string]string{"GOMNOM_AI_MODEL": "m", "GOMNOM_AI_BASE_URL": "https://api.example.com/v1"}, true},
+		"compose service":          {map[string]string{"GOMNOM_AI_MODEL": "m", "GOMNOM_AI_BASE_URL": "http://ollama:11434/v1"}, false},
+		"lan address":              {map[string]string{"GOMNOM_AI_MODEL": "m", "GOMNOM_AI_BASE_URL": "http://192.168.1.20:11434/v1"}, false},
+		"priced":                   {map[string]string{"GOMNOM_AI_PROVIDER": "anthropic", "GOMNOM_AI_API_KEY": "k", "GOMNOM_AI_PRICE_INPUT_CENTS": "300"}, false},
+	} {
+		tc.env["GOMNOM_AI_MODE"] = "internal_provider"
+		res, err := Load(lookupMap(noEnvFile(t, tc.env)), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := strings.Contains(strings.Join(res.Warnings, " "), "AI_PRICE")
+		if got != tc.warn {
+			t.Errorf("%s: warning %v, want %v (%v)", name, got, tc.warn, res.Warnings)
+		}
+	}
+	res, _ := Load(lookupMap(noEnvFile(t, map[string]string{})), nil)
+	if res.Config.AI.MaxRequestsPerMonth != 300 {
+		t.Fatalf("default cap: %d", res.Config.AI.MaxRequestsPerMonth)
+	}
+}

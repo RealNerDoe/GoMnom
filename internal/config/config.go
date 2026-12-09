@@ -134,6 +134,9 @@ type AI struct {
 	// Prices in cents per million tokens, for budgets; 0 for local models.
 	PriceInputCents  int
 	PriceOutputCents int
+	// MaxRequestsPerMonth caps provider requests per household and
+	// calendar month regardless of prices; 0 means no cap.
+	MaxRequestsPerMonth int
 }
 
 // DefaultAnthropicModel is used when AI_MODEL is empty.
@@ -197,6 +200,7 @@ var known = map[string]string{
 	"AI_MAX_OUTPUT_TOKENS":        "16000",
 	"AI_PRICE_INPUT_CENTS":        "0",
 	"AI_PRICE_OUTPUT_CENTS":       "0",
+	"AI_MAX_REQUESTS_PER_MONTH":   "300",
 	"SMTP_HOST":                   "",
 	"SMTP_PORT":                   "587",
 	"SMTP_USERNAME":               "",
@@ -288,6 +292,9 @@ func Load(lookup LookupFunc, environ []string) (Result, error) {
 	c.URLImport = URLImport{Enabled: p.boolean("URL_IMPORT_ENABLED"), AllowedNetworks: p.prefixes("URL_IMPORT_ALLOWED_NETWORKS"),
 		Burst: p.integer("URL_IMPORT_BURST", 1, 1000), Interval: p.duration("URL_IMPORT_INTERVAL")}
 	c.AI = p.ai(c.AIMode == AIModeInternalProvider)
+	if c.AIMode == AIModeInternalProvider {
+		res.Warnings = append(res.Warnings, aiWarnings(c.AI)...)
+	}
 	c.SMTP = p.smtp()
 	res.Warnings = append(res.Warnings, smtpWarnings(c.SMTP)...)
 	c.SignupEnabled = p.boolean("SIGNUP_ENABLED")
@@ -501,15 +508,16 @@ func (p *parser) integer(name string, lo, hi int) int {
 
 func (p *parser) ai(required bool) AI {
 	a := AI{
-		Provider:         p.oneOf("AI_PROVIDER", AIProviderOpenAI, AIProviderAnthropic),
-		BaseURL:          strings.TrimRight(p.str("AI_BASE_URL"), "/"),
-		APIKey:           p.str("AI_API_KEY"),
-		Model:            p.str("AI_MODEL"),
-		Timeout:          p.duration("AI_TIMEOUT"),
-		MaxRetries:       p.integer("AI_MAX_RETRIES", 0, 10),
-		MaxOutputTokens:  p.integer("AI_MAX_OUTPUT_TOKENS", 1000, 128000),
-		PriceInputCents:  p.integer("AI_PRICE_INPUT_CENTS", 0, 1_000_000),
-		PriceOutputCents: p.integer("AI_PRICE_OUTPUT_CENTS", 0, 1_000_000),
+		Provider:            p.oneOf("AI_PROVIDER", AIProviderOpenAI, AIProviderAnthropic),
+		BaseURL:             strings.TrimRight(p.str("AI_BASE_URL"), "/"),
+		APIKey:              p.str("AI_API_KEY"),
+		Model:               p.str("AI_MODEL"),
+		Timeout:             p.duration("AI_TIMEOUT"),
+		MaxRetries:          p.integer("AI_MAX_RETRIES", 0, 10),
+		MaxOutputTokens:     p.integer("AI_MAX_OUTPUT_TOKENS", 1000, 128000),
+		PriceInputCents:     p.integer("AI_PRICE_INPUT_CENTS", 0, 1_000_000),
+		PriceOutputCents:    p.integer("AI_PRICE_OUTPUT_CENTS", 0, 1_000_000),
+		MaxRequestsPerMonth: p.integer("AI_MAX_REQUESTS_PER_MONTH", 0, 100_000),
 	}
 	if a.BaseURL != "" {
 		u, err := url.Parse(a.BaseURL)
@@ -539,6 +547,43 @@ func (p *parser) ai(required bool) AI {
 // speaks TLS from the start, 587 expects STARTTLS. The wrong pair ends in a
 // read timeout that does not say why. Only a warning: some providers use
 // other conventions.
+// aiWarnings flags a provider that probably costs money while no prices
+// are set: the monthly budget then never runs out (only the request cap
+// limits it).
+func aiWarnings(a AI) []string {
+	if a.PriceInputCents != 0 || a.PriceOutputCents != 0 || !paidProvider(a) {
+		return nil
+	}
+	return []string{"GOMNOM_AI_PRICE_INPUT_CENTS and GOMNOM_AI_PRICE_OUTPUT_CENTS are 0 for a remote AI provider: the monthly budget " +
+		"cannot limit costs; only GOMNOM_AI_MAX_REQUESTS_PER_MONTH does. Set the provider's prices."}
+}
+
+// paidProvider reports whether the provider is a public API rather than a
+// model in the local network: Anthropic, the public OpenAI API, or a base
+// URL whose host is a public name or address.
+func paidProvider(a AI) bool {
+	if a.Provider == AIProviderAnthropic || a.BaseURL == "" {
+		return true
+	}
+	u, err := url.Parse(a.BaseURL)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast()
+	}
+	if !strings.Contains(host, ".") || isLocalHost(host) {
+		return false // e.g. a Compose service such as "ollama"
+	}
+	for _, suffix := range []string{".local", ".lan", ".home.arpa", ".internal", ".localhost"} {
+		if strings.HasSuffix(host, suffix) {
+			return false
+		}
+	}
+	return true
+}
+
 func smtpWarnings(s SMTP) []string {
 	switch {
 	case s.Host == "":

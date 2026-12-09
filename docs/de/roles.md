@@ -12,7 +12,9 @@ Jedes Mitglied eines Haushalts hat eine von drei Rollen: Owner, Admin oder Mitgl
 | **Rezepte löschen** (ADR 0011)                                                                                                                                      | ✓                             | ✓                               | –              |
 | **Haushaltseinstellungen:** Allgemein, Ernährungsziel, Empfehlungen, Benachrichtigungen, KI                                                                         | ✓                             | ✓                               | nur lesen      |
 | **Woche steuern:** Vorschläge hinzufügen oder entfernen, Abstimmung abbrechen, Gewinner überschreiben, Woche überspringen, Zyklus neu starten, Wochenplan umstellen | ✓                             | ✓                               | –              |
-| **KI-Vorschläge:** übernehmen oder verwerfen                                                                                                                        | ✓                             | ✓                               | –              |
+| **KI-Vorschläge:** neue Reihenfolge im Wochenplan übernehmen oder verwerfen                                                                                         | ✓                             | ✓                               | –              |
+| **KI-Vorschläge:** Zutaten-Zuordnungen eines Rezepts übernehmen oder verwerfen                                                                                      | ✓                             | ✓                               | ✓              |
+| **Rezeptexport** (`GET /recipes/export`, alle Rezepte als JSON)                                                                                                     | ✓                             | ✓                               | ✓              |
 | **Startrezepte** und **Export der Haushaltsdaten**                                                                                                                  | ✓                             | ✓                               | –              |
 | **Rezepte teilen** mit anderen Haushalten (ADR 0015)                                                                                                                | ✓                             | ✓                               | –              |
 | **Integrationen:** Service-Accounts und Tokens                                                                                                                      | ✓                             | ✓                               | –              |
@@ -27,17 +29,17 @@ Jedes Mitglied eines Haushalts hat eine von drei Rollen: Owner, Admin oder Mitgl
 
 Intern entsprechen die Rollen diesen Rechten:
 
-| Recht                                                                          | Owner | Admin | Mitglied |
-| ------------------------------------------------------------------------------ | :---: | :---: | :------: |
-| `household:read`                                                               | ✓     | ✓     | ✓        |
-| `household:update` (Einstellungen, Woche steuern, KI-Vorschläge, Startrezepte) | ✓     | ✓     | –        |
-| `recipes:delete`                                                               | ✓     | ✓     | –        |
-| `household:export`                                                             | ✓     | ✓     | –        |
-| `members:manage`                                                               | ✓     | ✓     | –        |
-| `audit:read`                                                                   | ✓     | ✓     | –        |
-| `tokens:manage`                                                                | ✓     | ✓     | –        |
-| `household:transfer`                                                           | ✓     | –     | –        |
-| `household:delete`                                                             | ✓     | –     | –        |
+| Recht                                                                                            | Owner | Admin | Mitglied |
+| ------------------------------------------------------------------------------------------------ | :---: | :---: | :------: |
+| `household:read`                                                                                 | ✓     | ✓     | ✓        |
+| `household:update` (Einstellungen, Woche steuern, Vorschläge zur Plan-Reihenfolge, Startrezepte) | ✓     | ✓     | –        |
+| `recipes:delete`                                                                                 | ✓     | ✓     | –        |
+| `household:export`                                                                               | ✓     | ✓     | –        |
+| `members:manage`                                                                                 | ✓     | ✓     | –        |
+| `audit:read`                                                                                     | ✓     | ✓     | –        |
+| `tokens:manage`                                                                                  | ✓     | ✓     | –        |
+| `household:transfer`                                                                             | ✓     | –     | –        |
+| `household:delete`                                                                               | ✓     | –     | –        |
 
 ## Wichtige Regeln
 

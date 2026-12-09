@@ -204,6 +204,7 @@ func cmdRun(logOut io.Writer) error {
 		logger.Info("ai provider configured", slog.String("provider", cfg.AI.Provider), slog.String("model", aiClient.Provider.Model()))
 	}
 	svc.ConfigureAI(cfg.AIMode, aiClient, aiMetrics)
+	svc.ConfigureAILimit(cfg.AI.MaxRequestsPerMonth)
 	if err := configureNotifications(ctx, cfg, svc); err != nil {
 		return err
 	}

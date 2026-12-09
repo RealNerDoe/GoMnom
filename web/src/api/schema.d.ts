@@ -4541,6 +4541,12 @@ export interface components {
         };
         RatingSummary: {
             count: number;
+            /**
+             * @description Fewer than three people rated (and not only the caller): average and
+             *     counts per answer are left out, so nobody's private rating can be
+             *     worked out.
+             */
+            tooFew: boolean;
             avgTaste?: number;
             effort: {
                 [key: string]: number;

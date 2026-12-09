@@ -102,7 +102,7 @@ Vorlieben (was du gern oder ungern isst) wirken dagegen nur weich auf die Vorsch
 
 ## 9. Bewerten
 
-Nach dem Kochen fragt GoMnom abends nach einer Bewertung. Unter **Bewertungen** findest du alle offenen. Deine Sterne bleiben privat; der Haushalt sieht nur den Durchschnitt. Gut bewertete Gerichte kommen öfter wieder, schlecht bewertete seltener.
+Nach dem Kochen fragt GoMnom abends nach einer Bewertung. Unter **Bewertungen** findest du alle offenen. Deine Sterne bleiben privat; der Haushalt sieht nur den Durchschnitt, und erst wenn drei Personen ein Gericht bewertet haben, damit sich niemandes Bewertung zurückrechnen lässt. Gut bewertete Gerichte kommen öfter wieder, schlecht bewertete seltener.
 
 ## Wie geht es weiter?
 

@@ -364,6 +364,29 @@ func TestBudgetStopsProviderCalls(t *testing.T) {
 	}
 }
 
+// Audit finding R1: without prices the budget never runs out; the request
+// cap still stops provider calls.
+func TestRequestCapStopsProviderCallsWithoutPrices(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	stub := &stubProvider{}
+	e.enableAI(config.AIModeInternalProvider, stubClient(stub), 100_000)
+	e.svc.ConfigureAILimit(2)
+	for range 2 {
+		if err := storage.InsertAIUsage(e.ctx, e.db.W, storage.AIUsage{HouseholdID: e.hh, JobID: "earlier", Provider: "stub", Model: "m",
+			PromptVersion: "1", Outcome: "ok", CreatedAt: e.clock.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.tick(at(2026, 12, 3, 10, 0))
+	if worked, err := e.svc.WorkAIJob(e.ctx); !worked || err != nil {
+		t.Fatalf("work: %v %v", worked, err)
+	}
+	jobs, _ := e.svc.AIJobs(e.ctx, e.members[0], e.hh, storage.AIJobQuery{})
+	if len(stub.requests) != 0 || jobs[0].Status != storage.JobFailed || !strings.Contains(jobs[0].Error, "request limit") {
+		t.Fatalf("cap: %d requests, %+v", len(stub.requests), jobs[0])
+	}
+}
+
 func TestSuggestionsAreAppliedByClick(t *testing.T) {
 	e := newCycleEnv(t, 2, true)
 	e.enableAI(config.AIModeExternalAgent, nil, 0)

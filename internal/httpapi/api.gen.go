@@ -3189,6 +3189,11 @@ type RatingSummary struct {
 	Count    int            `json:"count"`
 	Effort   map[string]int `json:"effort"`
 	Repeat   map[string]int `json:"repeat"`
+
+	// TooFew Fewer than three people rated (and not only the caller): average and
+	// counts per answer are left out, so nobody's private rating can be
+	// worked out.
+	TooFew bool `json:"tooFew"`
 }
 
 // RatingTask defines model for RatingTask.

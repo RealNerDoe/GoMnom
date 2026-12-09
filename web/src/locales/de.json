@@ -1160,7 +1160,8 @@
     "derivedNone": "Noch nichts Auffälliges.",
     "summaryTitle": "Bewertungen im Haushalt",
     "summaryHint": "Zusammengefasst, ohne Namen.",
-    "count": "{n} Bewertung | {n} Bewertungen"
+    "count": "{n} Bewertung | {n} Bewertungen",
+    "tooFew": "Bisher {n} Bewertung; die Zusammenfassung erscheint, sobald drei Personen bewertet haben, damit niemandes Bewertung zurückzurechnen ist. | Bisher {n} Bewertungen; die Zusammenfassung erscheint, sobald drei Personen bewertet haben, damit niemandes Bewertung zurückzurechnen ist."
   },
   "recommendations": {
     "title": "Empfehlungen",

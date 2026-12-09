@@ -93,7 +93,9 @@ func (s *Service) WorkAIJob(ctx context.Context) (bool, error) {
 	return true, s.runJob(ctx, j, token)
 }
 
-// budgetLeft reports whether the household may spend more this month.
+// budgetLeft reports whether the household may spend more this month:
+// within the budget from the configured prices and below the request cap,
+// which also holds when no prices are set.
 func (s *Service) budgetLeft(ctx context.Context, hh string) (bool, error) {
 	st, err := storage.GetAISettings(ctx, s.db.R, hh)
 	if err != nil {
@@ -103,6 +105,9 @@ func (s *Service) budgetLeft(ctx context.Context, hh string) (bool, error) {
 	used, err := storage.AIUsageBetween(ctx, s.db.R, hh, start, start.AddDate(0, 1, 0))
 	if err != nil {
 		return false, err
+	}
+	if max := s.aiCfg.maxRequests; max > 0 && used.Calls >= int64(max) {
+		return false, nil
 	}
 	return used.CostMicrocents < int64(st.BudgetCents)*1_000_000, nil
 }
@@ -123,7 +128,7 @@ func (s *Service) runJob(ctx context.Context, j storage.AIJob, token string) err
 			return err
 		}
 		if !left {
-			if _, err := s.fail(ctx, j.HouseholdID, j.ID, token, "the household's monthly AI budget is used up", true); err != nil {
+			if _, err := s.fail(ctx, j.HouseholdID, j.ID, token, "the household's monthly AI budget or request limit is used up", true); err != nil {
 				return err
 			}
 			return s.auditBudget(ctx, j)

@@ -102,7 +102,7 @@ Preferences (what you like or dislike) only nudge the proposals.
 
 ## 9. Rate
 
-After cooking, GoMnom asks for a rating in the evening. **Ratings** lists all open ones. Your stars stay private; the household only sees the average. Well-rated dishes come back more often, poorly rated ones less often.
+After cooking, GoMnom asks for a rating in the evening. **Ratings** lists all open ones. Your stars stay private; the household only sees the average, and only once three people have rated a dish, so nobody's rating can be worked out. Well-rated dishes come back more often, poorly rated ones less often.
 
 ## What next?
 

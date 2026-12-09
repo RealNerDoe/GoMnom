@@ -503,7 +503,17 @@ function amountText(amount: string | undefined, unit: string): string {
           <h2>{{ t('ratings.summaryTitle') }}</h2>
           <p>{{ t('ratings.summaryHint') }}</p>
         </div>
-        <dl class="facts">
+        <p
+          v-if="summary.tooFew"
+          class="hint"
+          data-testid="rating-summary-too-few"
+        >
+          {{ t('ratings.tooFew', { n: summary.count }, summary.count) }}
+        </p>
+        <dl
+          v-else
+          class="facts"
+        >
           <dt>{{ t('ratings.taste') }}</dt>
           <dd>{{ summary.avgTaste ? `${summary.avgTaste.toLocaleString(locale)} / 5` : t('recipes.unknown') }} ({{ t('ratings.count', { n: summary.count }, summary.count) }})</dd>
           <dt>{{ t('ratings.repeatLabel') }}</dt>

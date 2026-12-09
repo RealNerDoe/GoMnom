@@ -12,6 +12,7 @@ This page is extended with every new setting. The list of changes below shows wh
 
 | Version     | New keys                                                | Note                                                                          |
 | ----------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `1.0.0-rc7` | `GOMNOM_AI_MAX_REQUESTS_PER_MONTH`                      | Request cap for direct AI providers (security audit R1)                       |
 | `1.0.0-rc6` | `GOMNOM_REQUIRE_2FA`, `GOMNOM_TOTP_KEY`                 | Two-factor authentication ([ADR 0016](adr/0016-two-factor-authentication.md)) |
 | `1.0.0-rc4` | `GOMNOM_MCP_HTTP_ENABLED`                               | Remote MCP endpoint for AI apps ([ADR 0013](adr/0013-remote-mcp-endpoint.md)) |
 | `1.0.0-rc4` | `GOMNOM_URL_IMPORT_BURST`, `GOMNOM_URL_IMPORT_INTERVAL` | Rate of URL imports per household                                             |
@@ -100,6 +101,8 @@ GOMNOM_MCP_HTTP_ENABLED=true
 # Cents per million tokens, for budgets and metrics (0 for local models).
 #GOMNOM_AI_PRICE_INPUT_CENTS=0
 #GOMNOM_AI_PRICE_OUTPUT_CENTS=0
+# Provider requests per household and month, independent of prices (0 = no cap).
+GOMNOM_AI_MAX_REQUESTS_PER_MONTH=300
 
 # --- notifications --------------------------------------------------------------
 GOMNOM_NOTIFICATIONS_ENABLED=true
