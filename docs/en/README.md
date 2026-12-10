@@ -319,3 +319,4 @@ docs/                documentation (en/de), ADRs
 | [0014](adr/0014-system-maintainer.md)                     | System maintainer on a separate port         |
 | [0015](adr/0015-recipe-sharing.md)                        | Sharing recipes by invitation                |
 | [0016](adr/0016-two-factor-authentication.md)             | Two-factor authentication                    |
+| [0017](adr/0017-recipe-platform.md)                       | Connection to a recipe platform (proposed)   |
