@@ -7,6 +7,7 @@ import IssuedTokenCard from '@/components/IssuedTokenCard.vue'
 import { api, call, type Scope } from '@/api/client'
 import { useErrorText } from '@/composables/errors'
 import { withReauth } from '@/composables/reauth'
+import { SCOPES } from '@/lib/scopes'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
@@ -14,7 +15,6 @@ const session = useSessionStore()
 const router = useRouter()
 const errorText = useErrorText()
 
-const SCOPES: Scope[] = ['household:read', 'recipes:read', 'recipes:write', 'jobs:claim', 'jobs:complete', 'calendar:read', 'shopping:read']
 const VALIDITY = [30, 90, 365]
 
 const name = ref('')
