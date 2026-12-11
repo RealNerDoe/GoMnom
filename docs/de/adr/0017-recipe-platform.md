@@ -1,7 +1,7 @@
 # ADR 0017: Anbindung an eine Rezeptplattform
 
-- **Status:** Vorgeschlagen
-- **Datum:** 2026-12-10
+- **Status:** Angenommen
+- **Datum:** 2026-12-11
 
 ## Kontext
 

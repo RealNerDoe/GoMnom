@@ -1,7 +1,7 @@
 # ADR 0017: Connection to a recipe platform
 
-- **Status:** Proposed
-- **Date:** 2026-12-10
+- **Status:** Accepted
+- **Date:** 2026-12-11
 
 ## Context
 
