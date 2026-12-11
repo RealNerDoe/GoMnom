@@ -2225,6 +2225,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/shopping/{week}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                /** @description ISO week, e.g. 2026-W53. */
+                week: components["parameters"]["Week"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set where to buy items of the list (ADR 0019).
+         * @description Bearer scope: `shopping:write`. Overwrites store and product note of
+         *     the given items; may be called again at any time. Checked items are
+         *     already bought and stay unchanged (listed as skipped).
+         */
+        post: operations["assignShoppingStores"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/shopping/{week}/ops": {
         parameters: {
             query?: never;
@@ -3287,7 +3313,7 @@ export interface components {
             items: components["schemas"]["ConnectedApp"][];
         };
         /** @enum {string} */
-        Scope: "household:read" | "recipes:read" | "recipes:write" | "nutrition:write" | "prices:write" | "prices:estimate" | "jobs:claim" | "jobs:complete" | "calendar:read" | "shopping:read";
+        Scope: "household:read" | "recipes:read" | "recipes:write" | "nutrition:write" | "prices:write" | "prices:estimate" | "jobs:claim" | "jobs:complete" | "calendar:read" | "shopping:read" | "shopping:write";
         ServiceAccount: {
             id: string;
             name: string;
@@ -4384,6 +4410,10 @@ export interface components {
             checkedBy?: string;
             /** Format: date-time */
             checkedAt?: string;
+            /** @description Where to buy it this week (ADR 0019); empty when not set. */
+            store?: string;
+            /** @description E.g. the product and price found by the AI app; empty when not set. */
+            productNote?: string;
             /** @description Checked, but the plan now needs more than when it was checked. */
             conflict: boolean;
             /** @description Checked, but no longer needed. */
@@ -4423,6 +4453,24 @@ export interface components {
             acknowledge?: boolean;
             name?: string;
             amount?: string;
+            /** @description Where to buy it; empty clears. */
+            store?: string;
+            productNote?: string;
+        };
+        StoreAssignments: {
+            items: {
+                itemId: string;
+                /** @description Empty clears. */
+                store: string;
+                productNote?: string;
+            }[];
+        };
+        StoreAssignmentResult: {
+            updated: string[];
+            /** @description Checked items; already bought, left unchanged. */
+            skipped: string[];
+            /** @description IDs that are not items of this week's list. */
+            unknown: string[];
         };
         ShoppingOp: {
             /** @description Client operation ID, echoed in the result. */
@@ -8017,6 +8065,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    assignShoppingStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                /** @description ISO week, e.g. 2026-W53. */
+                week: components["parameters"]["Week"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreAssignments"];
+            };
+        };
+        responses: {
+            /** @description What changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreAssignmentResult"];
                 };
             };
             default: components["responses"]["Problem"];

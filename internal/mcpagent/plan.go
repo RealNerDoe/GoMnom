@@ -34,7 +34,7 @@ func weekOf(a args, now time.Time) (string, error) {
 	return fmt.Sprintf("%04d-W%02d", y, w), nil
 }
 
-// planTool answers get_mealplan and get_shopping_list.
+// planTool answers get_mealplan, get_shopping_list and assign_stores.
 func (s *Server) planTool(ctx context.Context, name string, a args) (string, error) {
 	week, err := weekOf(a, time.Now())
 	if err != nil {
@@ -43,6 +43,10 @@ func (s *Server) planTool(ctx context.Context, name string, a args) (string, err
 	hh, err := s.household(ctx)
 	if err != nil {
 		return "", err
+	}
+	if name == "assign_stores" {
+		out, _, err := s.api(ctx, http.MethodPost, hh+"/shopping/"+url.PathEscape(week)+"/stores", map[string]any{"items": a.Items})
+		return out, err
 	}
 	path := hh + "/plans/" + url.PathEscape(week)
 	if name == "get_shopping_list" {

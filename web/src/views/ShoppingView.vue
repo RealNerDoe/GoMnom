@@ -3,7 +3,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, ApiError, type ShoppingItem } from '@/api/client'
+import { api, ApiError, call, type ShoppingItem } from '@/api/client'
+import { promptDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { formatMinor, shoppingQuantity } from '@/lib/amount'
 import { defaultPlanWeek } from '@/lib/planWeek'
@@ -95,7 +96,7 @@ function sources(it: ShoppingItem): string {
 
 /** Need, stock, cost and dishes in one line. */
 function metaText(it: ShoppingItem): string {
-  const parts = [needText(it)]
+  const parts = [needText(it), it.productNote ?? '']
   if (it.costMinor != null) {
     const kind = it.priceBasis?.kind
     const note = kind && kind !== 'current' ? ` (${t(`prices.kind.${kind}`)})` : ''
@@ -108,14 +109,25 @@ function metaText(it: ShoppingItem): string {
 const items = computed(() => shop.list?.items ?? [])
 const covered = computed(() => items.value.filter((i) => !i.manual && !i.review && !i.toTaste && i.toBuy === '0' && !i.checked))
 const review = computed(() => items.value.filter((i) => i.review && !i.manual))
+/** As soon as one item has a store, the list is grouped by store (ADR 0019). */
+const byStore = computed(() => items.value.some((i) => !!i.store))
 const groups = computed(() => {
   const rest = items.value.filter((i) => !review.value.includes(i) && !covered.value.includes(i))
   const byName = (a: ShoppingItem, b: ShoppingItem) => name(a).localeCompare(name(b), locale.value)
-  const out: { category: string; items: ShoppingItem[] }[] = CATEGORIES.map((c) => ({
-    category: c,
+  if (byStore.value) {
+    const order = (i: ShoppingItem) => (i.restock ? CATEGORIES.length : CATEGORIES.indexOf(i.category as (typeof CATEGORIES)[number]))
+    const byAisle = (a: ShoppingItem, b: ShoppingItem) => order(a) - order(b) || byName(a, b)
+    const stores = [...new Set(rest.map((i) => i.store ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, locale.value))
+    const out = stores.map((st) => ({ key: `store:${st}`, title: st, items: rest.filter((i) => i.store === st).sort(byAisle) }))
+    out.push({ key: 'store:', title: t('shopping.noStore'), items: rest.filter((i) => !i.store).sort(byAisle) })
+    return out.filter((g) => g.items.length)
+  }
+  const out = CATEGORIES.map((c) => ({
+    key: c as string,
+    title: t(`categories.${c}`),
     items: rest.filter((i) => !i.restock && i.category === c).sort(byName),
   }))
-  out.push({ category: 'restock', items: rest.filter((i) => i.restock).sort(byName) })
+  out.push({ key: 'restock', title: t('shopping.restock'), items: rest.filter((i) => i.restock).sort(byName) })
   return out.filter((g) => g.items.length)
 })
 const openCount = computed(() => items.value.filter((i) => !i.checked && !i.obsolete && !covered.value.includes(i)).length)
@@ -160,6 +172,22 @@ async function saveEdit(it: ShoppingItem): Promise<void> {
   if ((it.amount ?? '') === editAmount.value.trim()) return
   try {
     await shop.change({ kind: 'set_amount', itemId: it.id, version: it.version, amount: editAmount.value.trim() })
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+/** Store and note are changed online; the list reloads with the server's answer. */
+async function editStore(it: ShoppingItem, field: 'store' | 'productNote'): Promise<void> {
+  const label = field === 'store' ? t('shopping.storePrompt', { name: name(it) }) : t('shopping.notePrompt', { name: name(it) })
+  const value = await promptDialog(label, (field === 'store' ? it.store : it.productNote) ?? '', t('shopping.save'))
+  if (value === null) return
+  try {
+    await call(api.PATCH('/households/{householdId}/shopping-items/{itemId}', {
+      params: { path: { householdId: hh.value, itemId: it.id } },
+      body: { [field]: value.trim() },
+    }))
+    await shop.open(hh.value, week.value)
   } catch (e) {
     error.value = errorText(e)
   }
@@ -370,10 +398,11 @@ function go(delta: number): void {
   <template v-if="shop.list">
     <section
       v-for="g in groups"
-      :key="g.category"
+      :key="g.key"
       class="card group"
+      :data-testid="byStore ? 'store-group' : undefined"
     >
-      <h2>{{ g.category === 'restock' ? t('shopping.restock') : t(`categories.${g.category}`) }}</h2>
+      <h2>{{ g.title }}</h2>
       <ul class="items">
         <li
           v-for="it in g.items"
@@ -425,6 +454,24 @@ function go(delta: number): void {
             class="flag"
           >
             <span class="badge">{{ t('shopping.obsolete') }}</span>
+          </span>
+          <span
+            v-if="byStore && !it.checked"
+            class="row-actions"
+          >
+            <button
+              type="button"
+              class="linklike"
+              :aria-label="`${t('shopping.store')}: ${name(it)}`"
+              @click="editStore(it, 'store')"
+            >{{ t('shopping.store') }}</button>
+            <button
+              v-if="it.productNote"
+              type="button"
+              class="linklike"
+              :aria-label="`${t('shopping.note')}: ${name(it)}`"
+              @click="editStore(it, 'productNote')"
+            >{{ t('shopping.note') }}</button>
           </span>
           <span
             v-if="it.manual || it.obsolete"

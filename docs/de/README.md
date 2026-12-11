@@ -174,6 +174,7 @@ In Compose: `docker compose exec gomnom /gomnom <befehl>`.
 - **Vorrat prüfen** vor dem Einkauf: Sobald ein Plan veröffentlicht ist, weist die Übersicht darauf hin, und die Einkaufsliste bietet den Abgleich oben an. Jede Zutat der Woche zeigt ihren Bedarf; *Reicht* setzt den Bestand mindestens auf diesen Bedarf, *Nichts da* auf null, oder man trägt die genaue Menge ein. Die Antworten landen im Vorrat, die Liste (und spätere Wochen) werden sofort kürzer; nur online.
 - Der Vorrat führt Bestand je Zutat und Einheit mit optionalem Mindestbestand; darunter erscheint ein Eintrag unter *Nachkaufen*. *Gekocht* im Kochmodus zieht die Zutaten eines Gerichts einmal pro Kochen ab (nie unter null, protokolliert). *Als Text kopieren* exportiert die Liste für einen Messenger.
 - Service-Accounts mit `shopping:read` können die Liste lesen, z. B. für ein Küchendisplay.
+- **Wo kaufen** ([ADR 0019](adr/0019-store-per-item.md)): Jeder Posten kann für diese Woche einen Markt und eine Produktnotiz tragen, meist von einer KI-App nach der Preisrecherche gesetzt (`assign_stores`, Recht `shopping:write`). Liste und kopierter Text sind dann nach Markt gruppiert; abgehakte Posten behalten ihren. Über die Woche hinaus wird nichts aufbewahrt.
 
 ## Bewertungen und Empfehlungen
 
@@ -243,7 +244,7 @@ Owner und Admins legen unter *Integrationen* **Service-Accounts** für den lokal
 curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service-accounts/me
 ```
 
-- Ein Token handelt nur für seinen Haushalt und nur im Rahmen seiner Scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Schreibzugriffe mit den drei Katalog-Scopes sind auf 500 pro Token und Tag begrenzt.
+- Ein Token handelt nur für seinen Haushalt und nur im Rahmen seiner Scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`, `shopping:write`. Schreibzugriffe mit den drei Katalog-Scopes sind auf 500 pro Token und Tag begrenzt.
 - Tokens handeln nie als Person: Konto-, Mitglieder-, Einladungs- und Abstimmungsoperationen antworten mit 403.
 - Anfragen mit `Authorization: Bearer` ignorieren Cookies und brauchen kein CSRF-Token.
 - *Bearbeiten* ändert Name und Scopes direkt; das Token bleibt gleich, entfernte Scopes wirken sofort nicht mehr. *Neues Token* ersetzt das Token sofort; das Löschen des Accounts widerruft es. Anlegen, Rotieren und Scope-Änderungen verlangen eine frische Anmeldung.

@@ -1407,6 +1407,7 @@ const (
 	RecipesRead    Scope = "recipes:read"
 	RecipesWrite   Scope = "recipes:write"
 	ShoppingRead   Scope = "shopping:read"
+	ShoppingWrite  Scope = "shopping:write"
 )
 
 // Valid indicates whether the value is a known member of the Scope enum.
@@ -1431,6 +1432,8 @@ func (e Scope) Valid() bool {
 	case RecipesWrite:
 		return true
 	case ShoppingRead:
+		return true
+	case ShoppingWrite:
 		return true
 	default:
 		return false
@@ -3995,6 +3998,9 @@ type ShoppingItem struct {
 	Packages   []ShoppingPackage   `json:"packages"`
 	PriceBasis *ShoppingPriceBasis `json:"priceBasis,omitempty"`
 
+	// ProductNote E.g. the product and price found by the AI app; empty when not set.
+	ProductNote *string `json:"productNote,omitempty"`
+
 	// Restock Brings the stock back to its minimum.
 	Restock bool `json:"restock"`
 
@@ -4004,6 +4010,9 @@ type ShoppingItem struct {
 
 	// Stock What the pantry covers.
 	Stock *string `json:"stock,omitempty"`
+
+	// Store Where to buy it this week (ADR 0019); empty when not set.
+	Store *string `json:"store,omitempty"`
 
 	// ToBuy Need minus stock, never negative.
 	ToBuy   *string `json:"toBuy,omitempty"`
@@ -4022,6 +4031,10 @@ type ShoppingItemChange struct {
 	Amount      *string `json:"amount,omitempty"`
 	Checked     *bool   `json:"checked,omitempty"`
 	Name        *string `json:"name,omitempty"`
+	ProductNote *string `json:"productNote,omitempty"`
+
+	// Store Where to buy it; empty clears.
+	Store *string `json:"store,omitempty"`
 }
 
 // ShoppingItemCreate defines model for ShoppingItemCreate.
@@ -4160,6 +4173,27 @@ type SlotClass string
 type StarterResult struct {
 	Created int `json:"created"`
 	Skipped int `json:"skipped"`
+}
+
+// StoreAssignmentResult defines model for StoreAssignmentResult.
+type StoreAssignmentResult struct {
+	// Skipped Checked items; already bought, left unchanged.
+	Skipped []string `json:"skipped"`
+
+	// Unknown IDs that are not items of this week's list.
+	Unknown []string `json:"unknown"`
+	Updated []string `json:"updated"`
+}
+
+// StoreAssignments defines model for StoreAssignments.
+type StoreAssignments struct {
+	Items []struct {
+		ItemId      string  `json:"itemId"`
+		ProductNote *string `json:"productNote,omitempty"`
+
+		// Store Empty clears.
+		Store string `json:"store"`
+	} `json:"items"`
 }
 
 // SubmittedInput defines model for SubmittedInput.
@@ -4681,6 +4715,9 @@ type AddShoppingItemJSONRequestBody = ShoppingItemCreate
 // ApplyShoppingOpsJSONRequestBody defines body for ApplyShoppingOps for application/json ContentType.
 type ApplyShoppingOpsJSONRequestBody = ShoppingOps
 
+// AssignShoppingStoresJSONRequestBody defines body for AssignShoppingStores for application/json ContentType.
+type AssignShoppingStoresJSONRequestBody = StoreAssignments
+
 // TransferOwnershipJSONRequestBody defines body for TransferOwnership for application/json ContentType.
 type TransferOwnershipJSONRequestBody = OwnershipTransfer
 
@@ -5100,6 +5137,9 @@ type ServerInterface interface {
 	// ApplyShoppingOps Apply changes made offline, in order.
 	// (POST /households/{householdId}/shopping/{week}/ops)
 	ApplyShoppingOps(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week)
+	// AssignShoppingStores Set where to buy items of the list (ADR 0019).
+	// (POST /households/{householdId}/shopping/{week}/stores)
+	AssignShoppingStores(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week)
 	// GetShoppingText What is still to buy, as plain text for copying.
 	// (GET /households/{householdId}/shopping/{week}/text)
 	GetShoppingText(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, params GetShoppingTextParams)
@@ -9510,6 +9550,41 @@ func (siw *ServerInterfaceWrapper) ApplyShoppingOps(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// AssignShoppingStores operation middleware
+func (siw *ServerInterfaceWrapper) AssignShoppingStores(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "week" -------------
+	var week Week
+
+	err = runtime.BindStyledParameterWithOptions("simple", "week", r.PathValue("week"), &week, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AssignShoppingStores(w, r, householdId, week)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetShoppingText operation middleware
 func (siw *ServerInterfaceWrapper) GetShoppingText(w http.ResponseWriter, r *http.Request) {
 
@@ -10545,6 +10620,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/shopping/{week}", wrapper.GetShoppingList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/shopping/{week}/text", wrapper.GetShoppingText)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/shopping/{week}/items", wrapper.AddShoppingItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/shopping/{week}/stores", wrapper.AssignShoppingStores)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/shopping/{week}/ops", wrapper.ApplyShoppingOps)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/shopping-items/{itemId}", wrapper.DeleteShoppingItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/households/{householdId}/shopping-items/{itemId}", wrapper.ChangeShoppingItem)
@@ -17061,6 +17137,57 @@ func (response ApplyShoppingOpsdefaultApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
+type AssignShoppingStoresRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	Week        Week        `json:"week"`
+	Body        *AssignShoppingStoresJSONRequestBody
+}
+
+type AssignShoppingStoresResponseObject interface {
+	VisitAssignShoppingStoresResponse(w http.ResponseWriter) error
+}
+
+type AssignShoppingStores200JSONResponse StoreAssignmentResult
+
+func (response AssignShoppingStores200JSONResponse) VisitAssignShoppingStoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignShoppingStoresdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AssignShoppingStoresdefaultApplicationProblemPlusJSONResponse) VisitAssignShoppingStoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetShoppingTextRequestObject struct {
 	HouseholdId HouseholdId `json:"householdId"`
 	Week        Week        `json:"week"`
@@ -19590,6 +19717,9 @@ type StrictServerInterface interface {
 	// ApplyShoppingOps Apply changes made offline, in order.
 	// (POST /households/{householdId}/shopping/{week}/ops)
 	ApplyShoppingOps(ctx context.Context, request ApplyShoppingOpsRequestObject) (ApplyShoppingOpsResponseObject, error)
+	// AssignShoppingStores Set where to buy items of the list (ADR 0019).
+	// (POST /households/{householdId}/shopping/{week}/stores)
+	AssignShoppingStores(ctx context.Context, request AssignShoppingStoresRequestObject) (AssignShoppingStoresResponseObject, error)
 	// GetShoppingText What is still to buy, as plain text for copying.
 	// (GET /households/{householdId}/shopping/{week}/text)
 	GetShoppingText(ctx context.Context, request GetShoppingTextRequestObject) (GetShoppingTextResponseObject, error)
@@ -23364,6 +23494,40 @@ func (sh *strictHandler) ApplyShoppingOps(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApplyShoppingOpsResponseObject); ok {
 		if err := validResponse.VisitApplyShoppingOpsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AssignShoppingStores operation middleware
+func (sh *strictHandler) AssignShoppingStores(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week) {
+	var request AssignShoppingStoresRequestObject
+
+	request.HouseholdId = householdId
+	request.Week = week
+
+	var body AssignShoppingStoresJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AssignShoppingStores(ctx, request.(AssignShoppingStoresRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AssignShoppingStores")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AssignShoppingStoresResponseObject); ok {
+		if err := validResponse.VisitAssignShoppingStoresResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

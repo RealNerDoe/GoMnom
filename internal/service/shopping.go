@@ -324,6 +324,8 @@ type ItemChange struct {
 	Checked     *bool
 	Name        *string
 	Amount      *string
+	Store       *string // where to buy it; "" clears (ADR 0019)
+	ProductNote *string
 	Acknowledge bool // accept that more is needed than was checked
 }
 
@@ -362,6 +364,18 @@ func (s *Service) ChangeItem(ctx context.Context, userID, hh, itemID string, pre
 					return invalid("/amount", "must be at most 60 characters")
 				}
 				it.Amount = a
+			}
+		}
+		if ch.Store != nil || ch.ProductNote != nil {
+			store, note := it.Store, it.ProductNote
+			if ch.Store != nil {
+				store = *ch.Store
+			}
+			if ch.ProductNote != nil {
+				note = *ch.ProductNote
+			}
+			if it.Store, it.ProductNote, err = validStore(store, note, ""); err != nil {
+				return err
 			}
 		}
 		if ch.Checked != nil {
@@ -730,9 +744,9 @@ func (s *Service) MarkCooked(ctx context.Context, userID, hh, week string, slot 
 
 var sectionNames = map[string]map[string]string{
 	"de": {"produce": "Obst & Gemüse", "bakery": "Backwaren", "chilled": "Kühlregal", "frozen": "Tiefkühl", "dry": "Trockenware",
-		"canned": "Konserven", "spices": "Gewürze", "other": "Sonstiges", "review": "Zu prüfen", "restock": "Vorrat auffüllen"},
+		"canned": "Konserven", "spices": "Gewürze", "other": "Sonstiges", "review": "Zu prüfen", "restock": "Vorrat auffüllen", "nostore": "Ohne Markt"},
 	"en": {"produce": "Produce", "bakery": "Bakery", "chilled": "Chilled", "frozen": "Frozen", "dry": "Dry goods",
-		"canned": "Canned", "spices": "Spices", "other": "Other", "review": "To check", "restock": "Restock"},
+		"canned": "Canned", "spices": "Spices", "other": "Other", "review": "To check", "restock": "Restock", "nostore": "No store"},
 }
 
 var unitNames = map[string]map[quantity.Unit]string{
@@ -785,7 +799,11 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 	if err != nil {
 		return "", err
 	}
+	// As soon as one open item has a store, the text is grouped by store
+	// (ADR 0019), in walking order within each store.
+	byStore := slices.ContainsFunc(v.Items, func(it storage.ShoppingItem) bool { return !it.Checked && !it.Obsolete && it.Store != "" })
 	groups := map[string][]string{}
+	rank := map[string]int{}
 	for _, it := range v.Items {
 		if it.Checked || it.Obsolete {
 			continue
@@ -824,7 +842,43 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 				section = "restock"
 			}
 		}
+		if byStore && section != "review" {
+			if it.ProductNote != "" {
+				line += " (" + it.ProductNote + ")"
+			}
+			rank[line] = slices.Index(append(slices.Clone(catalog.Categories), "restock"), section)
+			section = "store:" + it.Store
+		}
 		groups[section] = append(groups[section], line)
+	}
+	if byStore {
+		var stores []string
+		for k := range groups {
+			if st, ok := strings.CutPrefix(k, "store:"); ok && st != "" {
+				stores = append(stores, st)
+			}
+		}
+		slices.Sort(stores)
+		var b strings.Builder
+		for _, key := range append(append(withPrefix("store:", stores), "store:"), "review") {
+			lines := groups[key]
+			if len(lines) == 0 {
+				continue
+			}
+			slices.SortStableFunc(lines, func(x, y string) int { return rank[x] - rank[y] })
+			title := strings.TrimPrefix(key, "store:")
+			switch key {
+			case "store:":
+				title = names["nostore"]
+			case "review":
+				title = names["review"]
+			}
+			if b.Len() > 0 {
+				b.WriteString("\n")
+			}
+			b.WriteString(title + "\n" + strings.Join(lines, "\n") + "\n")
+		}
+		return b.String(), nil
 	}
 	var b strings.Builder
 	for _, section := range append(slices.Clone(catalog.Categories), "restock", "review") {
@@ -838,4 +892,103 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 		b.WriteString(names[section] + "\n" + strings.Join(lines, "\n") + "\n")
 	}
 	return b.String(), nil
+}
+
+// Limits of where-to-buy data (ADR 0019).
+const (
+	maxBuyAtLen       = 40
+	maxProductNoteLen = 120
+	MaxStoreItems     = 500 // assignments per call
+)
+
+func validStore(store, note, field string) (string, string, error) {
+	store, note = strings.TrimSpace(store), strings.TrimSpace(note)
+	if utf8.RuneCountInString(store) > maxBuyAtLen || strings.ContainsAny(store, "\n\r\t") {
+		return "", "", invalid(field+"/store", fmt.Sprintf("must be a single line of at most %d characters", maxBuyAtLen))
+	}
+	if utf8.RuneCountInString(note) > maxProductNoteLen || strings.ContainsAny(note, "\n\r\t") {
+		return "", "", invalid(field+"/productNote", fmt.Sprintf("must be a single line of at most %d characters", maxProductNoteLen))
+	}
+	return store, note, nil
+}
+
+// StoreAssignment says where to buy one item.
+type StoreAssignment struct {
+	ItemID      string
+	Store       string
+	ProductNote string
+}
+
+// StoreResult reports which items changed. Checked items are already
+// bought and stay as they are.
+type StoreResult struct {
+	Updated, Skipped, Unknown []string
+}
+
+// AssignStores sets store and product note of items of a week's list in
+// one go (ADR 0019). It may be called again at any time and overwrites;
+// checked items are skipped. Members and tokens with shopping:write.
+func (s *Service) AssignStores(ctx context.Context, a Actor, hh, week string, in []StoreAssignment) (StoreResult, error) {
+	out := StoreResult{Updated: []string{}, Skipped: []string{}, Unknown: []string{}}
+	now := s.now()
+	var version int64
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		// The tenant check comes first: a foreign household is 404 whatever
+		// the input.
+		if err := s.access(ctx, tx, a, hh, household.PermRead, ScopeShoppingWrite); err != nil {
+			return err
+		}
+		if _, err := cycle.ParseWeek(week); err != nil {
+			return invalid("week", "must be an ISO week such as 2026-W53")
+		}
+		if len(in) == 0 || len(in) > MaxStoreItems {
+			return invalid("/items", fmt.Sprintf("give 1 to %d items", MaxStoreItems))
+		}
+		for i, as := range in {
+			store, note, err := validStore(as.Store, as.ProductNote, fmt.Sprintf("/items/%d", i))
+			if err != nil {
+				return err
+			}
+			it, err := storage.GetShoppingItem(ctx, tx, hh, as.ItemID)
+			if errors.Is(err, storage.ErrNotFound) || (err == nil && it.Week != week) {
+				out.Unknown = append(out.Unknown, as.ItemID)
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if it.Checked {
+				out.Skipped = append(out.Skipped, as.ItemID)
+				continue
+			}
+			if it.Store == store && it.ProductNote == note {
+				out.Updated = append(out.Updated, as.ItemID)
+				continue
+			}
+			it.Store, it.ProductNote = store, note
+			if err := storage.SaveShoppingItem(ctx, tx, it, it.Version, now); err != nil {
+				return err
+			}
+			out.Updated = append(out.Updated, as.ItemID)
+		}
+		var err error
+		if version, err = storage.BumpShoppingList(ctx, tx, hh, week, now); err != nil {
+			return err
+		}
+		return storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: hh, Action: "shopping.stores_assigned",
+			TargetType: "shopping_list", TargetID: week, Details: map[string]any{"updated": len(out.Updated), "skipped": len(out.Skipped)},
+			CreatedAt: now}))
+	})
+	if err == nil {
+		s.events.publish(hh, Event{Kind: "shopping", Week: week, Version: version})
+	}
+	return out, err
+}
+
+func withPrefix(prefix string, in []string) []string {
+	out := make([]string, len(in))
+	for i, s := range in {
+		out[i] = prefix + s
+	}
+	return out
 }

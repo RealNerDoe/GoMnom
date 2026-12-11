@@ -16,6 +16,7 @@ const ALL = {
   'jobs:complete': true,
   'calendar:read': true,
   'shopping:read': true,
+  'shopping:write': true,
 } satisfies Record<Scope, true>
 
 export const SCOPES = Object.keys(ALL) as Scope[]

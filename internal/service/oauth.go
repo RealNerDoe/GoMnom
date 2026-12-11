@@ -51,7 +51,7 @@ const (
 )
 
 // MCPScopes are the scopes an MCP client can ask for, in display order.
-var MCPScopes = []string{ScopeRecipesRead, ScopeRecipesWrite, ScopeCalendarRead, ScopeShoppingRead, ScopeNutritionWrite, ScopePricesWrite,
+var MCPScopes = []string{ScopeRecipesRead, ScopeRecipesWrite, ScopeCalendarRead, ScopeShoppingRead, ScopeShoppingWrite, ScopeNutritionWrite, ScopePricesWrite,
 	ScopePricesEstimate, ScopeJobsClaim, ScopeJobsComplete}
 
 // jobScope reports whether a scope needs the right to manage agents.
