@@ -928,12 +928,19 @@
   },
   "dayRules": {
     "title": "Days",
-    "hint": "Wishes and limits for the meal plan. An empty “At most active” field means no limit. Checked appliances are not available on that day; GoMnom plans dishes that need them on another day. Leftovers of those dishes can still be eaten on that day.",
-    "maxActive": "At most active (min)",
+    "hint": "Per weekday: how much active cooking time at most and which appliances are missing. Empty means no limit.",
     "unavailable": "Not available",
     "leftoverCap": "Leftovers at most (days)",
     "leftoverHint": "Default 2 days; rice always 1 day.",
-    "none": "–"
+    "none": "–",
+    "colDay": "Day",
+    "colActive": "Active time at most",
+    "colDevices": "Appliances",
+    "minutes": "min",
+    "maxActiveFor": "{day}: active time at most (min)",
+    "allDevices": "all appliances",
+    "without": "without {list}",
+    "devicesHint": "Checked means not available on this day. GoMnom plans dishes that need it on another day; their leftovers are still possible."
   },
   "shopping": {
     "title": "Shopping list",

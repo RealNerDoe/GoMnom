@@ -928,12 +928,19 @@
   },
   "dayRules": {
     "title": "Tage",
-    "hint": "Wünsche und Grenzen für den Wochenplan. Ein leeres Feld bei „Höchstens aktiv“ bedeutet keine Grenze. Angehakte Geräte stehen an dem Tag nicht zur Verfügung; Gerichte, die sie brauchen, plant GoMnom an einem anderen Tag ein. Reste aus diesen Gerichten sind an dem Tag trotzdem möglich.",
-    "maxActive": "Höchstens aktiv (Min.)",
+    "hint": "Pro Wochentag: wie viel aktive Kochzeit höchstens und welche Geräte fehlen. Leer heißt keine Grenze.",
     "unavailable": "Nicht verfügbar",
     "leftoverCap": "Reste höchstens (Tage)",
     "leftoverHint": "Standard 2 Tage; Reis immer nur 1 Tag.",
-    "none": "–"
+    "none": "–",
+    "colDay": "Tag",
+    "colActive": "Aktive Zeit höchstens",
+    "colDevices": "Geräte",
+    "minutes": "Min.",
+    "maxActiveFor": "{day}: aktive Zeit höchstens (Min.)",
+    "allDevices": "alle Geräte",
+    "without": "ohne {list}",
+    "devicesHint": "Angehakt heißt: an diesem Tag nicht verfügbar. Gerichte, die das Gerät brauchen, plant GoMnom an einem anderen Tag; Reste davon sind trotzdem möglich."
   },
   "shopping": {
     "title": "Einkaufsliste",
