@@ -62,7 +62,7 @@ Ein Service-Account gehört dem Haushalt, nicht einer Person. Für Aufträge bra
 
 ```bash
 claude mcp add --env GOMNOM_MCP_TOKEN=gmn_… --transport stdio gomnom \
-  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc7 mcp --url https://meals.example.org
+  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc8 mcp --url https://meals.example.org
 ```
 
 ## Beispiele
