@@ -39,7 +39,7 @@ Under gear → *General*, owners and admins set the basics:
 - **name**, **time zone** and **default servings**,
 - **dietary rules** for everyone (vegetarian, vegan, …): dishes that break them are never proposed,
 - the **kitchen appliances** you have,
-- the **weekly schedule**: when proposals come, when the vote opens and ends, and when the plan is set.
+- the **weekly schedule**: when proposals come, when the vote opens and ends, and when the plan is set. Each step is a number of days before the Monday of the planned week plus a time: 1 to 7 is the week before (1 = Sunday), 8 to 14 the week before last. Next to each step the page shows the resulting weekday.
 
 More areas in the menu on the left: *Recipes* (add your own or import by link), *Ingredients*, *Pantry*, *Nutrition target*, *Recommendations*, *Notifications*, *AI* and *Integrations*.
 

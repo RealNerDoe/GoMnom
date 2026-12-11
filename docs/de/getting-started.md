@@ -39,7 +39,7 @@ Oben findest du die fünf Bereiche: **Übersicht**, **Abstimmung**, **Wochenplan
 - **Name**, **Zeitzone** und **Standard-Portionen**,
 - **Ernährungsregeln** für alle (vegetarisch, vegan, …): Gerichte, die dagegen verstoßen, werden nie vorgeschlagen,
 - **Küchengeräte**, die ihr habt,
-- den **Wochenrhythmus**: wann Vorschläge kommen, wann die Abstimmung öffnet und endet und wann der Plan steht.
+- den **Wochenrhythmus**: wann Vorschläge kommen, wann die Abstimmung öffnet und endet und wann der Plan steht. Jeder Schritt ist eine Zahl von Tagen vor dem Montag der geplanten Woche plus Uhrzeit: 1 bis 7 ist die Vorwoche (1 = Sonntag), 8 bis 14 die Vorvorwoche. Neben jedem Schritt zeigt die Seite den Wochentag, der sich daraus ergibt.
 
 Weitere Bereiche im Menü links: *Rezepte* (eigene anlegen oder per Link importieren), *Zutaten*, *Vorrat*, *Ernährungsziel*, *Empfehlungen*, *Benachrichtigungen*, *KI* und *Integrationen*.
 
