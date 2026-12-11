@@ -106,8 +106,8 @@
     "targetsHint": "Estimates, not guarantees.",
     "activeMax": "Hands-on time (max. minutes)",
     "totalMax": "Total time (max. minutes)",
-    "costMin": "Cost per serving from (cents)",
-    "costMax": "Cost per serving up to (cents)",
+    "costMin": "Cost per serving from ({currency})",
+    "costMax": "Cost per serving up to ({currency})",
     "slots": "Cooking slots",
     "slotsHint": "When you cook. A batch covers the following days with leftovers.",
     "weekday": "Day",
@@ -141,7 +141,16 @@
     "deleteHint": "Deletes the household with members, plans and history. This cannot be undone.",
     "deletePrompt": "Type the name of the household to confirm: {name}",
     "deleteMismatch": "The name did not match. Nothing was deleted.",
-    "noOtherMembers": "Invite another member first."
+    "noOtherMembers": "Invite another member first.",
+    "prices": "Prices",
+    "pricesHint": "Currency and when an observed price counts as outdated.",
+    "currency": "Currency",
+    "currencyHint": "Applies to all prices of the household. Nothing is converted: prices in another currency no longer count.",
+    "currencyCommon": "Common",
+    "currencyOther": "All currencies",
+    "priceCurrentDays": "Prices current for (days)",
+    "priceOutdatedDays": "Prices outdated after (days)",
+    "priceDaysHint": "Leave empty for 90 and 365 days. The reference price replaces older prices."
   },
   "members": {
     "title": "Members",
@@ -588,7 +597,8 @@
       "carbs": "Carbohydrates",
       "sugar": "Sugar",
       "fiber": "Fiber",
-      "salt": "Salt"
+      "salt": "Salt",
+      "saturatedFat": "of which saturated fat"
     },
     "estimateHint": "Estimates, not medical advice. Missing values stay unknown instead of 0.",
     "priceAsOf": "Oldest price from {date}",
@@ -604,7 +614,10 @@
     },
     "tag": "Tag",
     "allTags": "All tags",
-    "missingCount": "{n} of {total} ingredients"
+    "missingCount": "{n} of {total} ingredients",
+    "coverage": "{n} of {of}",
+    "pricesKnown": "Ingredients with a price",
+    "costSplit": "Of which: {split}"
   },
   "editor": {
     "newTitle": "New recipe",
@@ -686,7 +699,6 @@
     "prices": "Prices",
     "noPrice": "No price yet",
     "addPrice": "Record price",
-    "priceCents": "Price (€)",
     "priceFor": "for",
     "store": "Store",
     "observedOn": "Date",
@@ -696,12 +708,44 @@
     "nutrition": "Nutrition per 100 g",
     "noNutrition": "No nutrition data",
     "ownNutrition": "own values",
-    "instanceNutrition": "Source: {source}",
+    "instanceNutrition": "instance values",
     "editNutrition": "Enter own values",
     "nutritionSource": "Source",
     "nutritionSourcePlaceholder": "e.g. package label",
     "removeNutrition": "Remove own values",
-    "nutritionSaved": "Nutrition saved."
+    "nutritionSaved": "Nutrition saved.",
+    "priceStatus": {
+      "current": "Calculated with a current price.",
+      "outdated": "Calculated with an outdated price.",
+      "reference": "Calculated with the reference price.",
+      "unknown": "No usable price."
+    },
+    "observations": "Observed prices",
+    "price": "Price ({currency})",
+    "reference": "Reference price",
+    "noReference": "No reference price. It applies when no observed price is usable any more.",
+    "referencePrice": "Reference price ({currency})",
+    "basisLabel": "Basis",
+    "refBasis": {
+      "researched": "researched",
+      "estimated": "estimated"
+    },
+    "referenceSource": "Source",
+    "region": "Region",
+    "saveReference": "Save reference price",
+    "removeReference": "Remove reference price",
+    "referenceSaved": "Reference price saved.",
+    "basis": {
+      "official": "official data",
+      "manufacturer": "manufacturer label",
+      "estimated": "estimate"
+    },
+    "sourceRef": "Reference",
+    "sourceRefRequired": "Reference (required)",
+    "sourceRefPlaceholder": "e.g. FDC ID, product or URL",
+    "asOf": "As of",
+    "via": "via {name}",
+    "viaOperator": "instance import"
   },
   "vote": {
     "title": "Vote",
@@ -1354,6 +1398,13 @@
       "household:read": "Read household settings",
       "calendar:read": "Read the meal plan calendar",
       "shopping:read": "Read the shopping list"
+    }
+  },
+  "prices": {
+    "kind": {
+      "current": "current",
+      "outdated": "outdated",
+      "reference": "reference price"
     }
   }
 }

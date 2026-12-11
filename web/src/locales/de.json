@@ -106,8 +106,8 @@
     "targetsHint": "Schätzwerte, keine Garantie.",
     "activeMax": "Aktive Arbeitszeit (max. Minuten)",
     "totalMax": "Gesamtzeit (max. Minuten)",
-    "costMin": "Kosten pro Portion ab (Cent)",
-    "costMax": "Kosten pro Portion bis (Cent)",
+    "costMin": "Kosten pro Portion ab ({currency})",
+    "costMax": "Kosten pro Portion bis ({currency})",
     "slots": "Koch-Slots",
     "slotsHint": "Wann ihr kocht. Ein Batch deckt die folgenden Tage mit Resten ab.",
     "weekday": "Tag",
@@ -141,7 +141,16 @@
     "deleteHint": "Löscht den Haushalt mit Mitgliedern, Plänen und Verlauf. Das lässt sich nicht rückgängig machen.",
     "deletePrompt": "Gib zur Bestätigung den Namen des Haushalts ein: {name}",
     "deleteMismatch": "Der Name stimmte nicht. Es wurde nichts gelöscht.",
-    "noOtherMembers": "Lade zuerst ein weiteres Mitglied ein."
+    "noOtherMembers": "Lade zuerst ein weiteres Mitglied ein.",
+    "prices": "Preise",
+    "pricesHint": "Währung und ab wann ein beobachteter Preis als veraltet gilt.",
+    "currency": "Währung",
+    "currencyHint": "Gilt für alle Preise des Haushalts. Es wird nicht umgerechnet: Preise in einer anderen Währung zählen nicht mehr.",
+    "currencyCommon": "Häufig",
+    "currencyOther": "Alle Währungen",
+    "priceCurrentDays": "Preise aktuell bis (Tage)",
+    "priceOutdatedDays": "Preise veraltet bis (Tage)",
+    "priceDaysHint": "Leer lassen für 90 bzw. 365 Tage. Ältere Preise ersetzt der Referenzpreis."
   },
   "members": {
     "title": "Mitglieder",
@@ -588,7 +597,8 @@
       "carbs": "Kohlenhydrate",
       "sugar": "Zucker",
       "fiber": "Ballaststoffe",
-      "salt": "Salz"
+      "salt": "Salz",
+      "saturatedFat": "davon gesättigte Fettsäuren"
     },
     "estimateHint": "Schätzwerte, keine medizinischen Angaben. Fehlende Werte bleiben unbekannt statt 0.",
     "priceAsOf": "Ältester Preis vom {date}",
@@ -604,7 +614,10 @@
     },
     "tag": "Tag",
     "allTags": "Alle Tags",
-    "missingCount": "{n} von {total} Zutaten"
+    "missingCount": "{n} von {total} Zutaten",
+    "coverage": "{n} von {of}",
+    "pricesKnown": "Zutaten mit Preis",
+    "costSplit": "Davon: {split}"
   },
   "editor": {
     "newTitle": "Neues Rezept",
@@ -686,7 +699,6 @@
     "prices": "Preise",
     "noPrice": "Kein Preis hinterlegt",
     "addPrice": "Preis erfassen",
-    "priceCents": "Preis (€)",
     "priceFor": "für",
     "store": "Laden",
     "observedOn": "Datum",
@@ -696,12 +708,44 @@
     "nutrition": "Nährwerte pro 100 g",
     "noNutrition": "Keine Nährwerte hinterlegt",
     "ownNutrition": "eigene Werte",
-    "instanceNutrition": "Quelle: {source}",
+    "instanceNutrition": "Werte der Instanz",
     "editNutrition": "Eigene Werte eintragen",
     "nutritionSource": "Quelle",
     "nutritionSourcePlaceholder": "z. B. Packung",
     "removeNutrition": "Eigene Werte entfernen",
-    "nutritionSaved": "Nährwerte gespeichert."
+    "nutritionSaved": "Nährwerte gespeichert.",
+    "priceStatus": {
+      "current": "Berechnet mit einem aktuellen Preis.",
+      "outdated": "Berechnet mit einem veralteten Preis.",
+      "reference": "Berechnet mit dem Referenzpreis.",
+      "unknown": "Kein nutzbarer Preis."
+    },
+    "observations": "Beobachtete Preise",
+    "price": "Preis ({currency})",
+    "reference": "Referenzpreis",
+    "noReference": "Kein Referenzpreis. Er gilt, wenn kein beobachteter Preis mehr nutzbar ist.",
+    "referencePrice": "Referenzpreis ({currency})",
+    "basisLabel": "Grundlage",
+    "refBasis": {
+      "researched": "recherchiert",
+      "estimated": "geschätzt"
+    },
+    "referenceSource": "Quelle",
+    "region": "Region",
+    "saveReference": "Referenzpreis speichern",
+    "removeReference": "Referenzpreis entfernen",
+    "referenceSaved": "Referenzpreis gespeichert.",
+    "basis": {
+      "official": "amtliche Daten",
+      "manufacturer": "Herstellerangabe",
+      "estimated": "Schätzung"
+    },
+    "sourceRef": "Nachweis",
+    "sourceRefRequired": "Nachweis (Pflicht)",
+    "sourceRefPlaceholder": "z. B. FDC-ID, Produkt oder URL",
+    "asOf": "Stand",
+    "via": "über {name}",
+    "viaOperator": "Import der Instanz"
   },
   "vote": {
     "title": "Abstimmung",
@@ -1354,6 +1398,13 @@
       "household:read": "Haushaltseinstellungen lesen",
       "calendar:read": "Wochenplan-Kalender lesen",
       "shopping:read": "Einkaufsliste lesen"
+    }
+  },
+  "prices": {
+    "kind": {
+      "current": "aktuell",
+      "outdated": "veraltet",
+      "reference": "Referenzpreis"
     }
   }
 }

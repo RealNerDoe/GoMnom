@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, type ShoppingItem } from '@/api/client'
 import { useErrorText } from '@/composables/errors'
-import { formatCents, shoppingQuantity } from '@/lib/amount'
+import { formatMinor, shoppingQuantity } from '@/lib/amount'
 import { defaultPlanWeek } from '@/lib/planWeek'
 import { addWeeks, weekNumber } from '@/lib/weeks'
 import { useCatalogStore } from '@/stores/catalog'
@@ -96,7 +96,11 @@ function sources(it: ShoppingItem): string {
 /** Need, stock, cost and dishes in one line. */
 function metaText(it: ShoppingItem): string {
   const parts = [needText(it)]
-  if (it.costCents != null) parts.push(formatCents(it.costCents, locale.value))
+  if (it.costMinor != null) {
+    const kind = it.priceBasis?.kind
+    const note = kind && kind !== 'current' ? ` (${t(`prices.kind.${kind}`)})` : ''
+    parts.push(money(it.costMinor) + note)
+  }
   if (sources(it)) parts.push(t('shopping.for', { dishes: sources(it) }))
   return parts.filter(Boolean).join(' · ')
 }
@@ -116,11 +120,13 @@ const groups = computed(() => {
 })
 const openCount = computed(() => items.value.filter((i) => !i.checked && !i.obsolete && !covered.value.includes(i)).length)
 
+const money = (minor: number) => formatMinor(minor, shop.list?.currency ?? 'EUR', locale.value)
+
 const cost = computed(() => {
   const l = shop.list
   if (!l) return ''
-  if (l.totalCents != null) return t('shopping.total', { amount: formatCents(l.totalCents, locale.value) })
-  if (l.knownCents > 0) return t('shopping.partial', { amount: formatCents(l.knownCents, locale.value), n: l.unpriced })
+  if (l.totalMinor != null) return t('shopping.total', { amount: money(l.totalMinor) })
+  if (l.knownMinor > 0) return t('shopping.partial', { amount: money(l.knownMinor), n: l.unpriced })
   return ''
 })
 

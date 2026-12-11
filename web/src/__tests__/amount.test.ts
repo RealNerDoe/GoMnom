@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest'
-import { editableAmount, formatAmount, formatCents, parseRat, shoppingQuantity } from '@/lib/amount'
+import { editableAmount, editableMinor, formatAmount, formatCents, formatMinor, parseMinor, parseRat, shoppingQuantity } from '@/lib/amount'
 
 describe('amounts', () => {
   it('parses and reduces exact amounts', () => {
@@ -35,6 +35,19 @@ describe('amounts', () => {
   it('formats euro cents', () => {
     expect(formatCents(57).replace(/\s/g, ' ')).toBe('0,57 €')
     expect(formatCents(1299, 'en')).toBe('€12.99')
+  })
+
+  it('formats and parses amounts in the smallest unit of any currency', () => {
+    expect(formatMinor(1299, 'USD', 'en')).toBe('$12.99')
+    expect(formatMinor(299, 'JPY', 'en')).toBe('¥299')
+    expect(formatMinor(1234, 'KWD', 'en').replace(/\s/g, ' ')).toBe('KWD 1.234')
+    expect(parseMinor('2,99')).toBe(299)
+    expect(parseMinor('2.5')).toBe(250)
+    expect(parseMinor('300', 'JPY')).toBe(300)
+    expect(parseMinor('1.234', 'KWD')).toBe(1234)
+    expect(parseMinor('abc')).toBeNaN()
+    expect(editableMinor(299)).toBe('2.99')
+    expect(editableMinor(300, 'JPY')).toBe('300')
   })
 
   it('rounds shopping quantities up to whole grams and switches to kg', () => {

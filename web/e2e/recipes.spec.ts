@@ -101,5 +101,23 @@ test('own ingredient with a price', async ({ page }) => {
   await priceForm.getByRole('button').click()
   await expect(page.getByRole('status')).toBeVisible()
   await expect(row.locator('.price')).toContainText(/2[,.]49/)
+  await expect(row.getByTestId('price-status')).toContainText(/aktuellen|current/)
+
+  // A reference price for when the observations get old (ADR 0018).
+  const refForm = row.getByTestId('reference-form')
+  await refForm.getByRole('textbox', { name: /Referenzpreis|Reference price/ }).fill('9,90')
+  await refForm.getByRole('textbox', { name: /^(Quelle|Source)$/ }).fill('Website eines Markts')
+  await refForm.getByRole('button', { name: /speichern|Save/ }).click()
+  await expect(row.getByText(/9[,.]90/)).toBeVisible()
+
+  // Official values need a reference; an estimate does not.
+  const nutForm = row.getByTestId('nutrition-form')
+  await nutForm.getByRole('textbox', { name: /Fett|Fat/ }).first().fill('2')
+  await nutForm.locator('select[name="basis"]').selectOption('official')
+  await nutForm.getByRole('textbox', { name: /^(Quelle|Source)$/ }).fill('BLS')
+  await expect(nutForm.getByRole('button', { name: /eintragen|Enter own/ })).toBeDisabled()
+  await nutForm.locator('select[name="basis"]').selectOption('estimated')
+  await nutForm.getByRole('button', { name: /eintragen|Enter own/ }).click()
+  await expect(row.getByTestId('nutrition-meta')).toContainText(/Schätzung|estimate/)
   expect(problems, problems.join('\n')).toEqual([])
 })
