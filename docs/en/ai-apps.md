@@ -63,7 +63,7 @@ A service account belongs to the household, not to a person. For jobs it needs *
 
 ```bash
 claude mcp add --env GOMNOM_MCP_TOKEN=gmn_… --transport stdio gomnom \
-  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc10 mcp --url https://meals.example.org
+  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc11 mcp --url https://meals.example.org
 ```
 
 ## Examples
