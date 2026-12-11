@@ -1412,7 +1412,9 @@
       "household:read": "Read household settings",
       "calendar:read": "Read the meal plan calendar",
       "shopping:read": "Read the shopping list"
-    }
+    },
+    "extra": "More permissions",
+    "extraHint": "{name} did not ask for these, for example because they did not exist when it was set up. Only check them if the app should get them."
   },
   "prices": {
     "kind": {

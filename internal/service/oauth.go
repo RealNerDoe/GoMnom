@@ -490,10 +490,13 @@ func (s *Service) ApproveAuthorization(ctx context.Context, userID, id, househol
 		if len(chosen) == 0 {
 			return invalid("/scopes", "choose at least one permission")
 		}
+		// The person may grant more than the app asked for: apps remember the
+		// scopes they saw when they were set up and miss newer ones. The token
+		// response names the granted scopes (RFC 6749, 3.3).
 		allowed := allowedScopes(m.Role)
 		for _, sc := range chosen {
-			if !slices.Contains(MCPScopes, sc) || (len(r.Scopes) > 0 && !slices.Contains(r.Scopes, sc)) {
-				return invalid("/scopes", "permission "+sc+" was not requested")
+			if !slices.Contains(MCPScopes, sc) {
+				return invalid("/scopes", "unknown permission "+sc)
 			}
 			if !slices.Contains(allowed, sc) {
 				return ErrForbidden

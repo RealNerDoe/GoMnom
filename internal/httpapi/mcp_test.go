@@ -94,6 +94,14 @@ func toolText(t *testing.T, rr *httptest.ResponseRecorder) (string, bool) {
 // client) and returns the tokens.
 func connect(t *testing.T, e *env, person *client, householdID string, scopes []string) (tokenAnswer, string) {
 	t.Helper()
+	return connectGranting(t, e, person, householdID, scopes, scopes)
+}
+
+// connectGranting runs the OAuth flow where the app asks for requested and
+// the person grants granted.
+func connectGranting(t *testing.T, e *env, person *client, householdID string, requested, granted []string) (tokenAnswer, string) {
+	t.Helper()
+	scopes := requested
 	app := e.client()
 	rr := app.do("POST", "/oauth/register", map[string]any{"client_name": "Test App", "redirect_uris": []string{"http://127.0.0.1:33418/callback"},
 		"token_endpoint_auth_method": "none", "grant_types": []string{"authorization_code", "refresh_token"}}, nil)
@@ -113,7 +121,7 @@ func connect(t *testing.T, e *env, person *client, householdID string, scopes []
 		t.Fatalf("authorize: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	reqID := loc.Query().Get("request")
-	rr = person.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": householdID, "scopes": scopes}, nil)
+	rr = person.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": householdID, "scopes": granted}, nil)
 	var ok OAuthRedirect
 	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &ok) != nil {
 		t.Fatalf("approve: %d %s", rr.Code, rr.Body)
@@ -566,5 +574,21 @@ func TestMCPCatalogTools(t *testing.T) {
 	if json.Unmarshal([]byte(text), &d) != nil || d.Nutrition == nil || d.Nutrition.Per100g.Kcal == nil || d.Nutrition.Per100g.Protein == nil ||
 		d.Nutrition.EnteredVia != "Test App" || d.Reference == nil || d.PriceStatus != "reference" {
 		t.Fatalf("data: %s", text)
+	}
+}
+
+// Apps remember the scopes they saw when they were set up; the person can
+// grant newer ones they did not ask for, and the app learns them from the
+// token response.
+func TestMCPGrantMoreThanRequested(t *testing.T) {
+	e := newMCPEnv(t)
+	_, h := e.owner("anna@example.org")
+	anna := e.signedIn("anna@example.org")
+	tok, _ := connectGranting(t, e, anna, h.ID, []string{"recipes:read", "recipes:write"}, []string{"recipes:read", "recipes:write", "nutrition:write"})
+	if tok.Scope != "nutrition:write recipes:read recipes:write" {
+		t.Fatalf("granted scope: %q", tok.Scope)
+	}
+	if list := rpc(e.bearer(tok.AccessToken), "tools/list", nil).Body.String(); !strings.Contains(list, `"set_ingredient_nutrition"`) {
+		t.Fatal("tools/list misses set_ingredient_nutrition")
 	}
 }

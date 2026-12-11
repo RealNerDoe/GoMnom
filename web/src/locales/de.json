@@ -1412,7 +1412,9 @@
       "household:read": "Haushaltseinstellungen lesen",
       "calendar:read": "Wochenplan-Kalender lesen",
       "shopping:read": "Einkaufsliste lesen"
-    }
+    },
+    "extra": "Weitere Rechte",
+    "extraHint": "{name} hat nicht danach gefragt, etwa weil sie bei der Einrichtung noch nicht existierten. Nur ankreuzen, wenn die App sie bekommen soll."
   },
   "prices": {
     "kind": {

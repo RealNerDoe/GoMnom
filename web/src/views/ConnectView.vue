@@ -26,15 +26,19 @@ const error = ref('')
 
 const id = computed(() => (typeof route.query.request === 'string' ? route.query.request : ''))
 const household = computed(() => request.value?.households.find((h) => h.id === householdId.value))
-// What the app asked for (everything when it did not say) ...
+// What the person's role in the chosen household allows ...
+const allowed = computed<Scope[]>(() => household.value?.scopes ?? [])
+// ... what the app asked for (everything allowed when it did not say) ...
 const requested = computed<Scope[]>(() => {
   const r = request.value
   if (!r) return []
-  return r.scopes.length ? r.scopes : ['recipes:read', 'recipes:write', 'jobs:claim', 'jobs:complete']
+  return r.scopes.length ? r.scopes : allowed.value
 })
-// ... and what the person's role in the chosen household allows.
-const offered = computed(() => requested.value.filter((s) => household.value?.scopes.includes(s)))
+const offered = computed(() => requested.value.filter((s) => allowed.value.includes(s)))
 const withheld = computed(() => requested.value.filter((s) => !offered.value.includes(s)))
+// ... and what else the person may grant. Apps remember the permissions they
+// saw when they were set up and miss newer ones; these start unchecked.
+const extra = computed(() => allowed.value.filter((s) => !requested.value.includes(s)))
 
 watch(offered, (o) => {
   scopes.value = [...o]
@@ -205,6 +209,34 @@ async function deny(): Promise<void> {
           >
             {{ t('connect.withheld') }}
           </p>
+        </fieldset>
+        <fieldset
+          v-if="extra.length"
+          class="plain field"
+          data-testid="connect-extra"
+        >
+          <legend class="label">
+            {{ t('connect.extra') }}
+          </legend>
+          <p class="hint">
+            {{ t('connect.extraHint', { name: request.clientName }) }}
+          </p>
+          <div class="stack">
+            <label
+              v-for="s in extra"
+              :key="s"
+              class="check-row"
+            >
+              <input
+                type="checkbox"
+                name="scopes"
+                :value="s"
+                :checked="scopes.includes(s)"
+                @change="toggle(s)"
+              >
+              <span>{{ t(`connect.scope.${s}`) }}</span>
+            </label>
+          </div>
         </fieldset>
         <p class="hint">
           {{ t('connect.limits') }}
