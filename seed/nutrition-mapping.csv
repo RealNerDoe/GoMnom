@@ -1,0 +1,148 @@
+ingredient_id,dataset,food_id,match,note
+onion,usda-sr,170000,exact,
+red_onion,usda-ff,790577,exact,
+shallot,usda-sr,170499,exact,
+spring_onion,usda-sr,170005,exact,
+garlic,usda-sr,169230,exact,
+ginger,usda-sr,169231,exact,
+carrot,usda-sr,170393,exact,
+potato,usda-sr,170026,exact,
+sweet_potato,usda-sr,168482,exact,
+bell_pepper,usda-sr,170108,close,red bell pepper as the average
+zucchini,usda-sr,169291,exact,
+eggplant,usda-sr,169228,exact,
+tomato,usda-sr,170457,exact,
+cherry_tomato,usda-ff,321360,close,grape tomatoes
+cucumber,usda-sr,168409,exact,
+broccoli,usda-sr,170379,exact,
+cauliflower,usda-sr,169986,exact,
+spinach,usda-sr,168462,exact,
+leek,usda-sr,169246,exact,
+celery,usda-sr,169988,exact,
+celeriac,usda-sr,170400,exact,
+mushroom,usda-sr,169251,exact,
+pumpkin,bls,G581000,exact,
+cabbage,usda-sr,169975,exact,
+red_cabbage,usda-sr,169977,exact,
+kale,usda-sr,168421,exact,
+lettuce,usda-sr,168429,exact,butterhead
+avocado,usda-sr,171705,exact,
+lemon,usda-sr,167746,exact,without peel
+lime,usda-sr,168155,exact,
+apple,usda-sr,171688,exact,with skin
+banana,usda-sr,173944,exact,
+cherry,usda-sr,171719,exact,sweet cherries
+peach,usda-sr,169928,exact,
+nectarine,usda-sr,169914,exact,
+apricot,usda-sr,171697,exact,
+plum,usda-sr,169949,exact,
+chili,usda-sr,170106,exact,red
+parsley,usda-sr,170416,exact,
+cilantro,usda-sr,169997,exact,
+basil,usda-sr,172232,exact,
+chives,usda-sr,169994,exact,
+dill,usda-sr,172233,exact,
+mint,usda-sr,173474,close,peppermint
+peas_frozen,usda-sr,170016,exact,
+spinach_frozen,usda-sr,169287,exact,
+edamame,bls,G750100,exact,
+vegetable_mix_frozen,usda-sr,170471,close,"US mix (corn, peas, carrots, beans)"
+corn_frozen,usda-sr,168398,exact,
+canned_tomatoes,usda-sr,170051,exact,
+passata,usda-sr,170460,exact,puree without salt
+tomato_paste,usda-sr,170459,exact,
+coconut_milk,bls,H154000,exact,
+chickpeas,usda-sr,173800,exact,drained
+kidney_beans,usda-sr,174285,exact,drained
+white_beans,usda-sr,175204,close,solids and liquid
+black_beans,usda-sr,175188,close,"black turtle beans, solids and liquid"
+corn_canned,usda-sr,169214,exact,drained
+red_lentils,bls,H730000,exact,
+brown_lentils,usda-sr,172420,exact,
+rice,usda-sr,168877,exact,long grain
+risotto_rice,bls,C352000,close,polished rice
+pasta,usda-sr,169736,exact,
+wholewheat_pasta,usda-sr,169738,exact,
+rice_noodles,usda-sr,169742,exact,
+couscous,bls,C119200,exact,
+bulgur,usda-sr,170688,exact,
+quinoa,bls,C118000,exact,white
+polenta,usda-sr,168929,exact,"degermed cornmeal, unenriched"
+oats,bls,C133000,exact,
+flour,usda-sr,169761,exact,"all-purpose, unenriched"
+cornstarch,usda-sr,169698,exact,
+breadcrumbs,usda-sr,174928,exact,
+sugar,usda-sr,169655,exact,
+peanut_butter,usda-sr,174266,exact,with salt
+peanuts,usda-sr,172430,exact,raw
+walnuts,usda-sr,170187,exact,
+cashews,usda-sr,170162,exact,
+almonds,usda-sr,170567,exact,
+pine_nuts,usda-sr,170591,exact,
+sesame_seeds,usda-sr,170150,exact,
+sunflower_seeds,usda-sr,170562,exact,
+raisins,usda-sr,168165,exact,
+tofu,bls,H861000,exact,
+tempeh,usda-sr,174272,exact,
+milk,bls,M111300,exact,3.5 % fat
+oat_drink,bls,C660000,exact,unsweetened
+soy_drink,usda-sr,175215,exact,unsweetened
+cream,bls,M173800,exact,30 % fat
+creme_fraiche,bls,M176800,exact,30 % fat
+sour_cream,bls,M172700,exact,Schmand 20 % fat
+yogurt,usda-sr,171284,exact,whole milk
+quark,bls,M713100,exact,
+butter,usda-sr,173430,exact,unsalted
+parmesan,usda-sr,170848,exact,hard
+hard_cheese_veg,bls,M300600,close,hard cheese 45 % fat in dry matter
+grated_cheese,bls,M402600,close,gouda 48 % fat in dry matter
+mozzarella,usda-sr,170845,exact,whole milk
+feta,usda-sr,173420,exact,
+halloumi,bls,M524500,exact,
+cream_cheese,usda-sr,173418,exact,
+ricotta,usda-sr,170851,exact,whole milk
+eggs,usda-sr,171287,exact,
+bread,bls,B271000,close,Roggenmischbrot as the typical German bread
+tortilla,usda-sr,167535,exact,
+flatbread,bls,B782100,exact,
+puff_pastry,usda-sr,172790,exact,"frozen, unbaked"
+olive_oil,usda-sr,171413,exact,
+vegetable_oil,usda-sr,172336,exact,canola = rapeseed oil
+sesame_oil,usda-sr,171016,exact,
+vinegar,bls,R121000,close,wine vinegar
+balsamic,bls,R125000,exact,
+soy_sauce,usda-sr,174277,exact,
+vegetable_broth,usda-sr,171583,exact,ready to serve
+mustard,bls,R132000,exact,medium hot
+mayonnaise,usda-sr,171009,exact,
+ketchup,usda-sr,168556,exact,
+honey,usda-sr,169640,exact,
+maple_syrup,usda-sr,169661,exact,
+lemon_juice,usda-sr,167747,exact,
+tahini,usda-sr,170189,exact,
+pesto_veg,bls,X372012,close,pesto verde
+sriracha,usda-sr,171186,exact,
+salt,usda-sr,173468,exact,
+pepper,usda-sr,170931,exact,
+paprika_powder,usda-sr,171329,exact,
+smoked_paprika,usda-sr,171329,substitute,paprika values
+cumin,usda-sr,170923,exact,
+curry_powder,usda-sr,170924,exact,
+turmeric,usda-sr,172231,exact,
+cinnamon,usda-sr,171320,exact,
+chili_flakes,usda-sr,170932,close,cayenne
+oregano,usda-sr,171328,exact,
+thyme,usda-sr,170938,exact,
+coriander_ground,usda-sr,170922,exact,
+nutmeg,usda-sr,171326,exact,
+garlic_powder,usda-sr,171325,exact,
+bay_leaf,usda-sr,170917,exact,
+chicken_breast,usda-sr,171077,exact,"skinless, boneless"
+ground_beef,bls,U010100,exact,
+bacon,bls,W415000,exact,"smoked, raw-cured"
+gelatin,usda-sr,169599,exact,
+salmon,usda-sr,175167,exact,"Atlantic, farmed"
+tuna_canned,usda-sr,173709,exact,"light, in water, drained"
+shrimp,bls,T753200,exact,frozen
+fish_sauce,usda-sr,174531,exact,
+water,usda-sr,173647,exact,tap

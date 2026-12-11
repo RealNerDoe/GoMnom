@@ -33,6 +33,9 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # ---- runtime ----------------------------------------------------------------
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=go /out/gomnom /gomnom
+# Terms of the bundled data, including the attribution for the BLS (CC BY 4.0).
+COPY LICENSE /licenses/LICENSE
+COPY seed/LICENSE /licenses/seed-data.txt
 USER nonroot:nonroot
 ENV GOMNOM_DB_PATH=/data/gomnom.db \
     GOMNOM_LISTEN_ADDR=:8080 \

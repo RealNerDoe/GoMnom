@@ -64,3 +64,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [Mozilla Public License 2.0](LICENSE). Copyright The GoMnom Authors.
+
+Built-in data in [`seed/`](seed/LICENSE): catalog and recipes CC0 1.0; nutrition values from USDA FoodData Central (public domain) and the Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut (CC BY 4.0, DOI [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0)).

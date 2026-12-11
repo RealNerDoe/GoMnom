@@ -2761,7 +2761,7 @@ type NutritionData struct {
 	// Basis Food composition database, product label, or an estimate without a checkable source (ADR 0018).
 	Basis NutritionBasis `json:"basis"`
 
-	// EnteredVia "operator" for the instance import, the AI app or service account that set it, or empty for a member.
+	// EnteredVia "bundled" for the data that ships with GoMnom, "operator" for an instance import, the AI app or service account that set it, or empty for a member.
 	EnteredVia string `json:"enteredVia"`
 
 	// Household The household's own values (otherwise instance data).

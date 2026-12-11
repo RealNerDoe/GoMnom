@@ -3,6 +3,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -485,16 +486,19 @@ func (s *Service) Nutrition(ctx context.Context, a Actor, householdID string) (m
 	return storage.EffectiveNutrition(ctx, s.db.R, householdID)
 }
 
-// NutritionRow is one line of an operator import.
+// NutritionRow is one line of an operator import or the bundled data.
+// Basis, Source and AsOf override the values of the whole import.
 type NutritionRow struct {
 	IngredientID string
 	SourceRef    string
+	Basis        string
+	Source       string
+	AsOf         string
 	Per100g      map[string]*float64
 }
 
 // ImportNutritionAsOperator replaces instance-wide data for the given
-// built-in ingredients in one transaction. Data with license obligations
-// is imported by the operator, never bundled.
+// built-in ingredients in one transaction, including bundled data.
 func (s *Service) ImportNutritionAsOperator(ctx context.Context, source, asOf, basis string, rows []NutritionRow) (int, error) {
 	now := s.now()
 	if basis == "" {
@@ -506,11 +510,12 @@ func (s *Service) ImportNutritionAsOperator(ctx context.Context, source, asOf, b
 			if err != nil || !ing.Builtin() {
 				return invalid(fmt.Sprintf("row %d", i+1), fmt.Sprintf("unknown built-in ingredient %q", r.IngredientID))
 			}
+			rowBasis, rowSource, rowAsOf := cmp.Or(r.Basis, basis), cmp.Or(r.Source, source), cmp.Or(r.AsOf, asOf)
 			ref := r.SourceRef
-			if ref == "" && basis != estimate.BasisEstimated {
-				ref = source // the import as a whole is the reference
+			if ref == "" && rowBasis != estimate.BasisEstimated {
+				ref = rowSource // the import as a whole is the reference
 			}
-			n, err := validNutrition(NutritionInput{Per100g: r.Per100g, Basis: basis, Source: source, SourceRef: ref, AsOf: asOf},
+			n, err := validNutrition(NutritionInput{Per100g: r.Per100g, Basis: rowBasis, Source: rowSource, SourceRef: ref, AsOf: rowAsOf},
 				fmt.Sprintf("row %d", i+1))
 			if err != nil {
 				return err

@@ -1,8 +1,36 @@
-The data files in this directory (catalog.json and the recipes) are
-dedicated to the public domain under CC0 1.0 Universal:
-https://creativecommons.org/publicdomain/zero/1.0/
+The data files in this directory (catalog.json, recipes.json,
+nutrition-mapping.csv and nutrition-extra.csv) are dedicated to the public domain under CC0 1.0
+Universal: https://creativecommons.org/publicdomain/zero/1.0/
 
 To the extent possible under law, The GoMnom Authors have waived all
 copyright and related or neighboring rights to these data files.
+
+nutrition.csv contains nutrition values per 100 g from two sources. Each row
+names its source in the columns source and source_ref:
+
+- USDA, Agricultural Research Service: FoodData Central, SR Legacy (April
+  2018) and Foundation Foods (October 2026). https://fdc.nal.usda.gov/
+  Public domain (CC0 1.0). Salt is computed from sodium (mg × 2.5 / 1000);
+  carbohydrates are available carbohydrates (by summation, or "by
+  difference" minus dietary fiber) like the EU label and the BLS.
+
+- Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version
+  4.0 – Deutsche Nährstoffdatenbank. Karlsruhe.
+  DOI: https://doi.org/10.25826/Data20251217-134202-0
+  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/
+  Changes: a selection of foods and of the components energy (kcal),
+  protein, fat, saturated fatty acids, available carbohydrates, sugars,
+  dietary fibre and salt; values rounded to three decimals; values below
+  the limit of detection or traces set to 0.
+
+nutrition-extra.csv holds values for ingredients no source covers: a
+manufacturer's package label (named in source_ref) and averages, marked as
+estimated.
+
+The selection and the assignment of foods to GoMnom's ingredients
+(nutrition-mapping.csv) are CC0 1.0 as above. cmd/nutrition-build rebuilds
+nutrition.csv from the original files.
+
 The Go source files in this directory are licensed under MPL-2.0 like the
 rest of the project.

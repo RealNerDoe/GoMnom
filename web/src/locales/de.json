@@ -746,7 +746,8 @@
     "sourceRefPlaceholder": "z. B. FDC-ID, Produkt oder URL",
     "asOf": "Stand",
     "via": "über {name}",
-    "viaOperator": "Import der Instanz"
+    "viaOperator": "Import der Instanz",
+    "viaBundled": "mitgeliefert mit GoMnom"
   },
   "vote": {
     "title": "Abstimmung",

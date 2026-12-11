@@ -4,17 +4,12 @@ package main
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"slices"
-	"strconv"
-	"strings"
 
-	"github.com/RealNerDoe/GoMnom/internal/estimate"
 	"github.com/RealNerDoe/GoMnom/internal/service"
 )
 
@@ -22,17 +17,10 @@ const nutritionUsage = `usage: gomnom nutrition import --source <name> [--as-of 
                                [--basis official|manufacturer|estimated] <file.csv>
 
 The CSV needs a header with ingredient_id and any of: kcal, protein, fat,
-saturated_fat, carbs, sugar, fiber, salt (per 100 g) and source_ref. Empty
-cells are unknown values. --basis defaults to official (ADR 0018). Data with
-license obligations stays with the operator; it is never bundled with GoMnom`
-
-// csvColumn maps a nutrient to its CSV column name.
-func csvColumn(nutrient string) string {
-	if nutrient == "saturatedFat" {
-		return "saturated_fat"
-	}
-	return nutrient
-}
+saturated_fat, carbs, sugar, fiber, salt (per 100 g) and source_ref; basis,
+source and as_of per row override the flags. Empty cells are unknown values.
+--basis defaults to official (ADR 0018). Imported data replaces the nutrition
+data bundled with GoMnom for these ingredients and is never overwritten by it`
 
 // cmdNutrition imports instance-wide nutrition data for built-ins.
 func cmdNutrition(args []string, stdout io.Writer) error {
@@ -52,7 +40,7 @@ func cmdNutrition(args []string, stdout io.Writer) error {
 		return err
 	}
 	defer f.Close()
-	rows, err := readNutritionCSV(f)
+	rows, err := service.ParseNutritionCSV(f)
 	if err != nil {
 		return err
 	}
@@ -67,55 +55,4 @@ func cmdNutrition(args []string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "imported nutrition data for %d ingredients from %q\n", n, *source)
 		return nil
 	})
-}
-
-func readNutritionCSV(r io.Reader) ([]service.NutritionRow, error) {
-	cr := csv.NewReader(r)
-	cr.TrimLeadingSpace = true
-	header, err := cr.Read()
-	if err != nil {
-		return nil, fmt.Errorf("read header: %w", err)
-	}
-	col := map[string]int{}
-	for i, h := range header {
-		h = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(h, "\ufeff")))
-		known := slices.ContainsFunc(estimate.Nutrients, func(n string) bool { return csvColumn(n) == h })
-		if h != "ingredient_id" && h != "source_ref" && !known {
-			return nil, fmt.Errorf("unknown column %q", h)
-		}
-		col[h] = i
-	}
-	if _, ok := col["ingredient_id"]; !ok {
-		return nil, errors.New("column ingredient_id is missing")
-	}
-	var rows []service.NutritionRow
-	for line := 2; ; line++ {
-		rec, err := cr.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", line, err)
-		}
-		row := service.NutritionRow{IngredientID: strings.TrimSpace(rec[col["ingredient_id"]]), Per100g: map[string]*float64{}}
-		if i, ok := col["source_ref"]; ok {
-			row.SourceRef = strings.TrimSpace(rec[i])
-		}
-		for _, k := range estimate.Nutrients {
-			i, ok := col[csvColumn(k)]
-			if !ok || strings.TrimSpace(rec[i]) == "" {
-				continue
-			}
-			v, err := strconv.ParseFloat(strings.Replace(strings.TrimSpace(rec[i]), ",", ".", 1), 64)
-			if err != nil {
-				return nil, fmt.Errorf("line %d, %s: %q is not a number", line, k, rec[i])
-			}
-			row.Per100g[k] = &v
-		}
-		rows = append(rows, row)
-	}
-	if len(rows) == 0 {
-		return nil, errors.New("the file has no data rows")
-	}
-	return rows, nil
 }

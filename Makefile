@@ -20,7 +20,7 @@ DOCKER_NODE = docker run --rm -u "$(UIDGID)" -e HOME=/tmp -e npm_config_cache=/s
 
 .PHONY: help check spdx test vet fmt lint vuln generate tidy \
 	web-install web-gen web-build web-test web-lint web-typecheck api-lint \
-	build up down logs e2e backup clean
+	build up down logs e2e backup clean nutrition-data
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -99,3 +99,16 @@ backup: ## consistent backup of the compose database into ./backup
 
 clean: ## remove build output and caches
 	rm -rf .cache web/dist web/node_modules web/test-results web/playwright-report
+
+NUTRITION_CACHE := .cache/nutrition
+USDA_SR_ZIP := https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+USDA_FF_ZIP := https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_csv_2026-10-29.zip
+BLS_ZIP     := https://www.blsdb.de/assets/uploads/BLS_4_0_2025_DE.zip
+
+nutrition-data: ## rebuild seed/nutrition.csv from USDA FoodData Central and BLS 4.0
+	mkdir -p $(NUTRITION_CACHE)
+	cd $(NUTRITION_CACHE) && \
+	  { test -d usda-sr || { curl -fsSL -o sr.zip $(USDA_SR_ZIP) && unzip -q -o sr.zip && mv FoodData_Central_sr_legacy_food_csv_* usda-sr; }; } && \
+	  { test -d usda-ff || { curl -fsSL -o ff.zip $(USDA_FF_ZIP) && unzip -q -o ff.zip && mv FoodData_Central_foundation_food_csv_* usda-ff; }; } && \
+	  { test -f bls.xlsx || { curl -fsSL -o bls.zip $(BLS_ZIP) && unzip -q -o -j bls.zip '*Daten*.xlsx' && mv BLS_4_0_Daten_*.xlsx bls.xlsx; }; }
+	$(DOCKER_GO) go run ./cmd/nutrition-build -usda-sr $(NUTRITION_CACHE)/usda-sr -usda-ff $(NUTRITION_CACHE)/usda-ff -bls $(NUTRITION_CACHE)/bls.xlsx

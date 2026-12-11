@@ -3945,7 +3945,7 @@ export interface components {
             ingredientId: string;
             per100g: components["schemas"]["Nutrients"];
             basis: components["schemas"]["NutritionBasis"];
-            /** @description "operator" for the instance import, the AI app or service account that set it, or empty for a member. */
+            /** @description "bundled" for the data that ships with GoMnom, "operator" for an instance import, the AI app or service account that set it, or empty for a member. */
             enteredVia: string;
             source: string;
             sourceRef: string;
