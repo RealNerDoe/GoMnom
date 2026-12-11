@@ -56,13 +56,13 @@ claude mcp add --transport http gomnom https://meals.example.org/mcp \
 
 ![Neuer Service-Account](../images/getting-started/de/09-service-account.png)
 
-Ein Service-Account gehört dem Haushalt, nicht einer Person. Für Aufträge braucht er **Agent: Rezept-Aufträge übernehmen** (`jobs:claim`) und **Agent: Ergebnisse liefern** (`jobs:complete`), für Rezepte **Rezepte lesen** und **Rezepte anlegen**. Das Token wird nur einmal angezeigt; in `.mcp.json` gehört es nicht, dort `${GOMNOM_TOKEN}` schreiben und das Token in der Shell setzen.
+Ein Service-Account gehört dem Haushalt, nicht einer Person. Für Aufträge braucht er **Agent: Rezept-Aufträge übernehmen** (`jobs:claim`) und **Agent: Ergebnisse liefern** (`jobs:complete`), für Rezepte **Rezepte lesen** und **Rezepte anlegen**, für den Katalog **Nährwerte pflegen** (`nutrition:write`), **Einkäufe erfassen** (`prices:write`) und **Referenzpreise pflegen** (`prices:estimate`). Über *Bearbeiten* auf der Integrationsseite lassen sich Rechte später ohne neues Token ergänzen oder entfernen. Das Token wird nur einmal angezeigt; in `.mcp.json` gehört es nicht, dort `${GOMNOM_TOKEN}` schreiben und das Token in der Shell setzen.
 
 **Ganz lokal** (Instanz ohne HTTPS oder Endpunkt abgeschaltet): Das Image bringt den MCP-Server auch für stdio mit, Claude Code startet ihn dann als Container:
 
 ```bash
 claude mcp add --env GOMNOM_MCP_TOKEN=gmn_… --transport stdio gomnom \
-  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc8 mcp --url https://meals.example.org
+  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc9 mcp --url https://meals.example.org
 ```
 
 ## Beispiele

@@ -246,7 +246,7 @@ curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service
 - Ein Token handelt nur für seinen Haushalt und nur im Rahmen seiner Scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Schreibzugriffe mit den drei Katalog-Scopes sind auf 500 pro Token und Tag begrenzt.
 - Tokens handeln nie als Person: Konto-, Mitglieder-, Einladungs- und Abstimmungsoperationen antworten mit 403.
 - Anfragen mit `Authorization: Bearer` ignorieren Cookies und brauchen kein CSRF-Token.
-- *Neues Token* ersetzt das Token sofort; das Löschen des Accounts widerruft es. Anlegen, Rotieren und Scope-Änderungen verlangen eine frische Anmeldung.
+- *Bearbeiten* ändert Name und Scopes direkt; das Token bleibt gleich, entfernte Scopes wirken sofort nicht mehr. *Neues Token* ersetzt das Token sofort; das Löschen des Accounts widerruft es. Anlegen, Rotieren und Scope-Änderungen verlangen eine frische Anmeldung.
 - Gespeichert werden nur ein SHA-256-Hash und ein kurzer Hinweis (`gmn_Ab3dE9…`). Das Präfix `gmn_` lässt Secret-Scanner geleakte Tokens erkennen.
 
 ## Backup und Wiederherstellung

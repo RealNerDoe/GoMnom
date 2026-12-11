@@ -247,7 +247,7 @@ curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service
 - A token acts only for its household and only within its scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Writes with the three catalog scopes are limited to 500 per token and day.
 - Tokens can never act as a person: account, member, invitation and voting operations answer 403.
 - Requests with `Authorization: Bearer` ignore cookies and need no CSRF token.
-- *New token* replaces the token immediately; deleting the account revokes it. Creating, rotating and changing scopes need a recent sign-in.
+- *Edit* changes name and scopes in place; the token stays the same, and removed scopes stop working at once. *New token* replaces the token immediately; deleting the account revokes it. Creating, rotating and changing scopes need a recent sign-in.
 - Only a SHA-256 hash and a short hint (`gmn_Ab3dE9…`) are stored. The `gmn_` prefix lets secret scanners detect leaked tokens.
 
 ## Backup and restore
