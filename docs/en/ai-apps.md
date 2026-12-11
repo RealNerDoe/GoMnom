@@ -19,7 +19,7 @@ The app acts **on your behalf**, in **one** household and only with the permissi
 
 1. You enter the MCP address in the app (see below).
 2. The app opens GoMnom in the browser. If you are not signed in, you sign in.
-3. You see which app wants to connect and where you return afterwards. You pick the household and the permissions.
+3. You see which app wants to connect and where you return afterwards. You pick the household and the permissions. Permissions the app did not ask for (for example ones added in a newer GoMnom version) are listed below, unchecked; check them if the app should get them.
 
    ![Consent page](../images/getting-started/en/10-connect.png)
 
@@ -62,7 +62,7 @@ A service account belongs to the household, not to a person. For jobs it needs *
 
 ```bash
 claude mcp add --env GOMNOM_MCP_TOKEN=gmn_… --transport stdio gomnom \
-  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc9 mcp --url https://meals.example.org
+  -- docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom:1.0.0-rc10 mcp --url https://meals.example.org
 ```
 
 ## Examples
