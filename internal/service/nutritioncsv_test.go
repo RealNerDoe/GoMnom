@@ -14,9 +14,6 @@ import (
 	"github.com/RealNerDoe/GoMnom/seed"
 )
 
-// Built-ins without bundled nutrition data: no source has a matching food.
-var withoutBundledNutrition = map[string]bool{"smoked_tofu": true}
-
 func TestBundledNutrition(t *testing.T) {
 	e := newCycleEnv(t, 1, false)
 	rows, err := ParseNutritionCSV(bytes.NewReader(seed.Nutrition))
@@ -35,8 +32,8 @@ func TestBundledNutrition(t *testing.T) {
 		if !i.Builtin() {
 			continue
 		}
-		if _, ok := via[i.ID]; ok == withoutBundledNutrition[i.ID] {
-			t.Errorf("%s: bundled data %v, expected %v", i.ID, ok, !withoutBundledNutrition[i.ID])
+		if _, ok := via[i.ID]; !ok {
+			t.Errorf("%s: no bundled nutrition data", i.ID)
 		}
 	}
 	if len(via) != len(rows) {
@@ -73,9 +70,10 @@ func TestBundledNutrition(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// A bundled row that is no longer in the file is removed.
+	// A bundled row that is no longer in the file (e.g. of an ingredient
+	// that left the catalog) is removed.
 	gone := estimate.Nutrition{Per100g: map[string]float64{"kcal": 100}, Basis: estimate.BasisOfficial, Source: "old", SourceRef: "x", EnteredVia: EnteredViaBundled}
-	if err := storage.UpsertNutrition(e.ctx, e.db.W, storage.NutritionEntry{IngredientID: "smoked_tofu", Nutrition: gone, UpdatedAt: e.clock.Now()}); err != nil {
+	if err := storage.UpsertNutrition(e.ctx, e.db.W, storage.NutritionEntry{IngredientID: "retired_spice", Nutrition: gone, UpdatedAt: e.clock.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := storage.SetNutritionDigest(e.ctx, e.db.W, "outdated"); err != nil {
@@ -91,7 +89,7 @@ func TestBundledNutrition(t *testing.T) {
 	if n := nut["onion"]; n.EnteredVia != "operator" || n.Per100g["kcal"] != 41 || n.Source != "Eigene Messung" {
 		t.Fatalf("operator data replaced: %+v", n)
 	}
-	if _, ok := nut["smoked_tofu"]; ok {
+	if _, ok := nut["retired_spice"]; ok {
 		t.Fatal("stale bundled row kept")
 	}
 	if n := nut["pumpkin"]; n.EnteredVia != EnteredViaBundled || n.SourceRef != "BLS G581000" || !strings.Contains(n.Source, "CC BY 4.0") {
