@@ -7,7 +7,7 @@ import { api, call, ApiError, type AIJob, type ApplianceSetting, type Recipe, ty
 import { contextNumber, openSuggestions, resolveSuggestion } from '@/composables/aiSuggestions'
 import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
-import { formatAmount, formatCents } from '@/lib/amount'
+import { formatAmount, formatMinor } from '@/lib/amount'
 import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
 import RecipeShareSection from '@/components/RecipeShareSection.vue'
@@ -189,6 +189,26 @@ function lineLabel(index: number): string {
 }
 
 const NUTRIENT_ROWS = ['kcal', 'protein', 'fat', 'carbs'] as const
+
+const money = (minor: number) => formatMinor(minor, estimate.value?.currency ?? 'EUR', locale.value)
+
+/** "(3 of 4)" behind a nutrient value that not every line has. */
+function nutrientCoverage(k: string): string {
+  const n = estimate.value?.nutrition
+  if (!n || !n.lines) return ''
+  const c = n.covered[k] ?? 0
+  return c < n.lines ? ` (${t('recipes.coverage', { n: c, of: n.lines })})` : ''
+}
+
+/** "current 3,20 € · outdated 1,10 € · reference 0,80 €", only when not all prices are current. */
+const costSplit = computed(() => {
+  const c = estimate.value?.cost
+  if (!c || (!c.byKind.outdated && !c.byKind.reference)) return ''
+  return (['current', 'outdated', 'reference'] as const)
+    .filter((k) => c.byKind[k])
+    .map((k) => `${t(`prices.kind.${k}`)} ${money(c.byKind[k])}`)
+    .join(' · ')
+})
 
 /** Names the lines without data; long lists are summarized. */
 function missingNames(list: { field: string }[]): string {
@@ -535,16 +555,22 @@ function amountText(amount: string | undefined, unit: string): string {
         <dl class="facts">
           <dt>{{ t('recipes.costPerServing') }}</dt>
           <dd data-testid="cost-per-serving">
-            {{ estimate.cost.perServingCents != null ? formatCents(estimate.cost.perServingCents, locale) : t('recipes.unknown') }}
+            {{ estimate.cost.perServingMinor != null ? money(estimate.cost.perServingMinor) : t('recipes.unknown') }}
           </dd>
           <dt>{{ t('recipes.costTotal') }}</dt>
-          <dd>{{ estimate.cost.totalCents != null ? formatCents(estimate.cost.totalCents, locale) : t('recipes.unknown') }}</dd>
+          <dd>{{ estimate.cost.totalMinor != null ? money(estimate.cost.totalMinor) : t('recipes.unknown') }}</dd>
+          <template v-if="estimate.cost.lines">
+            <dt>{{ t('recipes.pricesKnown') }}</dt>
+            <dd data-testid="cost-coverage">
+              {{ t('recipes.coverage', { n: estimate.cost.priced, of: estimate.cost.lines }) }}
+            </dd>
+          </template>
           <template
             v-for="k in NUTRIENT_ROWS"
             :key="k"
           >
             <dt>{{ t(`recipes.nutrients.${k}`) }}</dt>
-            <dd>{{ estimate.nutrition.perServing[k] != null ? `${estimate.nutrition.perServing[k]} ${k === 'kcal' ? 'kcal' : 'g'}` : t('recipes.unknown') }}</dd>
+            <dd>{{ estimate.nutrition.perServing[k] != null ? `${estimate.nutrition.perServing[k]} ${k === 'kcal' ? 'kcal' : 'g'}${nutrientCoverage(k)}` : t('recipes.unknown') }}</dd>
           </template>
         </dl>
         <p
@@ -552,9 +578,16 @@ function amountText(amount: string | undefined, unit: string): string {
           class="hint"
         >
           {{ t('recipes.costMissing', { lines: missingNames(estimate.cost.missing) }) }}
-          <template v-if="estimate.cost.knownCents">
-            · {{ t('recipes.costPartial', { amount: formatCents(estimate.cost.knownCents, locale) }) }}
+          <template v-if="estimate.cost.knownMinor">
+            · {{ t('recipes.costPartial', { amount: money(estimate.cost.knownMinor) }) }}
           </template>
+        </p>
+        <p
+          v-if="costSplit"
+          class="hint"
+          data-testid="cost-split"
+        >
+          {{ t('recipes.costSplit', { split: costSplit }) }}
         </p>
         <p
           v-if="estimate.nutrition.missing.length"

@@ -16,7 +16,6 @@ import (
 
 	"github.com/RealNerDoe/GoMnom/internal/catalog"
 	"github.com/RealNerDoe/GoMnom/internal/cycle"
-	"github.com/RealNerDoe/GoMnom/internal/estimate"
 	"github.com/RealNerDoe/GoMnom/internal/household"
 	"github.com/RealNerDoe/GoMnom/internal/planner"
 	"github.com/RealNerDoe/GoMnom/internal/quantity"
@@ -35,7 +34,7 @@ type ComputedItem struct {
 	ToBuy      string            `json:"toBuy,omitempty"`
 	Buy        string            `json:"buy,omitempty"`
 	Packages   []ComputedPackage `json:"packages,omitempty"`
-	CostCents  *int64            `json:"costCents,omitempty"`
+	CostMinor  *int64            `json:"costCents,omitempty"`
 	PriceBasis *ComputedPrice    `json:"priceBasis,omitempty"`
 	ToTaste    bool              `json:"toTaste,omitempty"`
 	Review     bool              `json:"review,omitempty"`
@@ -54,7 +53,8 @@ type ComputedPackage struct {
 
 // ComputedPrice is the price an item's cost is based on.
 type ComputedPrice struct {
-	Cents      int64         `json:"cents"`
+	Minor      int64         `json:"cents"` // stored key name kept; smallest currency unit
+	Kind       string        `json:"kind,omitempty"`
 	Amount     string        `json:"amount"`
 	Unit       quantity.Unit `json:"unit"`
 	ObservedOn string        `json:"observedOn"`
@@ -62,16 +62,17 @@ type ComputedPrice struct {
 
 // ShoppingSummary is the JSON of a list header.
 type ShoppingSummary struct {
-	TotalCents *int64 `json:"totalCents"`
-	KnownCents int64  `json:"knownCents"`
+	TotalMinor *int64 `json:"totalCents"`
+	KnownMinor int64  `json:"knownCents"`
 	Unpriced   int    `json:"unpriced"`
 }
 
 // ShoppingView is a list with its items.
 type ShoppingView struct {
-	List    storage.ShoppingList
-	Summary ShoppingSummary
-	Items   []storage.ShoppingItem
+	List     storage.ShoppingList
+	Summary  ShoppingSummary
+	Items    []storage.ShoppingItem
+	Currency string // the household's currency (ADR 0018)
 }
 
 func ratStr(r *big.Rat) string {
@@ -82,13 +83,13 @@ func ratStr(r *big.Rat) string {
 }
 
 func encodeItem(it shopping.Item, restock bool) (json.RawMessage, error) {
-	c := ComputedItem{Need: ratStr(it.Need), Stock: ratStr(it.Stock), ToBuy: ratStr(it.ToBuy), Buy: ratStr(it.Buy), CostCents: it.CostCents,
+	c := ComputedItem{Need: ratStr(it.Need), Stock: ratStr(it.Stock), ToBuy: ratStr(it.ToBuy), Buy: ratStr(it.Buy), CostMinor: it.CostMinor,
 		ToTaste: it.ToTaste, Review: it.Review, Optional: it.Optional, Restock: restock, Sources: it.Sources}
 	for _, p := range it.Packages {
 		c.Packages = append(c.Packages, ComputedPackage{Unit: p.Unit, Content: ratStr(p.Content), ContentUnit: p.ContentUnit, Count: p.Count})
 	}
 	if it.PriceBasis != nil {
-		c.PriceBasis = &ComputedPrice{Cents: it.PriceBasis.Cents, Amount: ratStr(it.PriceBasis.Amount), Unit: it.PriceBasis.Unit, ObservedOn: it.PriceBasis.ObservedOn}
+		c.PriceBasis = &ComputedPrice{Minor: it.PriceBasis.Minor, Kind: it.PriceBasis.Kind, Amount: ratStr(it.PriceBasis.Amount), Unit: it.PriceBasis.Unit, ObservedOn: it.PriceBasis.ObservedOn}
 	}
 	return json.Marshal(c)
 }
@@ -174,13 +175,9 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 	if err != nil {
 		return err
 	}
-	priceRows, err := storage.CurrentPrices(ctx, tx, hh)
+	prices, _, err := s.resolvedPrices(ctx, tx, hh)
 	if err != nil {
 		return err
-	}
-	prices := map[string]estimate.Price{}
-	for id, p := range priceRows {
-		prices[id] = p.Price
 	}
 	list := shopping.Build(cookings, lookup, pantry, prices)
 
@@ -219,7 +216,7 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 		order = append(order, key)
 	}
 
-	if err := storage.UpsertShoppingList(ctx, tx, hh, week, planRow.Version, mustJSON(ShoppingSummary{TotalCents: list.TotalCents, KnownCents: list.KnownCents, Unpriced: list.Unpriced}), now); err != nil {
+	if err := storage.UpsertShoppingList(ctx, tx, hh, week, planRow.Version, mustJSON(ShoppingSummary{TotalMinor: list.TotalMinor, KnownMinor: list.KnownMinor, Unpriced: list.Unpriced}), now); err != nil {
 		return err
 	}
 	existing, err := storage.ListShoppingItems(ctx, tx, hh, week)
@@ -312,6 +309,11 @@ func (s *Service) ShoppingList(ctx context.Context, a Actor, hh, week string) (S
 	}
 	v.List = l
 	_ = json.Unmarshal(l.Summary, &v.Summary)
+	profile, _, err := s.pricingContext(ctx, s.db.R, hh)
+	if err != nil {
+		return v, err
+	}
+	v.Currency = profile.CurrencyCode()
 	v.Items, err = storage.ListShoppingItems(ctx, s.db.R, hh, week)
 	return v, err
 }

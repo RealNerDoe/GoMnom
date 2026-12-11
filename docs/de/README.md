@@ -120,7 +120,7 @@ gomnom household delete --id <id> --name <exact name>
                                Haushalt mit allen Daten löschen
 gomnom mcp --url <instance>    MCP-Server für Agenten (token in GOMNOM_MCP_TOKEN)
 gomnom seed --household <id>   vegetarische Starterrezepte hinzufügen
-gomnom nutrition import …       Nährwerte pro 100 g (CSV) für eingebaute Zutaten importieren
+gomnom nutrition import …       Nährwerte pro 100 g (CSV, --basis official|manufacturer|estimated) importieren
 gomnom healthcheck             /healthz prüfen (für den Container-HEALTHCHECK)
 gomnom version
 ```
@@ -143,7 +143,12 @@ In Compose: `docker compose exec gomnom /gomnom <befehl>`.
 - Zeilen ohne Treffer im Katalog bleiben als *nicht zugeordnet* erhalten und werden zur Prüfung angezeigt; solange es solche Zeilen gibt, ist die Eignung für Ernährungsformen `unknown`.
 - Rund 30 vegetarische Starterrezepte (CC0) lassen sich in der PWA (Eigentümer und Admins) oder mit `gomnom seed --household <id>` hinzufügen.
 - Rezepte lassen sich aus Webseiten mit schema.org-Daten importieren (`POST /recipes/import-url`). Der Server ruft nur öffentliche http(s)-Adressen auf Port 80/443 ab, prüft jeden Redirect und die aufgelöste Adresse jeder Verbindung und begrenzt Seiten auf 2 MiB und 10 Sekunden. Importierte Rezepte bleiben privat im Haushalt, die Seite wird als Quelle gespeichert.
-- Preise pflegt jeder Haushalt als Einheitspreis mit Datum und Laden (mit Verlauf). Nährwerte pro 100 g kommen vom Betreiber (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 datei.csv`; Daten mit Lizenzpflichten werden nie mitgeliefert) oder vom Haushalt selbst, dessen Werte Vorrang haben. `GET /recipes/{id}/estimate` liefert Kosten und Nährwerte pro Portion; was sich nicht berechnen lässt, ist `null` (unbekannt), nie 0, und die verantwortlichen Zeilen werden genannt. Schätzungen, keine medizinischen Aussagen.
+- Preise pflegt jeder Haushalt in seiner Währung (Owner und Admins wählen sie unter *Allgemein → Preise*, jeder ISO-4217-Code; Beträge werden in der kleinsten Einheit gespeichert, etwa Cent, und nie umgerechnet). Es gibt zwei Arten ([ADR 0018](adr/0018-catalog-data.md)):
+  - **Beobachtungen**: was der Haushalt bezahlt hat, mit Datum, Laden und Quelle (mit Verlauf). Bis 90 Tage gelten sie als *aktuell*, bis 365 Tage als *veraltet* (weiter genutzt, aber markiert); beide Grenzen sind pro Haushalt einstellbar.
+  - **Referenzpreis**: ein recherchierter oder geschätzter Preis pro Zutat mit Quelle und Region. Er gilt, wenn keine Beobachtung nutzbar ist, und landet nie im Verlauf.
+- Nährwerte pro 100 g (mit gesättigten Fettsäuren) haben immer eine Grundlage: *amtlich* (Nährwertdatenbank), *Hersteller* (Packungsangabe) oder *geschätzt*; amtliche und Herstellerwerte brauchen einen prüfbaren Nachweis. Sie kommen vom Betreiber (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 --basis official datei.csv`; Daten mit Lizenzpflichten werden nie mitgeliefert) oder vom Haushalt selbst, dessen Werte Vorrang haben.
+- `GET /recipes/{id}/estimate` liefert Kosten und Nährwerte pro Portion mit Währung, Abdeckung („Preise für 9 von 10 Zutaten“, pro Nährwert) und der Aufteilung der Kosten auf aktuelle, veraltete und Referenzpreise. Was sich nicht berechnen lässt, ist `null` (unbekannt), nie 0, und die verantwortlichen Zeilen werden genannt. Schätzungen, keine medizinischen Aussagen.
+- Preise, Referenzpreise und Nährwerte darf jedes Mitglied pflegen; jede Änderung steht mit altem und neuem Wert, Person und App im Aktivitätsprotokoll.
 - `GET /recipes/export` und `POST /recipes/import` übertragen Rezepte zwischen Haushalten und Instanzen (alles oder nichts, bis 200 pro Anfrage).
 - **Rezept teilen** ([ADR 0015](adr/0015-recipe-sharing.md)): Owner und Admins erzeugen auf der Rezeptseite einen Link auf die aktuelle Version (einmalig, gültig 1, 7, 14 oder 30 Tage, widerrufbar, auf Wunsch ohne Quelle). Wer auf der Instanz angemeldet ist und ihn öffnet, sieht dieses eine Rezept und speichert eine unabhängige Kopie in einem seiner Haushalte oder lehnt ab; beides beendet den Link sofort. Die Kopie hat die Herkunft `shared` und zeigt „Geteilt von <Haushalt>“. Haushaltseigene Zutaten werden über den Namen zugeordnet oder zu nicht zugeordneten Zeilen; sonst ist vom teilenden Haushalt nichts sichtbar, und er sieht nur, ob ein Link angenommen oder abgelehnt wurde, nicht von wem. Das Token steht im URL-Fragment (`/share#gms_…`) und landet so nie in Server-Logs.
 
@@ -238,7 +243,7 @@ Owner und Admins legen unter *Integrationen* **Service-Accounts** für den lokal
 curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service-accounts/me
 ```
 
-- Ein Token handelt nur für seinen Haushalt und nur im Rahmen seiner Scopes: `household:read`, `recipes:read`, `recipes:write`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`.
+- Ein Token handelt nur für seinen Haushalt und nur im Rahmen seiner Scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Schreibzugriffe mit den drei Katalog-Scopes sind auf 500 pro Token und Tag begrenzt.
 - Tokens handeln nie als Person: Konto-, Mitglieder-, Einladungs- und Abstimmungsoperationen antworten mit 403.
 - Anfragen mit `Authorization: Bearer` ignorieren Cookies und brauchen kein CSRF-Token.
 - *Neues Token* ersetzt das Token sofort; das Löschen des Accounts widerruft es. Anlegen, Rotieren und Scope-Änderungen verlangen eine frische Anmeldung.
@@ -300,22 +305,23 @@ docs/                Dokumentation (en/de), ADRs
 
 ## Architekturentscheidungen
 
-| ADR                                                       | Thema                                             |
-| --------------------------------------------------------- | ------------------------------------------------- |
-| [0001](adr/0001-names-and-conventions.md)                 | Namen und Konventionen                            |
-| [0002](adr/0002-sqlite-storage.md)                        | SQLite mit Schreib- und Lese-Pool                 |
-| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI mit Codegenerierung            |
-| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk-Branch `canon` und Releases                 |
-| [0005](adr/0005-license-headers.md)                       | Lizenz, SPDX-Header, Inhaltslizenzen              |
-| [0006](adr/0006-voting-rules.md)                          | Abstimmungs- und Auswahlregeln                    |
-| [0007](adr/0007-delivery-phases.md)                       | Umsetzung in Phasen, Veröffentlichung der Images  |
-| [0008](adr/0008-notification-channels.md)                 | Benachrichtigungskanäle: Web Push und E-Mail      |
-| [0009](adr/0009-authentication.md)                        | Authentifizierung                                 |
-| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade-Test nur gegen veröffentlichte Releases   |
-| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren          |
-| [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                    |
-| [0013](adr/0013-remote-mcp-endpoint.md)                   | MCP-Endpunkt über HTTPS                           |
-| [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port                |
-| [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                      |
-| [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                             |
-| [0017](adr/0017-recipe-platform.md)                       | Anbindung an eine Rezeptplattform (vorgeschlagen) |
+| ADR                                                       | Thema                                                                |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| [0001](adr/0001-names-and-conventions.md)                 | Namen und Konventionen                                               |
+| [0002](adr/0002-sqlite-storage.md)                        | SQLite mit Schreib- und Lese-Pool                                    |
+| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI mit Codegenerierung                               |
+| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk-Branch `canon` und Releases                                    |
+| [0005](adr/0005-license-headers.md)                       | Lizenz, SPDX-Header, Inhaltslizenzen                                 |
+| [0006](adr/0006-voting-rules.md)                          | Abstimmungs- und Auswahlregeln                                       |
+| [0007](adr/0007-delivery-phases.md)                       | Umsetzung in Phasen, Veröffentlichung der Images                     |
+| [0008](adr/0008-notification-channels.md)                 | Benachrichtigungskanäle: Web Push und E-Mail                         |
+| [0009](adr/0009-authentication.md)                        | Authentifizierung                                                    |
+| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade-Test nur gegen veröffentlichte Releases                      |
+| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren                             |
+| [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                                       |
+| [0013](adr/0013-remote-mcp-endpoint.md)                   | MCP-Endpunkt über HTTPS                                              |
+| [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port                                   |
+| [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                                         |
+| [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                                                |
+| [0017](adr/0017-recipe-platform.md)                       | Anbindung an eine Rezeptplattform                                    |
+| [0018](adr/0018-catalog-data.md)                          | Herkunft von Nährwerten, Referenzpreise, Katalogpflege durch KI-Apps |

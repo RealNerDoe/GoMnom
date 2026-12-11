@@ -1523,7 +1523,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a price observation. */
+        /**
+         * Remove a price observation.
+         * @description Any member; bearer scope: `prices:write` (ADR 0018).
+         */
         delete: operations["deletePrice"];
         options?: never;
         head?: never;
@@ -1546,7 +1549,12 @@ export interface paths {
          */
         get: operations["listIngredientPrices"];
         put?: never;
-        /** Record what the household paid (any member). */
+        /**
+         * Record what the household paid (any member).
+         * @description A real purchase, in the household's currency. Bearer scope:
+         *     `prices:write` (ADR 0018); at most 500 writes of nutrition values and
+         *     prices per day and token (429 beyond).
+         */
         post: operations["addPrice"];
         delete?: never;
         options?: never;
@@ -1587,11 +1595,95 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the household's own values per 100 g (any member). */
+        /**
+         * Set the household's own values per 100 g (any member).
+         * @description Replaces the household's values for the ingredient. `basis` says
+         *     whether they are official, from a product label or estimated;
+         *     official and manufacturer values need a `sourceRef`. Bearer scope:
+         *     `nutrition:write` (ADR 0018), at most 500 writes per day and token.
+         */
         put: operations["setNutrition"];
         post?: never;
         /** Remove the household's own values (instance data applies again). */
         delete: operations["deleteNutrition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/ingredients/{ingredientId}/reference-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                ingredientId: components["parameters"]["IngredientId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the household's reference price (any member).
+         * @description A researched or estimated price used when there is no usable
+         *     observation; never part of the price history (ADR 0018). Bearer scope:
+         *     `prices:estimate`, at most 500 writes per day and token.
+         */
+        put: operations["setReferencePrice"];
+        post?: never;
+        /**
+         * Remove the household's reference price.
+         * @description Any member; bearer scope: `prices:estimate`.
+         */
+        delete: operations["deleteReferencePrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/ingredient-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Nutrition values and prices per ingredient, with filters for gaps.
+         * @description Built-in and own ingredients by ID, with effective nutrition values,
+         *     the newest observation and the reference price. `missing` filters:
+         *     `nutrition` (no values or some nutrient unknown), `price` (no usable
+         *     price at all), `observation` (no current observation), `reference`
+         *     (no reference price). Bearer scope: `recipes:read`.
+         */
+        get: operations["listIngredientData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/ingredients/{ingredientId}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                ingredientId: components["parameters"]["IngredientId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Nutrition values, observations and reference price of one ingredient.
+         * @description Bearer scope: `recipes:read`.
+         */
+        get: operations["getIngredientData"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1609,9 +1701,12 @@ export interface paths {
         };
         /**
          * Estimated cost and nutrition of the current version.
-         * @description Bearer scope: `recipes:read`. A total is `null` (unknown) as soon as
-         *     one counted line lacks data; `missing` names those lines and
-         *     `knownCents` is the partial sum. Optional lines, seasoning "to
+         * @description Bearer scope: `recipes:read`. Prices: the newest observation if it is
+         *     current or outdated by the household's limits, otherwise the
+         *     household's reference price (ADR 0018). A total is `null` (unknown)
+         *     as soon as one counted line lacks data; `missing` names those lines,
+         *     `knownMinor` is the partial sum, and `lines`/`priced` and `covered`
+         *     give the coverage. Optional lines, seasoning "to
          *     taste" or by the pinch and tap water are not counted. Estimates,
          *     not medical advice.
          */
@@ -3106,6 +3201,11 @@ export interface components {
             };
             /** @description How long leftovers may be planned; 0 means the default of 2 days. Rice is always capped at 1 day. */
             leftoverCapDays?: number;
+            currency?: components["schemas"]["Currency"];
+            /** @description Observations up to this age are current; 0 means the default of 90 days (ADR 0018). */
+            priceCurrentDays?: number;
+            /** @description Older observations up to this age are used and marked as outdated; beyond, the reference price applies. 0 means 365 days. */
+            priceOutdatedDays?: number;
         };
         DayRules: {
             /** @description Prefer dishes with at most this much active time (soft). */
@@ -3117,8 +3217,9 @@ export interface components {
         Targets: {
             activeMinutesMax: number;
             totalMinutesMax: number;
-            costPerServingMinCents: number;
-            costPerServingMaxCents: number;
+            /** @description In the smallest unit of the household's currency. */
+            costPerServingMinMinor: number;
+            costPerServingMaxMinor: number;
         };
         /** @enum {string} */
         Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
@@ -3186,7 +3287,7 @@ export interface components {
             items: components["schemas"]["ConnectedApp"][];
         };
         /** @enum {string} */
-        Scope: "household:read" | "recipes:read" | "recipes:write" | "jobs:claim" | "jobs:complete" | "calendar:read" | "shopping:read";
+        Scope: "household:read" | "recipes:read" | "recipes:write" | "nutrition:write" | "prices:write" | "prices:estimate" | "jobs:claim" | "jobs:complete" | "calendar:read" | "shopping:read";
         ServiceAccount: {
             id: string;
             name: string;
@@ -3715,9 +3816,14 @@ export interface components {
         };
         /** @enum {string} */
         PriceUnit: "g" | "kg" | "ml" | "l" | "piece" | "can" | "pack" | "bunch";
+        /**
+         * @description ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+         * @example EUR
+         */
+        Currency: string;
         PriceInput: {
-            /** @description Price in euro cents for `amount` `unit`. */
-            priceCents: number;
+            /** @description Price in the smallest unit of the household's currency for `amount` `unit`. */
+            priceMinor: number;
             /** @description E.g. "500" for 500 g. */
             amount: string;
             unit: components["schemas"]["PriceUnit"];
@@ -3727,13 +3833,17 @@ export interface components {
              * @description Defaults to today.
              */
             observedOn?: string;
+            /** @description Where the observation comes from, e.g. "receipt". */
+            source?: string;
         };
         Price: {
             id: string;
             ingredientId: string;
-            priceCents: number;
-            /** @enum {string} */
-            currency: "EUR";
+            priceMinor: number;
+            currency: components["schemas"]["Currency"];
+            source: string;
+            /** @description AI app or service account that recorded it; empty for a member. */
+            enteredVia: string;
             amount: string;
             unit: components["schemas"]["PriceUnit"];
             store: string;
@@ -3745,7 +3855,59 @@ export interface components {
         PriceList: {
             items: components["schemas"]["Price"][];
         };
-        /** @description Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown. */
+        ReferencePriceInput: {
+            priceMinor: number;
+            amount: string;
+            unit: components["schemas"]["PriceUnit"];
+            /** @enum {string} */
+            basis: "researched" | "estimated";
+            /** @description E.g. a shop's website or "estimate". */
+            source: string;
+            sourceRef?: string;
+            region?: string;
+            /**
+             * Format: date
+             * @description Date of the data; defaults to today.
+             */
+            asOf?: string;
+        };
+        ReferencePrice: {
+            ingredientId: string;
+            priceMinor: number;
+            currency: components["schemas"]["Currency"];
+            amount: string;
+            unit: components["schemas"]["PriceUnit"];
+            /** @enum {string} */
+            basis: "researched" | "estimated";
+            source: string;
+            sourceRef: string;
+            region: string;
+            /** Format: date */
+            asOf: string;
+            enteredVia: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IngredientData: {
+            ingredientId: string;
+            name: components["schemas"]["IngredientNames"];
+            builtin: boolean;
+            nutrition?: components["schemas"]["NutritionData"];
+            observation?: components["schemas"]["Price"];
+            reference?: components["schemas"]["ReferencePrice"];
+            /**
+             * @description Which price a calculation would use now.
+             * @enum {string}
+             */
+            priceStatus: "current" | "outdated" | "reference" | "unknown";
+            /** @description Up to 20 observations, newest first (single ingredient only). */
+            history?: components["schemas"]["Price"][];
+        };
+        IngredientDataList: {
+            items: components["schemas"]["IngredientData"][];
+            nextCursor?: string;
+        };
+        /** @description Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown. */
         Nutrients: {
             /** Format: double */
             kcal?: number | null;
@@ -3753,6 +3915,8 @@ export interface components {
             protein?: number | null;
             /** Format: double */
             fat?: number | null;
+            /** Format: double */
+            saturatedFat?: number | null;
             /** Format: double */
             carbs?: number | null;
             /** Format: double */
@@ -3762,10 +3926,17 @@ export interface components {
             /** Format: double */
             salt?: number | null;
         };
+        /**
+         * @description Food composition database, product label, or an estimate without a checkable source (ADR 0018).
+         * @enum {string}
+         */
+        NutritionBasis: "official" | "manufacturer" | "estimated";
         NutritionInput: {
             per100g: components["schemas"]["Nutrients"];
-            /** @description Where the values come from, e.g. "Packung". */
+            basis: components["schemas"]["NutritionBasis"];
+            /** @description Where the values come from, e.g. "USDA FoodData Central" or "Packung". */
             source: string;
+            /** @description Checkable reference (database ID, product, URL); required for official and manufacturer values. */
             sourceRef?: string;
             /** @description YYYY-MM-DD or YYYY-MM. */
             asOf?: string;
@@ -3773,6 +3944,9 @@ export interface components {
         NutritionData: {
             ingredientId: string;
             per100g: components["schemas"]["Nutrients"];
+            basis: components["schemas"]["NutritionBasis"];
+            /** @description "operator" for the instance import, the AI app or service account that set it, or empty for a member. */
+            enteredVia: string;
             source: string;
             sourceRef: string;
             asOf: string;
@@ -3790,18 +3964,36 @@ export interface components {
         };
         RecipeEstimate: {
             servings: number;
-            /** @enum {string} */
-            currency: "EUR";
+            currency: components["schemas"]["Currency"];
             cost: {
-                totalCents: number | null;
-                perServingCents: number | null;
-                knownCents: number;
-                /** Format: date */
+                totalMinor: number | null;
+                perServingMinor: number | null;
+                knownMinor: number;
+                /** @description Lines that count towards the cost. */
+                lines: number;
+                /** @description Of those, lines with a usable price. */
+                priced: number;
+                /** @description `knownMinor` split by the origin of the prices. */
+                byKind: {
+                    current: number;
+                    outdated: number;
+                    reference: number;
+                };
+                /**
+                 * Format: date
+                 * @description Date of the oldest observation used (reference prices excluded).
+                 */
                 oldestPrice?: string;
                 missing: components["schemas"]["EstimateMissing"][];
             };
             nutrition: {
                 perServing: components["schemas"]["Nutrients"];
+                /** @description Lines that count towards nutrition. */
+                lines: number;
+                /** @description Per nutrient, how many of those lines have a value. */
+                covered: {
+                    [key: string]: number;
+                };
                 missing: components["schemas"]["EstimateMissing"][];
                 sources: string[];
             };
@@ -4149,7 +4341,9 @@ export interface components {
         };
         ShoppingPriceBasis: {
             /** Format: int64 */
-            cents: number;
+            minor: number;
+            /** @enum {string} */
+            kind: "current" | "outdated" | "reference";
             amount: string;
             unit: components["schemas"]["PriceUnit"];
             observedOn: string;
@@ -4177,7 +4371,7 @@ export interface components {
             buy?: string;
             packages: components["schemas"]["ShoppingPackage"][];
             /** Format: int64 */
-            costCents?: number;
+            costMinor?: number;
             priceBasis?: components["schemas"]["ShoppingPriceBasis"];
             toTaste: boolean;
             /** @description Not in the catalog or not convertible; to check by hand. */
@@ -4203,16 +4397,17 @@ export interface components {
             version: number;
             /** @description Plan version the list was computed from (0 without plan). */
             planVersion: number;
+            currency: components["schemas"]["Currency"];
             /**
              * Format: int64
              * @description Estimated cost; only set when every item has a price.
              */
-            totalCents?: number;
+            totalMinor?: number;
             /**
              * Format: int64
              * @description Sum of the items with a price.
              */
-            knownCents: number;
+            knownMinor: number;
             /** @description Number of items without a price. */
             unpriced: number;
             items: components["schemas"]["ShoppingItem"][];
@@ -7042,6 +7237,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setReferencePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                ingredientId: components["parameters"]["IngredientId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferencePriceInput"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferencePrice"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteReferencePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                ingredientId: components["parameters"]["IngredientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIngredientData: {
+        parameters: {
+            query?: {
+                missing?: "nutrition" | "price" | "observation" | "reference";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ingredients. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientDataList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIngredientData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                ingredientId: components["parameters"]["IngredientId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientData"];
+                };
             };
             default: components["responses"]["Problem"];
         };

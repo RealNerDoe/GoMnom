@@ -18,29 +18,55 @@ import (
 	"github.com/RealNerDoe/GoMnom/internal/recipe"
 )
 
-// Price is what a household paid: Cents for Amount Unit (e.g. 129 for 500 g).
+// Price is a price for Amount Unit in the smallest unit of Currency (e.g.
+// 129 cents for 500 g): an observation of what the household paid, or its
+// reference price (ADR 0018).
 type Price struct {
-	Cents      int64
+	Minor      int64
+	Currency   string
 	Amount     *big.Rat
 	Unit       quantity.Unit
 	Store      string
-	ObservedOn string // ISO date
+	ObservedOn string // ISO date (observations) or date of the data (reference prices)
+	Kind       string // PriceCurrent, PriceOutdated or PriceReference; set when resolved for a calculation
 }
+
+// Where a price used in a calculation comes from (ADR 0018).
+const (
+	PriceCurrent   = "current"   // observation within the household's current limit
+	PriceOutdated  = "outdated"  // older observation, still used and marked
+	PriceReference = "reference" // the household's reference price
+)
+
+// PriceKinds lists the kinds in display order.
+var PriceKinds = []string{PriceCurrent, PriceOutdated, PriceReference}
 
 // PriceUnits are the units a price may be given in.
 var PriceUnits = []quantity.Unit{quantity.Gram, quantity.Kilogram, quantity.Milliliter, quantity.Liter,
 	quantity.Piece, quantity.Can, quantity.Pack, quantity.Bunch}
 
-// Nutrients, per 100 g.
-var Nutrients = []string{"kcal", "protein", "fat", "carbs", "sugar", "fiber", "salt"}
+// Nutrients, per 100 g. Energy in kJ is derived from kcal, not stored.
+var Nutrients = []string{"kcal", "protein", "fat", "saturatedFat", "carbs", "sugar", "fiber", "salt"}
+
+// Bases of nutrition data (ADR 0018).
+const (
+	BasisOfficial     = "official"     // a food composition database
+	BasisManufacturer = "manufacturer" // the label of a specific product
+	BasisEstimated    = "estimated"    // an average without a checkable source
+)
+
+// Bases lists the bases of nutrition data.
+var Bases = []string{BasisOfficial, BasisManufacturer, BasisEstimated}
 
 // Nutrition holds per-100-g values; a missing nutrient is absent.
 type Nutrition struct {
-	Per100g   map[string]float64
-	Source    string
-	SourceRef string
-	AsOf      string
-	Household bool // the household's own values, not instance data
+	Per100g    map[string]float64
+	Source     string
+	SourceRef  string
+	AsOf       string
+	Basis      string // official, manufacturer or estimated
+	EnteredVia string // AI app or service account that entered it; "operator" for the import; empty for a member
+	Household  bool   // the household's own values, not instance data
 }
 
 // Missing explains why a line is not part of a total.
@@ -49,13 +75,16 @@ type Missing struct {
 	Reason string // unmapped, no_price, no_nutrition, not_convertible
 }
 
-// Cost is the estimated cost of a recipe.
+// Cost is the estimated cost of a recipe, in the smallest currency unit.
 type Cost struct {
-	TotalCents      *int64 // nil if any purchased line has no usable price
-	PerServingCents *int64
-	KnownCents      int64 // sum of the lines that have a price
+	TotalMinor      *int64 // nil if any purchased line has no usable price
+	PerServingMinor *int64
+	KnownMinor      int64 // sum of the lines that have a price
 	Missing         []Missing
-	OldestPrice     string // ISO date of the oldest price used
+	OldestPrice     string           // ISO date of the oldest observation used
+	Lines           int              // lines that count towards the cost
+	Priced          int              // of those, lines with a usable price
+	ByKind          map[string]int64 // KnownMinor split by price kind
 }
 
 // NutritionResult is the estimated nutrition of one serving.
@@ -63,6 +92,8 @@ type NutritionResult struct {
 	PerServing map[string]*float64 // nil per nutrient if any line lacks it
 	Missing    []Missing
 	Sources    []string
+	Lines      int            // lines that count towards nutrition
+	Covered    map[string]int // per nutrient, lines with a value
 }
 
 // counts reports whether a line is part of the estimates: optional
@@ -97,15 +128,16 @@ func ratio(q, p quantity.Quantity, facts quantity.Facts) (*big.Rat, bool) {
 	return new(big.Rat).Quo(qm.Amount, pm.Amount), true
 }
 
-func roundCents(r *big.Rat) int64 {
+func roundMinor(r *big.Rat) int64 {
 	f, _ := r.Float64()
 	return int64(math.Round(f))
 }
 
 // RecipeCost estimates the cost of c with prices by ingredient ID.
 func RecipeCost(c recipe.Content, lookup recipe.Lookup, prices map[string]Price) Cost {
-	var out Cost
+	out := Cost{ByKind: map[string]int64{}}
 	total := new(big.Rat)
+	byKind := map[string]*big.Rat{}
 	for n, l := range c.Ingredients {
 		field := fmt.Sprintf("/ingredients/%d", n)
 		ing, mapped := catalog.Ingredient{}, false
@@ -115,6 +147,7 @@ func RecipeCost(c recipe.Content, lookup recipe.Lookup, prices map[string]Price)
 		if !counts(l, ing, mapped) {
 			continue
 		}
+		out.Lines++
 		if !mapped {
 			out.Missing = append(out.Missing, Missing{field, "unmapped"})
 			continue
@@ -130,23 +163,36 @@ func RecipeCost(c recipe.Content, lookup recipe.Lookup, prices map[string]Price)
 			out.Missing = append(out.Missing, Missing{field, "not_convertible"})
 			continue
 		}
-		total.Add(total, r.Mul(r, big.NewRat(p.Cents, 1)))
-		if out.OldestPrice == "" || p.ObservedOn < out.OldestPrice {
+		line := r.Mul(r, big.NewRat(p.Minor, 1))
+		total.Add(total, line)
+		kind := p.Kind
+		if kind == "" {
+			kind = PriceCurrent
+		}
+		if byKind[kind] == nil {
+			byKind[kind] = new(big.Rat)
+		}
+		byKind[kind].Add(byKind[kind], line)
+		out.Priced++
+		if kind != PriceReference && (out.OldestPrice == "" || p.ObservedOn < out.OldestPrice) {
 			out.OldestPrice = p.ObservedOn
 		}
 	}
-	out.KnownCents = roundCents(total)
+	out.KnownMinor = roundMinor(total)
+	for k, v := range byKind {
+		out.ByKind[k] = roundMinor(v)
+	}
 	if len(out.Missing) == 0 {
-		t := out.KnownCents
-		ps := roundCents(new(big.Rat).Quo(total, big.NewRat(int64(c.Servings), 1)))
-		out.TotalCents, out.PerServingCents = &t, &ps
+		t := out.KnownMinor
+		ps := roundMinor(new(big.Rat).Quo(total, big.NewRat(int64(c.Servings), 1)))
+		out.TotalMinor, out.PerServingMinor = &t, &ps
 	}
 	return out
 }
 
 // RecipeNutrition estimates the nutrition per serving of c.
 func RecipeNutrition(c recipe.Content, lookup recipe.Lookup, data map[string]Nutrition) NutritionResult {
-	out := NutritionResult{PerServing: map[string]*float64{}}
+	out := NutritionResult{PerServing: map[string]*float64{}, Covered: map[string]int{}}
 	sums := map[string]float64{}
 	unknown := map[string]bool{}
 	sources := map[string]bool{}
@@ -159,6 +205,7 @@ func RecipeNutrition(c recipe.Content, lookup recipe.Lookup, data map[string]Nut
 		if !counts(l, ing, mapped) {
 			continue
 		}
+		out.Lines++
 		fail := func(reason string) {
 			out.Missing = append(out.Missing, Missing{field, reason})
 			for _, k := range Nutrients {
@@ -192,6 +239,7 @@ func RecipeNutrition(c recipe.Content, lookup recipe.Lookup, data map[string]Nut
 				unknown[k] = true
 				continue
 			}
+			out.Covered[k]++
 			sums[k] += v * grams / 100
 		}
 	}

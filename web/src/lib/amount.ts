@@ -52,9 +52,44 @@ export function formatAmount(s: string | undefined, locale = 'de', unit = ''): s
   return new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 2 : 1 }).format(value)
 }
 
-/** Formats cents as a currency amount. */
+/** Formats euro cents as a currency amount (the AI budget is always in euros). */
 export function formatCents(cents: number, locale = 'de'): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100)
+  return formatMinor(cents, 'EUR', locale)
+}
+
+/** Decimal places of a currency's smallest unit (EUR 2, JPY 0, KWD 3). */
+export function currencyDecimals(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+  } catch {
+    return 2
+  }
+}
+
+/**
+ * Formats an amount in the smallest unit of a currency ("299" EUR →
+ * "2,99 €", "299" JPY → "¥299").
+ */
+export function formatMinor(minor: number, currency = 'EUR', locale = 'de'): string {
+  const digits = currencyDecimals(currency)
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(minor / 10 ** digits)
+  } catch {
+    return `${(minor / 10 ** digits).toFixed(digits)} ${currency}`
+  }
+}
+
+/** Parses "2,99" or "2.99" into the smallest unit; NaN when not a number. */
+export function parseMinor(input: string, currency = 'EUR'): number {
+  const s = input.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(s)) return Number.NaN
+  return Math.round(Number(s) * 10 ** currencyDecimals(currency))
+}
+
+/** The other way round, for editing: 299 EUR → "2.99". */
+export function editableMinor(minor: number, currency = 'EUR'): string {
+  const digits = currencyDecimals(currency)
+  return (minor / 10 ** digits).toFixed(digits)
 }
 
 /**
