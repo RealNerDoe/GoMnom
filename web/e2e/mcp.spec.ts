@@ -28,7 +28,12 @@ test('an app connects through OAuth, adds a recipe and is disconnected', async (
   const consent = page.getByTestId('connect')
   await expect(consent.getByRole('heading', { level: 1 })).toContainText('E2E Chat')
   await page.getByTestId('connect-household').selectOption(hh.id)
-  await expect(consent.locator('input[type=checkbox]')).toHaveCount(2)
+  // The two requested permissions are checked; permissions the app did not
+  // ask for (here the newer catalog ones) are offered unchecked.
+  await expect(consent.locator('input[type=checkbox]:checked')).toHaveCount(2)
+  const extra = page.getByTestId('connect-extra')
+  await expect(extra.locator('input[type=checkbox]')).not.toHaveCount(0)
+  await expect(extra.locator('input[type=checkbox]:checked')).toHaveCount(0)
   await page.getByTestId('connect-approve').click()
   await page.waitForURL(`${redirect}**`)
   const back = new URL(page.url())
