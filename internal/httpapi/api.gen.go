@@ -606,6 +606,30 @@ func (e IngredientCategory) Valid() bool {
 	}
 }
 
+// Defines values for IngredientDataPriceStatus.
+const (
+	IngredientDataPriceStatusCurrent   IngredientDataPriceStatus = "current"
+	IngredientDataPriceStatusOutdated  IngredientDataPriceStatus = "outdated"
+	IngredientDataPriceStatusReference IngredientDataPriceStatus = "reference"
+	IngredientDataPriceStatusUnknown   IngredientDataPriceStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the IngredientDataPriceStatus enum.
+func (e IngredientDataPriceStatus) Valid() bool {
+	switch e {
+	case IngredientDataPriceStatusCurrent:
+		return true
+	case IngredientDataPriceStatusOutdated:
+		return true
+	case IngredientDataPriceStatusReference:
+		return true
+	case IngredientDataPriceStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IngredientDimension.
 const (
 	Count  IngredientDimension = "count"
@@ -861,6 +885,27 @@ func (e NotificationEvent) Valid() bool {
 	}
 }
 
+// Defines values for NutritionBasis.
+const (
+	NutritionBasisEstimated    NutritionBasis = "estimated"
+	NutritionBasisManufacturer NutritionBasis = "manufacturer"
+	NutritionBasisOfficial     NutritionBasis = "official"
+)
+
+// Valid indicates whether the value is a known member of the NutritionBasis enum.
+func (e NutritionBasis) Valid() bool {
+	switch e {
+	case NutritionBasisEstimated:
+		return true
+	case NutritionBasisManufacturer:
+		return true
+	case NutritionBasisOfficial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NutritionTargetPreset.
 const (
 	NutritionTargetPresetBalanced NutritionTargetPreset = "balanced"
@@ -1056,21 +1101,6 @@ func (e PreferenceValue) Valid() bool {
 	}
 }
 
-// Defines values for PriceCurrency.
-const (
-	PriceCurrencyEUR PriceCurrency = "EUR"
-)
-
-// Valid indicates whether the value is a known member of the PriceCurrency enum.
-func (e PriceCurrency) Valid() bool {
-	switch e {
-	case PriceCurrencyEUR:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for PriceUnit.
 const (
 	PriceUnitBunch PriceUnit = "bunch"
@@ -1209,21 +1239,6 @@ func (e RecipeContentLanguage) Valid() bool {
 	}
 }
 
-// Defines values for RecipeEstimateCurrency.
-const (
-	RecipeEstimateCurrencyEUR RecipeEstimateCurrency = "EUR"
-)
-
-// Valid indicates whether the value is a known member of the RecipeEstimateCurrency enum.
-func (e RecipeEstimateCurrency) Valid() bool {
-	switch e {
-	case RecipeEstimateCurrencyEUR:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for RecipeExportFormat.
 const (
 	GomnomRecipes RecipeExportFormat = "gomnom.recipes"
@@ -1302,6 +1317,42 @@ func (e RecipeShareStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReferencePriceBasis.
+const (
+	ReferencePriceBasisEstimated  ReferencePriceBasis = "estimated"
+	ReferencePriceBasisResearched ReferencePriceBasis = "researched"
+)
+
+// Valid indicates whether the value is a known member of the ReferencePriceBasis enum.
+func (e ReferencePriceBasis) Valid() bool {
+	switch e {
+	case ReferencePriceBasisEstimated:
+		return true
+	case ReferencePriceBasisResearched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReferencePriceInputBasis.
+const (
+	ReferencePriceInputBasisEstimated  ReferencePriceInputBasis = "estimated"
+	ReferencePriceInputBasisResearched ReferencePriceInputBasis = "researched"
+)
+
+// Valid indicates whether the value is a known member of the ReferencePriceInputBasis enum.
+func (e ReferencePriceInputBasis) Valid() bool {
+	switch e {
+	case ReferencePriceInputBasisEstimated:
+		return true
+	case ReferencePriceInputBasisResearched:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepeatWish.
 const (
 	RepeatWishMaybe RepeatWish = "maybe"
@@ -1346,13 +1397,16 @@ func (e Role) Valid() bool {
 
 // Defines values for Scope.
 const (
-	CalendarRead  Scope = "calendar:read"
-	HouseholdRead Scope = "household:read"
-	JobsClaim     Scope = "jobs:claim"
-	JobsComplete  Scope = "jobs:complete"
-	RecipesRead   Scope = "recipes:read"
-	RecipesWrite  Scope = "recipes:write"
-	ShoppingRead  Scope = "shopping:read"
+	CalendarRead   Scope = "calendar:read"
+	HouseholdRead  Scope = "household:read"
+	JobsClaim      Scope = "jobs:claim"
+	JobsComplete   Scope = "jobs:complete"
+	NutritionWrite Scope = "nutrition:write"
+	PricesEstimate Scope = "prices:estimate"
+	PricesWrite    Scope = "prices:write"
+	RecipesRead    Scope = "recipes:read"
+	RecipesWrite   Scope = "recipes:write"
+	ShoppingRead   Scope = "shopping:read"
 )
 
 // Valid indicates whether the value is a known member of the Scope enum.
@@ -1365,6 +1419,12 @@ func (e Scope) Valid() bool {
 	case JobsClaim:
 		return true
 	case JobsComplete:
+		return true
+	case NutritionWrite:
+		return true
+	case PricesEstimate:
+		return true
+	case PricesWrite:
 		return true
 	case RecipesRead:
 		return true
@@ -1488,6 +1548,27 @@ func (e ShoppingOpResultStatus) Valid() bool {
 	case ShoppingOpResultStatusGone:
 		return true
 	case ShoppingOpResultStatusInvalid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShoppingPriceBasisKind.
+const (
+	ShoppingPriceBasisKindCurrent   ShoppingPriceBasisKind = "current"
+	ShoppingPriceBasisKindOutdated  ShoppingPriceBasisKind = "outdated"
+	ShoppingPriceBasisKindReference ShoppingPriceBasisKind = "reference"
+)
+
+// Valid indicates whether the value is a known member of the ShoppingPriceBasisKind enum.
+func (e ShoppingPriceBasisKind) Valid() bool {
+	switch e {
+	case ShoppingPriceBasisKindCurrent:
+		return true
+	case ShoppingPriceBasisKindOutdated:
+		return true
+	case ShoppingPriceBasisKindReference:
 		return true
 	default:
 		return false
@@ -1665,6 +1746,30 @@ func (e Weekday) Valid() bool {
 	case Tuesday:
 		return true
 	case Wednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListIngredientDataParamsMissing.
+const (
+	ListIngredientDataParamsMissingNutrition   ListIngredientDataParamsMissing = "nutrition"
+	ListIngredientDataParamsMissingObservation ListIngredientDataParamsMissing = "observation"
+	ListIngredientDataParamsMissingPrice       ListIngredientDataParamsMissing = "price"
+	ListIngredientDataParamsMissingReference   ListIngredientDataParamsMissing = "reference"
+)
+
+// Valid indicates whether the value is a known member of the ListIngredientDataParamsMissing enum.
+func (e ListIngredientDataParamsMissing) Valid() bool {
+	switch e {
+	case ListIngredientDataParamsMissingNutrition:
+		return true
+	case ListIngredientDataParamsMissingObservation:
+		return true
+	case ListIngredientDataParamsMissingPrice:
+		return true
+	case ListIngredientDataParamsMissingReference:
 		return true
 	default:
 		return false
@@ -1944,6 +2049,11 @@ type ConnectedAppList struct {
 // CookingClass single = cooked for one meal, batch = cooked for several days.
 type CookingClass string
 
+// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+//
+// Examples: EUR
+type Currency = string
+
 // Cycle defines model for Cycle.
 type Cycle struct {
 	// Attention Why the cycle needs attention (too-few-recipes, incomplete).
@@ -2170,6 +2280,11 @@ type HouseholdNotificationsUpdate struct {
 
 // HouseholdProfile defines model for HouseholdProfile.
 type HouseholdProfile struct {
+	// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+	//
+	// Examples: EUR
+	Currency *Currency `json:"currency,omitempty"`
+
 	// Days Wishes and limits per weekday (monday … sunday) for the meal plan.
 	Days            *map[string]DayRules      `json:"days,omitempty"`
 	DefaultServings int                       `json:"defaultServings"`
@@ -2179,8 +2294,14 @@ type HouseholdProfile struct {
 	DietTags []HouseholdProfileDietTags `json:"dietTags"`
 
 	// LeftoverCapDays How long leftovers may be planned; 0 means the default of 2 days. Rice is always capped at 1 day.
-	LeftoverCapDays *int     `json:"leftoverCapDays,omitempty"`
-	Schedule        Schedule `json:"schedule"`
+	LeftoverCapDays *int `json:"leftoverCapDays,omitempty"`
+
+	// PriceCurrentDays Observations up to this age are current; 0 means the default of 90 days (ADR 0018).
+	PriceCurrentDays *int `json:"priceCurrentDays,omitempty"`
+
+	// PriceOutdatedDays Older observations up to this age are used and marked as outdated; beyond, the reference price applies. 0 means 365 days.
+	PriceOutdatedDays *int     `json:"priceOutdatedDays,omitempty"`
+	Schedule          Schedule `json:"schedule"`
 
 	// SlotTemplate Cooking events of a week; batches cover consecutive days.
 	SlotTemplate []Slot `json:"slotTemplate"`
@@ -2280,6 +2401,33 @@ type Ingredient struct {
 
 // IngredientCategory Shopping-list section.
 type IngredientCategory string
+
+// IngredientData defines model for IngredientData.
+type IngredientData struct {
+	Builtin bool `json:"builtin"`
+
+	// History Up to 20 observations, newest first (single ingredient only).
+	History      *[]Price `json:"history,omitempty"`
+	IngredientId string   `json:"ingredientId"`
+
+	// Name At least one name; the other language falls back to it.
+	Name        IngredientNames `json:"name"`
+	Nutrition   *NutritionData  `json:"nutrition,omitempty"`
+	Observation *Price          `json:"observation,omitempty"`
+
+	// PriceStatus Which price a calculation would use now.
+	PriceStatus IngredientDataPriceStatus `json:"priceStatus"`
+	Reference   *ReferencePrice           `json:"reference,omitempty"`
+}
+
+// IngredientDataPriceStatus Which price a calculation would use now.
+type IngredientDataPriceStatus string
+
+// IngredientDataList defines model for IngredientDataList.
+type IngredientDataList struct {
+	Items      []IngredientData `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
 
 // IngredientDimension How the ingredient is measured on shopping lists.
 type IngredientDimension string
@@ -2591,26 +2739,36 @@ type NavTab string
 // NotificationEvent defines model for NotificationEvent.
 type NotificationEvent string
 
-// Nutrients Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+// Nutrients Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown.
 type Nutrients struct {
-	Carbs   *float64 `json:"carbs"`
-	Fat     *float64 `json:"fat"`
-	Fiber   *float64 `json:"fiber"`
-	Kcal    *float64 `json:"kcal"`
-	Protein *float64 `json:"protein"`
-	Salt    *float64 `json:"salt"`
-	Sugar   *float64 `json:"sugar"`
+	Carbs        *float64 `json:"carbs"`
+	Fat          *float64 `json:"fat"`
+	Fiber        *float64 `json:"fiber"`
+	Kcal         *float64 `json:"kcal"`
+	Protein      *float64 `json:"protein"`
+	Salt         *float64 `json:"salt"`
+	SaturatedFat *float64 `json:"saturatedFat"`
+	Sugar        *float64 `json:"sugar"`
 }
+
+// NutritionBasis Food composition database, product label, or an estimate without a checkable source (ADR 0018).
+type NutritionBasis string
 
 // NutritionData defines model for NutritionData.
 type NutritionData struct {
 	AsOf string `json:"asOf"`
 
+	// Basis Food composition database, product label, or an estimate without a checkable source (ADR 0018).
+	Basis NutritionBasis `json:"basis"`
+
+	// EnteredVia "operator" for the instance import, the AI app or service account that set it, or empty for a member.
+	EnteredVia string `json:"enteredVia"`
+
 	// Household The household's own values (otherwise instance data).
 	Household    bool   `json:"household"`
 	IngredientId string `json:"ingredientId"`
 
-	// Per100g Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+	// Per100g Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown.
 	Per100g   Nutrients `json:"per100g"`
 	Source    string    `json:"source"`
 	SourceRef string    `json:"sourceRef"`
@@ -2621,11 +2779,16 @@ type NutritionInput struct {
 	// AsOf YYYY-MM-DD or YYYY-MM.
 	AsOf *string `json:"asOf,omitempty"`
 
-	// Per100g Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+	// Basis Food composition database, product label, or an estimate without a checkable source (ADR 0018).
+	Basis NutritionBasis `json:"basis"`
+
+	// Per100g Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown.
 	Per100g Nutrients `json:"per100g"`
 
-	// Source Where the values come from, e.g. "Packung".
-	Source    string  `json:"source"`
+	// Source Where the values come from, e.g. "USDA FoodData Central" or "Packung".
+	Source string `json:"source"`
+
+	// SourceRef Checkable reference (database ID, product, URL); required for official and manufacturer values.
 	SourceRef *string `json:"sourceRef,omitempty"`
 }
 
@@ -2979,19 +3142,24 @@ type PreferencesUpdate struct {
 
 // Price defines model for Price.
 type Price struct {
-	Amount       string             `json:"amount"`
-	CreatedAt    time.Time          `json:"createdAt"`
-	Currency     PriceCurrency      `json:"currency"`
+	Amount    string    `json:"amount"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+	//
+	// Examples: EUR
+	Currency Currency `json:"currency"`
+
+	// EnteredVia AI app or service account that recorded it; empty for a member.
+	EnteredVia   string             `json:"enteredVia"`
 	Id           string             `json:"id"`
 	IngredientId string             `json:"ingredientId"`
 	ObservedOn   openapi_types.Date `json:"observedOn"`
-	PriceCents   int                `json:"priceCents"`
+	PriceMinor   int                `json:"priceMinor"`
+	Source       string             `json:"source"`
 	Store        string             `json:"store"`
 	Unit         PriceUnit          `json:"unit"`
 }
-
-// PriceCurrency defines model for Price.Currency.
-type PriceCurrency string
 
 // PriceInput defines model for PriceInput.
 type PriceInput struct {
@@ -3001,10 +3169,13 @@ type PriceInput struct {
 	// ObservedOn Defaults to today.
 	ObservedOn *openapi_types.Date `json:"observedOn,omitempty"`
 
-	// PriceCents Price in euro cents for `amount` `unit`.
-	PriceCents int       `json:"priceCents"`
-	Store      *string   `json:"store,omitempty"`
-	Unit       PriceUnit `json:"unit"`
+	// PriceMinor Price in the smallest unit of the household's currency for `amount` `unit`.
+	PriceMinor int `json:"priceMinor"`
+
+	// Source Where the observation comes from, e.g. "receipt".
+	Source *string   `json:"source,omitempty"`
+	Store  *string   `json:"store,omitempty"`
+	Unit   PriceUnit `json:"unit"`
 }
 
 // PriceList defines model for PriceList.
@@ -3301,25 +3472,45 @@ type RecipeDerived struct {
 // RecipeEstimate defines model for RecipeEstimate.
 type RecipeEstimate struct {
 	Cost struct {
-		KnownCents      int                 `json:"knownCents"`
-		Missing         []EstimateMissing   `json:"missing"`
-		OldestPrice     *openapi_types.Date `json:"oldestPrice,omitempty"`
-		PerServingCents *int                `json:"perServingCents"`
-		TotalCents      *int                `json:"totalCents"`
-	} `json:"cost"`
-	Currency  RecipeEstimateCurrency `json:"currency"`
-	Nutrition struct {
+		// ByKind `knownMinor` split by the origin of the prices.
+		ByKind struct {
+			Current   int `json:"current"`
+			Outdated  int `json:"outdated"`
+			Reference int `json:"reference"`
+		} `json:"byKind"`
+		KnownMinor int `json:"knownMinor"`
+
+		// Lines Lines that count towards the cost.
+		Lines   int               `json:"lines"`
 		Missing []EstimateMissing `json:"missing"`
 
-		// PerServing Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+		// OldestPrice Date of the oldest observation used (reference prices excluded).
+		OldestPrice     *openapi_types.Date `json:"oldestPrice,omitempty"`
+		PerServingMinor *int                `json:"perServingMinor"`
+
+		// Priced Of those, lines with a usable price.
+		Priced     int  `json:"priced"`
+		TotalMinor *int `json:"totalMinor"`
+	} `json:"cost"`
+
+	// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+	//
+	// Examples: EUR
+	Currency  Currency `json:"currency"`
+	Nutrition struct {
+		// Covered Per nutrient, how many of those lines have a value.
+		Covered map[string]int `json:"covered"`
+
+		// Lines Lines that count towards nutrition.
+		Lines   int               `json:"lines"`
+		Missing []EstimateMissing `json:"missing"`
+
+		// PerServing Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown.
 		PerServing Nutrients `json:"perServing"`
 		Sources    []string  `json:"sources"`
 	} `json:"nutrition"`
 	Servings int `json:"servings"`
 }
-
-// RecipeEstimateCurrency defines model for RecipeEstimate.Currency.
-type RecipeEstimateCurrency string
 
 // RecipeExport defines model for RecipeExport.
 type RecipeExport struct {
@@ -3583,6 +3774,48 @@ type RedirectURL struct {
 	Url string `json:"url"`
 }
 
+// ReferencePrice defines model for ReferencePrice.
+type ReferencePrice struct {
+	Amount string              `json:"amount"`
+	AsOf   openapi_types.Date  `json:"asOf"`
+	Basis  ReferencePriceBasis `json:"basis"`
+
+	// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+	//
+	// Examples: EUR
+	Currency     Currency  `json:"currency"`
+	EnteredVia   string    `json:"enteredVia"`
+	IngredientId string    `json:"ingredientId"`
+	PriceMinor   int       `json:"priceMinor"`
+	Region       string    `json:"region"`
+	Source       string    `json:"source"`
+	SourceRef    string    `json:"sourceRef"`
+	Unit         PriceUnit `json:"unit"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+}
+
+// ReferencePriceBasis defines model for ReferencePrice.Basis.
+type ReferencePriceBasis string
+
+// ReferencePriceInput defines model for ReferencePriceInput.
+type ReferencePriceInput struct {
+	Amount string `json:"amount"`
+
+	// AsOf Date of the data; defaults to today.
+	AsOf       *openapi_types.Date      `json:"asOf,omitempty"`
+	Basis      ReferencePriceInputBasis `json:"basis"`
+	PriceMinor int                      `json:"priceMinor"`
+	Region     *string                  `json:"region,omitempty"`
+
+	// Source E.g. a shop's website or "estimate".
+	Source    string    `json:"source"`
+	SourceRef *string   `json:"sourceRef,omitempty"`
+	Unit      PriceUnit `json:"unit"`
+}
+
+// ReferencePriceInputBasis defines model for ReferencePriceInput.Basis.
+type ReferencePriceInputBasis string
+
 // RemoveProposalInput defines model for RemoveProposalInput.
 type RemoveProposalInput struct {
 	Reason *string `json:"reason,omitempty"`
@@ -3744,7 +3977,7 @@ type ShoppingItem struct {
 
 	// Conflict Checked, but the plan now needs more than when it was checked.
 	Conflict     bool    `json:"conflict"`
-	CostCents    *int64  `json:"costCents,omitempty"`
+	CostMinor    *int64  `json:"costMinor,omitempty"`
 	Id           string  `json:"id"`
 	IngredientId *string `json:"ingredientId,omitempty"`
 
@@ -3802,16 +4035,20 @@ type ShoppingItemCreate struct {
 
 // ShoppingList defines model for ShoppingList.
 type ShoppingList struct {
-	Items []ShoppingItem `json:"items"`
+	// Currency ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+	//
+	// Examples: EUR
+	Currency Currency       `json:"currency"`
+	Items    []ShoppingItem `json:"items"`
 
-	// KnownCents Sum of the items with a price.
-	KnownCents int64 `json:"knownCents"`
+	// KnownMinor Sum of the items with a price.
+	KnownMinor int64 `json:"knownMinor"`
 
 	// PlanVersion Plan version the list was computed from (0 without plan).
 	PlanVersion int `json:"planVersion"`
 
-	// TotalCents Estimated cost; only set when every item has a price.
-	TotalCents *int64 `json:"totalCents,omitempty"`
+	// TotalMinor Estimated cost; only set when every item has a price.
+	TotalMinor *int64 `json:"totalMinor,omitempty"`
 
 	// Unpriced Number of items without a price.
 	Unpriced int    `json:"unpriced"`
@@ -3873,11 +4110,15 @@ type ShoppingPackage struct {
 
 // ShoppingPriceBasis defines model for ShoppingPriceBasis.
 type ShoppingPriceBasis struct {
-	Amount     string    `json:"amount"`
-	Cents      int64     `json:"cents"`
-	ObservedOn string    `json:"observedOn"`
-	Unit       PriceUnit `json:"unit"`
+	Amount     string                 `json:"amount"`
+	Kind       ShoppingPriceBasisKind `json:"kind"`
+	Minor      int64                  `json:"minor"`
+	ObservedOn string                 `json:"observedOn"`
+	Unit       PriceUnit              `json:"unit"`
 }
+
+// ShoppingPriceBasisKind defines model for ShoppingPriceBasis.Kind.
+type ShoppingPriceBasisKind string
 
 // ShoppingSource defines model for ShoppingSource.
 type ShoppingSource struct {
@@ -3992,8 +4233,10 @@ type TOTPStatus struct {
 // Targets Soft goals for suggestions (estimates).
 type Targets struct {
 	ActiveMinutesMax       int `json:"activeMinutesMax"`
-	CostPerServingMaxCents int `json:"costPerServingMaxCents"`
-	CostPerServingMinCents int `json:"costPerServingMinCents"`
+	CostPerServingMaxMinor int `json:"costPerServingMaxMinor"`
+
+	// CostPerServingMinMinor In the smallest unit of the household's currency.
+	CostPerServingMinMinor int `json:"costPerServingMinMinor"`
 	TotalMinutesMax        int `json:"totalMinutesMax"`
 }
 
@@ -4174,6 +4417,16 @@ type ListAuditEventsParams struct {
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListIngredientDataParams defines parameters for ListIngredientData.
+type ListIngredientDataParams struct {
+	Missing *ListIngredientDataParamsMissing `form:"missing,omitempty" json:"missing,omitempty"`
+	Cursor  *string                          `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit   *int                             `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListIngredientDataParamsMissing defines parameters for ListIngredientData.
+type ListIngredientDataParamsMissing string
 
 // UpdateIngredientParams defines parameters for UpdateIngredient.
 type UpdateIngredientParams struct {
@@ -4361,6 +4614,9 @@ type SetNutritionJSONRequestBody = NutritionInput
 
 // AddPriceJSONRequestBody defines body for AddPrice for application/json ContentType.
 type AddPriceJSONRequestBody = PriceInput
+
+// SetReferencePriceJSONRequestBody defines body for SetReferencePrice for application/json ContentType.
+type SetReferencePriceJSONRequestBody = ReferencePriceInput
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
@@ -4634,6 +4890,9 @@ type ServerInterface interface {
 	// ExportHousehold The household's shared data as one JSON document (owners and admins).
 	// (GET /households/{householdId}/export)
 	ExportHousehold(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
+	// ListIngredientData Nutrition values and prices per ingredient, with filters for gaps.
+	// (GET /households/{householdId}/ingredient-data)
+	ListIngredientData(w http.ResponseWriter, r *http.Request, householdId HouseholdId, params ListIngredientDataParams)
 	// ListIngredients Built-in catalog and the household's own ingredients.
 	// (GET /households/{householdId}/ingredients)
 	ListIngredients(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
@@ -4652,6 +4911,9 @@ type ServerInterface interface {
 	// UpdateIngredient Change an own ingredient (built-ins are read-only, 409).
 	// (PATCH /households/{householdId}/ingredients/{ingredientId})
 	UpdateIngredient(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId, params UpdateIngredientParams)
+	// GetIngredientData Nutrition values, observations and reference price of one ingredient.
+	// (GET /households/{householdId}/ingredients/{ingredientId}/data)
+	GetIngredientData(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
 	// DeleteNutrition Remove the household's own values (instance data applies again).
 	// (DELETE /households/{householdId}/ingredients/{ingredientId}/nutrition)
 	DeleteNutrition(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
@@ -4664,6 +4926,12 @@ type ServerInterface interface {
 	// AddPrice Record what the household paid (any member).
 	// (POST /households/{householdId}/ingredients/{ingredientId}/prices)
 	AddPrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
+	// DeleteReferencePrice Remove the household's reference price.
+	// (DELETE /households/{householdId}/ingredients/{ingredientId}/reference-price)
+	DeleteReferencePrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
+	// SetReferencePrice Set or replace the household's reference price (any member).
+	// (PUT /households/{householdId}/ingredients/{ingredientId}/reference-price)
+	SetReferencePrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
 	// ListInvitations Open invitations (owners and admins).
 	// (GET /households/{householdId}/invitations)
 	ListInvitations(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
@@ -6537,6 +6805,74 @@ func (siw *ServerInterfaceWrapper) ExportHousehold(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListIngredientData operation middleware
+func (siw *ServerInterfaceWrapper) ListIngredientData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIngredientDataParams
+
+	// ------------- Optional query parameter "missing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "missing", r.URL.Query(), &params.Missing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "missing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "missing", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIngredientData(w, r, householdId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListIngredients operation middleware
 func (siw *ServerInterfaceWrapper) ListIngredients(w http.ResponseWriter, r *http.Request) {
 
@@ -6744,6 +7080,41 @@ func (siw *ServerInterfaceWrapper) UpdateIngredient(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetIngredientData operation middleware
+func (siw *ServerInterfaceWrapper) GetIngredientData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingredientId" -------------
+	var ingredientId IngredientId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingredientId", r.PathValue("ingredientId"), &ingredientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingredientId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIngredientData(w, r, householdId, ingredientId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteNutrition operation middleware
 func (siw *ServerInterfaceWrapper) DeleteNutrition(w http.ResponseWriter, r *http.Request) {
 
@@ -6875,6 +7246,76 @@ func (siw *ServerInterfaceWrapper) AddPrice(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddPrice(w, r, householdId, ingredientId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteReferencePrice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteReferencePrice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingredientId" -------------
+	var ingredientId IngredientId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingredientId", r.PathValue("ingredientId"), &ingredientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingredientId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteReferencePrice(w, r, householdId, ingredientId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetReferencePrice operation middleware
+func (siw *ServerInterfaceWrapper) SetReferencePrice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingredientId" -------------
+	var ingredientId IngredientId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingredientId", r.PathValue("ingredientId"), &ingredientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingredientId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetReferencePrice(w, r, householdId, ingredientId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10074,6 +10515,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/nutrition", wrapper.ListNutrition)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/nutrition", wrapper.DeleteNutrition)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/nutrition", wrapper.SetNutrition)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/reference-price", wrapper.DeleteReferencePrice)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/reference-price", wrapper.SetReferencePrice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/ingredient-data", wrapper.ListIngredientData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/data", wrapper.GetIngredientData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/estimate", wrapper.EstimateRecipe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/cycles", wrapper.ListCycles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/cycles/current", wrapper.GetCurrentCycle)
@@ -12889,6 +13334,56 @@ func (response ExportHouseholddefaultApplicationProblemPlusJSONResponse) VisitEx
 	return err
 }
 
+type ListIngredientDataRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	Params      ListIngredientDataParams
+}
+
+type ListIngredientDataResponseObject interface {
+	VisitListIngredientDataResponse(w http.ResponseWriter) error
+}
+
+type ListIngredientData200JSONResponse IngredientDataList
+
+func (response ListIngredientData200JSONResponse) VisitListIngredientDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngredientDatadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListIngredientDatadefaultApplicationProblemPlusJSONResponse) VisitListIngredientDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListIngredientsRequestObject struct {
 	HouseholdId HouseholdId `json:"householdId"`
 }
@@ -13242,6 +13737,56 @@ func (response UpdateIngredientdefaultApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type GetIngredientDataRequestObject struct {
+	HouseholdId  HouseholdId  `json:"householdId"`
+	IngredientId IngredientId `json:"ingredientId"`
+}
+
+type GetIngredientDataResponseObject interface {
+	VisitGetIngredientDataResponse(w http.ResponseWriter) error
+}
+
+type GetIngredientData200JSONResponse IngredientData
+
+func (response GetIngredientData200JSONResponse) VisitGetIngredientDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngredientDatadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetIngredientDatadefaultApplicationProblemPlusJSONResponse) VisitGetIngredientDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteNutritionRequestObject struct {
 	HouseholdId  HouseholdId  `json:"householdId"`
 	IngredientId IngredientId `json:"ingredientId"`
@@ -13418,6 +13963,101 @@ type AddPricedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AddPricedefaultApplicationProblemPlusJSONResponse) VisitAddPriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReferencePriceRequestObject struct {
+	HouseholdId  HouseholdId  `json:"householdId"`
+	IngredientId IngredientId `json:"ingredientId"`
+}
+
+type DeleteReferencePriceResponseObject interface {
+	VisitDeleteReferencePriceResponse(w http.ResponseWriter) error
+}
+
+type DeleteReferencePrice204Response struct {
+}
+
+func (response DeleteReferencePrice204Response) VisitDeleteReferencePriceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteReferencePricedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DeleteReferencePricedefaultApplicationProblemPlusJSONResponse) VisitDeleteReferencePriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetReferencePriceRequestObject struct {
+	HouseholdId  HouseholdId  `json:"householdId"`
+	IngredientId IngredientId `json:"ingredientId"`
+	Body         *SetReferencePriceJSONRequestBody
+}
+
+type SetReferencePriceResponseObject interface {
+	VisitSetReferencePriceResponse(w http.ResponseWriter) error
+}
+
+type SetReferencePrice200JSONResponse ReferencePrice
+
+func (response SetReferencePrice200JSONResponse) VisitSetReferencePriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetReferencePricedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetReferencePricedefaultApplicationProblemPlusJSONResponse) VisitSetReferencePriceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -18740,6 +19380,9 @@ type StrictServerInterface interface {
 	// ExportHousehold The household's shared data as one JSON document (owners and admins).
 	// (GET /households/{householdId}/export)
 	ExportHousehold(ctx context.Context, request ExportHouseholdRequestObject) (ExportHouseholdResponseObject, error)
+	// ListIngredientData Nutrition values and prices per ingredient, with filters for gaps.
+	// (GET /households/{householdId}/ingredient-data)
+	ListIngredientData(ctx context.Context, request ListIngredientDataRequestObject) (ListIngredientDataResponseObject, error)
 	// ListIngredients Built-in catalog and the household's own ingredients.
 	// (GET /households/{householdId}/ingredients)
 	ListIngredients(ctx context.Context, request ListIngredientsRequestObject) (ListIngredientsResponseObject, error)
@@ -18758,6 +19401,9 @@ type StrictServerInterface interface {
 	// UpdateIngredient Change an own ingredient (built-ins are read-only, 409).
 	// (PATCH /households/{householdId}/ingredients/{ingredientId})
 	UpdateIngredient(ctx context.Context, request UpdateIngredientRequestObject) (UpdateIngredientResponseObject, error)
+	// GetIngredientData Nutrition values, observations and reference price of one ingredient.
+	// (GET /households/{householdId}/ingredients/{ingredientId}/data)
+	GetIngredientData(ctx context.Context, request GetIngredientDataRequestObject) (GetIngredientDataResponseObject, error)
 	// DeleteNutrition Remove the household's own values (instance data applies again).
 	// (DELETE /households/{householdId}/ingredients/{ingredientId}/nutrition)
 	DeleteNutrition(ctx context.Context, request DeleteNutritionRequestObject) (DeleteNutritionResponseObject, error)
@@ -18770,6 +19416,12 @@ type StrictServerInterface interface {
 	// AddPrice Record what the household paid (any member).
 	// (POST /households/{householdId}/ingredients/{ingredientId}/prices)
 	AddPrice(ctx context.Context, request AddPriceRequestObject) (AddPriceResponseObject, error)
+	// DeleteReferencePrice Remove the household's reference price.
+	// (DELETE /households/{householdId}/ingredients/{ingredientId}/reference-price)
+	DeleteReferencePrice(ctx context.Context, request DeleteReferencePriceRequestObject) (DeleteReferencePriceResponseObject, error)
+	// SetReferencePrice Set or replace the household's reference price (any member).
+	// (PUT /households/{householdId}/ingredients/{ingredientId}/reference-price)
+	SetReferencePrice(ctx context.Context, request SetReferencePriceRequestObject) (SetReferencePriceResponseObject, error)
 	// ListInvitations Open invitations (owners and admins).
 	// (GET /households/{householdId}/invitations)
 	ListInvitations(ctx context.Context, request ListInvitationsRequestObject) (ListInvitationsResponseObject, error)
@@ -20646,6 +21298,33 @@ func (sh *strictHandler) ExportHousehold(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListIngredientData operation middleware
+func (sh *strictHandler) ListIngredientData(w http.ResponseWriter, r *http.Request, householdId HouseholdId, params ListIngredientDataParams) {
+	var request ListIngredientDataRequestObject
+
+	request.HouseholdId = householdId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIngredientData(ctx, request.(ListIngredientDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIngredientData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIngredientDataResponseObject); ok {
+		if err := validResponse.VisitListIngredientDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListIngredients operation middleware
 func (sh *strictHandler) ListIngredients(w http.ResponseWriter, r *http.Request, householdId HouseholdId) {
 	var request ListIngredientsRequestObject
@@ -20827,6 +21506,33 @@ func (sh *strictHandler) UpdateIngredient(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetIngredientData operation middleware
+func (sh *strictHandler) GetIngredientData(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId) {
+	var request GetIngredientDataRequestObject
+
+	request.HouseholdId = householdId
+	request.IngredientId = ingredientId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIngredientData(ctx, request.(GetIngredientDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIngredientData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIngredientDataResponseObject); ok {
+		if err := validResponse.VisitGetIngredientDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteNutrition operation middleware
 func (sh *strictHandler) DeleteNutrition(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId) {
 	var request DeleteNutritionRequestObject
@@ -20942,6 +21648,67 @@ func (sh *strictHandler) AddPrice(w http.ResponseWriter, r *http.Request, househ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddPriceResponseObject); ok {
 		if err := validResponse.VisitAddPriceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteReferencePrice operation middleware
+func (sh *strictHandler) DeleteReferencePrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId) {
+	var request DeleteReferencePriceRequestObject
+
+	request.HouseholdId = householdId
+	request.IngredientId = ingredientId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteReferencePrice(ctx, request.(DeleteReferencePriceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteReferencePrice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteReferencePriceResponseObject); ok {
+		if err := validResponse.VisitDeleteReferencePriceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetReferencePrice operation middleware
+func (sh *strictHandler) SetReferencePrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId) {
+	var request SetReferencePriceRequestObject
+
+	request.HouseholdId = householdId
+	request.IngredientId = ingredientId
+
+	var body SetReferencePriceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetReferencePrice(ctx, request.(SetReferencePriceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetReferencePrice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetReferencePriceResponseObject); ok {
+		if err := validResponse.VisitSetReferencePriceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -14,8 +14,17 @@ import (
 
 func toAPIPrice(p storage.PriceEntry) (Price, error) {
 	return convertJSON[Price](map[string]any{
-		"id": p.ID, "ingredientId": p.IngredientID, "priceCents": p.Cents, "currency": service.Currency,
-		"amount": p.Amount.RatString(), "unit": p.Unit, "store": p.Store, "observedOn": p.ObservedOn, "createdAt": p.CreatedAt,
+		"id": p.ID, "ingredientId": p.IngredientID, "priceMinor": p.Minor, "currency": p.Currency,
+		"amount": p.Amount.RatString(), "unit": p.Unit, "store": p.Store, "observedOn": p.ObservedOn, "source": p.Source,
+		"enteredVia": p.EnteredVia, "createdAt": p.CreatedAt,
+	})
+}
+
+func toAPIReference(r storage.ReferencePrice) (ReferencePrice, error) {
+	return convertJSON[ReferencePrice](map[string]any{
+		"ingredientId": r.IngredientID, "priceMinor": r.Minor, "currency": r.Currency, "amount": r.Amount.RatString(), "unit": r.Unit,
+		"basis": r.Basis, "source": r.Source, "sourceRef": r.SourceRef, "region": r.Region, "asOf": r.ObservedOn, "enteredVia": r.EnteredVia,
+		"updatedAt": r.UpdatedAt,
 	})
 }
 
@@ -45,8 +54,8 @@ func nutrientMap(values map[string]float64) map[string]*float64 {
 
 func toAPINutrition(n storage.NutritionEntry) (NutritionData, error) {
 	return convertJSON[NutritionData](map[string]any{
-		"ingredientId": n.IngredientID, "per100g": nutrientMap(n.Per100g), "source": n.Source, "sourceRef": n.SourceRef,
-		"asOf": n.AsOf, "household": n.Household,
+		"ingredientId": n.IngredientID, "per100g": nutrientMap(n.Per100g), "basis": n.Basis, "enteredVia": n.EnteredVia,
+		"source": n.Source, "sourceRef": n.SourceRef, "asOf": n.AsOf, "household": n.Household,
 	})
 }
 
@@ -88,19 +97,22 @@ func (s *apiServer) ListIngredientPrices(ctx context.Context, req ListIngredient
 }
 
 func (s *apiServer) AddPrice(ctx context.Context, req AddPriceRequestObject) (AddPriceResponseObject, error) {
-	p, err := requireUser(ctx)
+	a, err := actorFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
 	b := req.Body
-	in := service.PriceInput{Cents: int64(b.PriceCents), Amount: b.Amount, Unit: quantity.Unit(b.Unit)}
+	in := service.PriceInput{Minor: int64(b.PriceMinor), Amount: b.Amount, Unit: quantity.Unit(b.Unit)}
 	if b.Store != nil {
 		in.Store = *b.Store
+	}
+	if b.Source != nil {
+		in.Source = *b.Source
 	}
 	if b.ObservedOn != nil {
 		in.ObservedOn = b.ObservedOn.String()
 	}
-	e, err := s.deps.Service.AddPrice(ctx, p.User.ID, req.HouseholdId, req.IngredientId, in)
+	e, err := s.deps.Service.AddPrice(ctx, a, req.HouseholdId, req.IngredientId, in)
 	if err != nil {
 		return nil, err
 	}
@@ -112,11 +124,11 @@ func (s *apiServer) AddPrice(ctx context.Context, req AddPriceRequestObject) (Ad
 }
 
 func (s *apiServer) DeletePrice(ctx context.Context, req DeletePriceRequestObject) (DeletePriceResponseObject, error) {
-	p, err := requireUser(ctx)
+	a, err := actorFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.deps.Service.DeletePrice(ctx, p.User.ID, req.HouseholdId, req.PriceId); err != nil {
+	if err := s.deps.Service.DeletePrice(ctx, a, req.HouseholdId, req.PriceId); err != nil {
 		return nil, err
 	}
 	return DeletePrice204Response{}, nil
@@ -148,7 +160,7 @@ func (s *apiServer) ListNutrition(ctx context.Context, req ListNutritionRequestO
 }
 
 func (s *apiServer) SetNutrition(ctx context.Context, req SetNutritionRequestObject) (SetNutritionResponseObject, error) {
-	p, err := requireUser(ctx)
+	a, err := actorFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -156,14 +168,14 @@ func (s *apiServer) SetNutrition(ctx context.Context, req SetNutritionRequestObj
 	if err != nil {
 		return nil, err
 	}
-	in := service.NutritionInput{Per100g: values, Source: req.Body.Source}
+	in := service.NutritionInput{Per100g: values, Basis: string(req.Body.Basis), Source: req.Body.Source}
 	if req.Body.SourceRef != nil {
 		in.SourceRef = *req.Body.SourceRef
 	}
 	if req.Body.AsOf != nil {
 		in.AsOf = *req.Body.AsOf
 	}
-	n, err := s.deps.Service.SetNutrition(ctx, p.User.ID, req.HouseholdId, req.IngredientId, in)
+	n, err := s.deps.Service.SetNutrition(ctx, a, req.HouseholdId, req.IngredientId, in)
 	if err != nil {
 		return nil, err
 	}
@@ -175,11 +187,11 @@ func (s *apiServer) SetNutrition(ctx context.Context, req SetNutritionRequestObj
 }
 
 func (s *apiServer) DeleteNutrition(ctx context.Context, req DeleteNutritionRequestObject) (DeleteNutritionResponseObject, error) {
-	p, err := requireUser(ctx)
+	a, err := actorFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.deps.Service.DeleteNutrition(ctx, p.User.ID, req.HouseholdId, req.IngredientId); err != nil {
+	if err := s.deps.Service.DeleteNutrition(ctx, a, req.HouseholdId, req.IngredientId); err != nil {
 		return nil, err
 	}
 	return DeleteNutrition204Response{}, nil
@@ -202,8 +214,13 @@ func (s *apiServer) EstimateRecipe(ctx context.Context, req EstimateRecipeReques
 	if err != nil {
 		return nil, err
 	}
-	cost := map[string]any{"totalCents": est.Cost.TotalCents, "perServingCents": est.Cost.PerServingCents,
-		"knownCents": est.Cost.KnownCents, "missing": missingList(est.Cost.Missing)}
+	byKind := map[string]int64{}
+	for _, k := range estimate.PriceKinds {
+		byKind[k] = est.Cost.ByKind[k]
+	}
+	cost := map[string]any{"totalMinor": est.Cost.TotalMinor, "perServingMinor": est.Cost.PerServingMinor,
+		"knownMinor": est.Cost.KnownMinor, "missing": missingList(est.Cost.Missing), "lines": est.Cost.Lines, "priced": est.Cost.Priced,
+		"byKind": byKind}
 	if est.Cost.OldestPrice != "" {
 		cost["oldestPrice"] = est.Cost.OldestPrice
 	}
@@ -212,11 +229,133 @@ func (s *apiServer) EstimateRecipe(ctx context.Context, req EstimateRecipeReques
 		sources = []string{}
 	}
 	out, err := convertJSON[RecipeEstimate](map[string]any{
-		"servings": est.Servings, "currency": service.Currency, "cost": cost,
-		"nutrition": map[string]any{"perServing": est.Nutrition.PerServing, "missing": missingList(est.Nutrition.Missing), "sources": sources},
+		"servings": est.Servings, "currency": est.Currency, "cost": cost,
+		"nutrition": map[string]any{"perServing": est.Nutrition.PerServing, "missing": missingList(est.Nutrition.Missing), "sources": sources,
+			"lines": est.Nutrition.Lines, "covered": est.Nutrition.Covered},
 	})
 	if err != nil {
 		return nil, err
 	}
 	return EstimateRecipe200JSONResponse(out), nil
+}
+
+func (s *apiServer) SetReferencePrice(ctx context.Context, req SetReferencePriceRequestObject) (SetReferencePriceResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := req.Body
+	in := service.ReferenceInput{Minor: int64(b.PriceMinor), Amount: b.Amount, Unit: quantity.Unit(b.Unit), Basis: string(b.Basis), Source: b.Source}
+	if b.SourceRef != nil {
+		in.SourceRef = *b.SourceRef
+	}
+	if b.Region != nil {
+		in.Region = *b.Region
+	}
+	if b.AsOf != nil {
+		in.AsOf = b.AsOf.String()
+	}
+	r, err := s.deps.Service.SetReferencePrice(ctx, a, req.HouseholdId, req.IngredientId, in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := toAPIReference(r)
+	if err != nil {
+		return nil, err
+	}
+	return SetReferencePrice200JSONResponse(out), nil
+}
+
+func (s *apiServer) DeleteReferencePrice(ctx context.Context, req DeleteReferencePriceRequestObject) (DeleteReferencePriceResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Service.DeleteReferencePrice(ctx, a, req.HouseholdId, req.IngredientId); err != nil {
+		return nil, err
+	}
+	return DeleteReferencePrice204Response{}, nil
+}
+
+func toAPIIngredientData(d service.IngredientData) (IngredientData, error) {
+	out := IngredientData{IngredientId: d.Ingredient.ID, Name: toAPINames(d.Ingredient.Name), Builtin: d.Ingredient.Builtin(),
+		PriceStatus: IngredientDataPriceStatus(d.PriceStatus)}
+	if d.Nutrition != nil {
+		n, err := toAPINutrition(*d.Nutrition)
+		if err != nil {
+			return out, err
+		}
+		out.Nutrition = &n
+	}
+	if d.Observation != nil {
+		p, err := toAPIPrice(*d.Observation)
+		if err != nil {
+			return out, err
+		}
+		out.Observation = &p
+	}
+	if d.Reference != nil {
+		r, err := toAPIReference(*d.Reference)
+		if err != nil {
+			return out, err
+		}
+		out.Reference = &r
+	}
+	if d.History != nil {
+		list, err := toAPIPrices(d.History)
+		if err != nil {
+			return out, err
+		}
+		out.History = &list.Items
+	}
+	return out, nil
+}
+
+func (s *apiServer) ListIngredientData(ctx context.Context, req ListIngredientDataRequestObject) (ListIngredientDataResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	missing, cursor, limit := "", "", 0
+	if req.Params.Missing != nil {
+		missing = string(*req.Params.Missing)
+	}
+	if req.Params.Cursor != nil {
+		cursor = *req.Params.Cursor
+	}
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	list, next, err := s.deps.Service.IngredientDataList(ctx, a, req.HouseholdId, missing, cursor, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := IngredientDataList{Items: make([]IngredientData, 0, len(list))}
+	for _, d := range list {
+		item, err := toAPIIngredientData(d)
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, item)
+	}
+	if next != "" {
+		out.NextCursor = &next
+	}
+	return ListIngredientData200JSONResponse(out), nil
+}
+
+func (s *apiServer) GetIngredientData(ctx context.Context, req GetIngredientDataRequestObject) (GetIngredientDataResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.deps.Service.OneIngredientData(ctx, a, req.HouseholdId, req.IngredientId)
+	if err != nil {
+		return nil, err
+	}
+	out, err := toAPIIngredientData(d)
+	if err != nil {
+		return nil, err
+	}
+	return GetIngredientData200JSONResponse(out), nil
 }

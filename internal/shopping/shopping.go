@@ -62,7 +62,7 @@ type Item struct {
 	ToBuy        *big.Rat      // Need - Stock, never negative
 	Packages     []PackagePick // empty: buy ToBuy loose
 	Buy          *big.Rat      // what is actually bought (package contents or ToBuy)
-	CostCents    *int64        // nil: unknown, never 0 for "no price"
+	CostMinor    *int64        // nil: unknown, never 0 for "no price"
 	PriceBasis   *estimate.Price
 	ToTaste      bool // only "to taste" or "a pinch": buy if missing
 	Review       bool // unknown ingredient or unit: check by hand
@@ -73,8 +73,8 @@ type Item struct {
 // List is the computed shopping list.
 type List struct {
 	Items      []Item
-	TotalCents *int64 // nil if any item to buy has no usable price
-	KnownCents int64
+	TotalMinor *int64 // nil if any item to buy has no usable price
+	KnownMinor int64
 	Unpriced   int // items to buy without a usable price
 }
 
@@ -204,18 +204,18 @@ func Build(cookings []Cooking, lookup recipe.Lookup, pantry Pantry, prices map[s
 			ing, _ := lookup(it.IngredientID)
 			finish(it, ing, pantry, prices[it.IngredientID])
 			if it.ToBuy.Sign() > 0 {
-				if it.CostCents == nil {
+				if it.CostMinor == nil {
 					list.Unpriced++
 				} else {
-					list.KnownCents += *it.CostCents
+					list.KnownMinor += *it.CostMinor
 				}
 			}
 		}
 		list.Items = append(list.Items, *it)
 	}
 	if list.Unpriced == 0 {
-		t := list.KnownCents
-		list.TotalCents = &t
+		t := list.KnownMinor
+		list.TotalMinor = &t
 	}
 	slices.SortStableFunc(list.Items, func(a, b Item) int {
 		if c := slices.Index(catalog.Categories, a.Category) - slices.Index(catalog.Categories, b.Category); c != 0 {
@@ -241,7 +241,7 @@ func finish(it *Item, ing catalog.Ingredient, pantry Pantry, price estimate.Pric
 		it.ToBuy.SetInt64(0)
 		it.Buy = new(big.Rat)
 		zero := int64(0)
-		it.CostCents = &zero
+		it.CostMinor = &zero
 		return
 	}
 	it.Packages = pickPackages(it.ToBuy, it.Unit, ing)
@@ -256,7 +256,7 @@ func finish(it *Item, ing catalog.Ingredient, pantry Pantry, price estimate.Pric
 	} else {
 		it.Buy = new(big.Rat).Set(it.ToBuy)
 	}
-	it.CostCents, it.PriceBasis = cost(it, ing, price)
+	it.CostMinor, it.PriceBasis = cost(it, ing, price)
 }
 
 func ceil(r *big.Rat) *big.Int {
@@ -343,14 +343,14 @@ func cost(it *Item, ing catalog.Ingredient, price estimate.Price) (*int64, *esti
 			if p.Unit != price.Unit {
 				return nil, nil
 			}
-			total.Add(total, new(big.Rat).Mul(big.NewRat(int64(p.Count)*price.Cents, 1), new(big.Rat).Inv(price.Amount)))
+			total.Add(total, new(big.Rat).Mul(big.NewRat(int64(p.Count)*price.Minor, 1), new(big.Rat).Inv(price.Amount)))
 		}
 	} else {
 		per, ok := convert(quantity.Quantity{Amount: price.Amount, Unit: price.Unit}, it.Unit, ing)
 		if !ok || per.Sign() <= 0 {
 			return nil, nil
 		}
-		total.Mul(new(big.Rat).Quo(it.Buy, per), big.NewRat(price.Cents, 1))
+		total.Mul(new(big.Rat).Quo(it.Buy, per), big.NewRat(price.Minor, 1))
 	}
 	f, _ := total.Float64()
 	c := int64(math.Round(f))
