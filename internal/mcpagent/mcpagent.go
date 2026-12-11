@@ -160,6 +160,17 @@ var (
 				"region":    map[string]any{"type": "string", "maxLength": 60},
 				"asOf":      map[string]any{"type": "string", "description": "YYYY-MM-DD of the data; default today."}},
 				"ingredientId", "priceMinor", "amount", "unit", "basis", "source")},
+		{Name: "get_mealplan", Title: "Read the meal plan of a week", scope: "calendar:read", Annotations: readOnly,
+			Description: "The decided meal plan of a week: which dishes (recipe IDs and titles) are cooked on which day, " +
+				"for how many people, leftovers and warnings. Give week (e.g. 2026-W51) or any date in it (YYYY-MM-DD); " +
+				"without either, the current week. The coming week has a plan once its vote is over.",
+			InputSchema: object(map[string]any{"week": str, "date": str})},
+		{Name: "get_shopping_list", Title: "Read the shopping list of a week", scope: "shopping:read", Annotations: readOnly,
+			Description: "The shopping list of a week, computed from the meal plan: per item the ingredientId, what is " +
+				"needed, what the pantry covers, what to buy rounded to packages, and the cost from the household's prices " +
+				"(currency and whether the price is current, outdated or a reference price). Manual items and checked state " +
+				"included. Week or date as for get_mealplan. Use it to research prices for what is actually bought.",
+			InputSchema: object(map[string]any{"week": str, "date": str})},
 		{Name: "add_recipe", Title: "Add a recipe", scope: "recipes:write", Annotations: additive,
 			Description: "Add a new recipe to the household's collection. It is marked as added by an agent and can be " +
 				"proposed from the next weekly vote on; a running vote does not change. GoMnom validates it and derives " +
@@ -358,6 +369,9 @@ type args struct {
 	Store        string             `json:"store"`
 	ObservedOn   string             `json:"observedOn"`
 	Region       string             `json:"region"`
+	// Plans and shopping lists.
+	Week string `json:"week"`
+	Date string `json:"date"`
 }
 
 func (a args) limit() int {
@@ -411,6 +425,8 @@ func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (st
 		return s.searchIngredients(ctx, a)
 	case "add_recipe":
 		return s.addRecipe(ctx, a)
+	case "get_mealplan", "get_shopping_list":
+		return s.planTool(ctx, name, a)
 	case "list_ingredients", "get_ingredient_data", "set_ingredient_nutrition", "add_price_observation", "set_reference_price":
 		return s.catalogTool(ctx, name, a)
 	}

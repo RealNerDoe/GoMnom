@@ -1410,7 +1410,7 @@
       "jobs:claim": "Take the household's AI jobs",
       "jobs:complete": "Deliver results for AI jobs",
       "household:read": "Read household settings",
-      "calendar:read": "Read the meal plan calendar",
+      "calendar:read": "Read the meal plan",
       "shopping:read": "Read the shopping list"
     },
     "extra": "More permissions",

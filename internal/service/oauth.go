@@ -51,7 +51,8 @@ const (
 )
 
 // MCPScopes are the scopes an MCP client can ask for, in display order.
-var MCPScopes = []string{ScopeRecipesRead, ScopeRecipesWrite, ScopeNutritionWrite, ScopePricesWrite, ScopePricesEstimate, ScopeJobsClaim, ScopeJobsComplete}
+var MCPScopes = []string{ScopeRecipesRead, ScopeRecipesWrite, ScopeCalendarRead, ScopeShoppingRead, ScopeNutritionWrite, ScopePricesWrite,
+	ScopePricesEstimate, ScopeJobsClaim, ScopeJobsComplete}
 
 // jobScope reports whether a scope needs the right to manage agents.
 func jobScope(s string) bool { return s == ScopeJobsClaim || s == ScopeJobsComplete }

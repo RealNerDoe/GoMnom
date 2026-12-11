@@ -1410,7 +1410,7 @@
       "jobs:claim": "KI-Aufträge des Haushalts übernehmen",
       "jobs:complete": "Ergebnisse zu KI-Aufträgen liefern",
       "household:read": "Haushaltseinstellungen lesen",
-      "calendar:read": "Wochenplan-Kalender lesen",
+      "calendar:read": "Den Wochenplan lesen",
       "shopping:read": "Einkaufsliste lesen"
     },
     "extra": "Weitere Rechte",
