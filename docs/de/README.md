@@ -326,4 +326,4 @@ docs/                Dokumentation (en/de), ADRs
 | [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                                                |
 | [0017](adr/0017-recipe-platform.md)                       | Anbindung an eine Rezeptplattform                                    |
 | [0018](adr/0018-catalog-data.md)                          | Herkunft von Nährwerten, Referenzpreise, Katalogpflege durch KI-Apps |
-| [0019](adr/0019-stores-products-basket.md)                | Märkte, Produkte und optimierter Einkauf (vorgeschlagen)             |
+| [0019](adr/0019-store-per-item.md)                        | Wo kaufen: ein Markt pro Posten der Einkaufsliste (vorgeschlagen)    |
