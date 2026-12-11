@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test'
 // one with the PWA and one in headless mode.
 export default defineConfig({
   testDir: './e2e',
+  // One sign-in for the whole run (see e2e/global-setup.ts).
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 import { expect, type Cookie, type Page } from '@playwright/test'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // Created by scripts/e2e.sh and the CI job before the tests run.
 export const E2E_EMAIL = process.env.E2E_EMAIL ?? 'e2e@example.org'
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-password-123'
 
-// One sign-in per worker: the server allows 20 password sign-ins per
-// minute and address, and the suite has more tests than that.
-let shared: Cookie[] | null = null
+// The session of global-setup.ts, shared by all workers: the server allows
+// 20 password sign-ins per minute and address, and the suite has more tests
+// than that.
+export const AUTH_FILE = join(tmpdir(), 'gomnom-e2e-session.json')
+let shared: Cookie[] | null = existsSync(AUTH_FILE) ? (JSON.parse(readFileSync(AUTH_FILE, 'utf8')) as Cookie[]) : null
 
 /**
  * Signs the page in. Tests that sign out must pass fresh, so they do not
