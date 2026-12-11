@@ -300,21 +300,22 @@ docs/                Dokumentation (en/de), ADRs
 
 ## Architekturentscheidungen
 
-| ADR                                                       | Thema                                            |
-| --------------------------------------------------------- | ------------------------------------------------ |
-| [0001](adr/0001-names-and-conventions.md)                 | Namen und Konventionen                           |
-| [0002](adr/0002-sqlite-storage.md)                        | SQLite mit Schreib- und Lese-Pool                |
-| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI mit Codegenerierung           |
-| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk-Branch `canon` und Releases                |
-| [0005](adr/0005-license-headers.md)                       | Lizenz, SPDX-Header, Inhaltslizenzen             |
-| [0006](adr/0006-voting-rules.md)                          | Abstimmungs- und Auswahlregeln                   |
-| [0007](adr/0007-delivery-phases.md)                       | Umsetzung in Phasen, Veröffentlichung der Images |
-| [0008](adr/0008-notification-channels.md)                 | Benachrichtigungskanäle: Web Push und E-Mail     |
-| [0009](adr/0009-authentication.md)                        | Authentifizierung                                |
-| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade-Test nur gegen veröffentlichte Releases  |
-| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren         |
-| [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                   |
-| [0013](adr/0013-remote-mcp-endpoint.md)                   | MCP-Endpunkt über HTTPS                          |
-| [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port               |
-| [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                     |
-| [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                            |
+| ADR                                                       | Thema                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [0001](adr/0001-names-and-conventions.md)                 | Namen und Konventionen                                                               |
+| [0002](adr/0002-sqlite-storage.md)                        | SQLite mit Schreib- und Lese-Pool                                                    |
+| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI mit Codegenerierung                                               |
+| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk-Branch `canon` und Releases                                                    |
+| [0005](adr/0005-license-headers.md)                       | Lizenz, SPDX-Header, Inhaltslizenzen                                                 |
+| [0006](adr/0006-voting-rules.md)                          | Abstimmungs- und Auswahlregeln                                                       |
+| [0007](adr/0007-delivery-phases.md)                       | Umsetzung in Phasen, Veröffentlichung der Images                                     |
+| [0008](adr/0008-notification-channels.md)                 | Benachrichtigungskanäle: Web Push und E-Mail                                         |
+| [0009](adr/0009-authentication.md)                        | Authentifizierung                                                                    |
+| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade-Test nur gegen veröffentlichte Releases                                      |
+| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Rezepte löschen und Haushalt exportieren                                             |
+| [0012](adr/0012-personal-ingredient-exclusions.md)        | Persönliche Zutatenausschlüsse                                                       |
+| [0013](adr/0013-remote-mcp-endpoint.md)                   | MCP-Endpunkt über HTTPS                                                              |
+| [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port                                                   |
+| [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                                                         |
+| [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                                                                |
+| [0018](adr/0018-catalog-data.md)                          | Herkunft von Nährwerten, Referenzpreise, Katalogpflege durch KI-Apps (vorgeschlagen) |
