@@ -753,7 +753,11 @@
     "asOf": "Stand",
     "via": "über {name}",
     "viaOperator": "Import der Instanz",
-    "viaBundled": "mitgeliefert mit GoMnom"
+    "viaBundled": "mitgeliefert mit GoMnom",
+    "gramsPerPieceHint": "Nur bei Stück-Zutaten: wie viel ein Stück wiegt, z. B. 110 für eine Zwiebel.",
+    "densityHint": "Nur bei flüssigen Zutaten: Gramm pro Milliliter, z. B. 1 für Wasser, 1,2 für Sojasauce. Nicht die Packungsgröße.",
+    "gramsPerPieceInvalid": "Bitte eine Zahl größer 0 und höchstens 10 (Gramm pro Stück).",
+    "densityInvalid": "Bitte eine Zahl größer 0 und höchstens 25 (Gramm pro Milliliter). Für die Packungsgröße ist dieses Feld nicht gedacht."
   },
   "vote": {
     "title": "Abstimmung",
@@ -994,7 +998,8 @@
     "note": "Notiz",
     "storePrompt": "Wo kaufst du „{name}“? Leer lassen entfernt den Markt.",
     "notePrompt": "Notiz zu „{name}“",
-    "save": "Speichern"
+    "save": "Speichern",
+    "openCount": "{n} offen"
   },
   "pantry": {
     "title": "Vorrat",

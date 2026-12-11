@@ -626,6 +626,11 @@ fieldset.plain {
   }
 }
 
+/* A message that belongs to both columns, e.g. the error of a name pair. */
+.form-grid.two > .full {
+  grid-column: 1 / -1;
+}
+
 input,
 select,
 textarea {
@@ -1726,6 +1731,13 @@ a.button.secondary {
 }
 
 .ingredients .hint.note {
+  margin-left: 0;
+}
+
+/* The comma before a note stays inline with the name: the line breaks after
+   it, never before. */
+.ingredients .hint.sep {
+  display: inline;
   margin-left: 0;
 }
 

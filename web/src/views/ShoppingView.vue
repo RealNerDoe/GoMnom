@@ -111,24 +111,57 @@ const covered = computed(() => items.value.filter((i) => !i.manual && !i.review 
 const review = computed(() => items.value.filter((i) => i.review && !i.manual))
 /** As soon as one item has a store, the list is grouped by store (ADR 0019). */
 const byStore = computed(() => items.value.some((i) => !!i.store))
+
+interface Section { key: string; title: string; items: ShoppingItem[] }
+
+/** Items by category in walking order, restock last. */
+function sections(list: ShoppingItem[], prefix = ''): Section[] {
+  const byName = (a: ShoppingItem, b: ShoppingItem) => name(a).localeCompare(name(b), locale.value)
+  const out: Section[] = CATEGORIES.map((c) => ({
+    key: prefix + c,
+    title: t(`categories.${c}`),
+    items: list.filter((i) => !i.restock && i.category === c).sort(byName),
+  }))
+  out.push({ key: prefix + 'restock', title: t('shopping.restock'), items: list.filter((i) => i.restock).sort(byName) })
+  return out.filter((sec) => sec.items.length)
+}
+
+/** Stores folded away on this device, per household and week. */
+const collapsed = ref(new Set<string>())
+const collapseKey = computed(() => `gomnom.shopping.collapsed.${hh.value}.${week.value}`)
+watch(collapseKey, (k) => {
+  try {
+    collapsed.value = new Set(JSON.parse(localStorage.getItem(k) ?? '[]') as string[])
+  } catch {
+    collapsed.value = new Set()
+  }
+}, { immediate: true })
+function toggleStore(key: string): void {
+  const next = new Set(collapsed.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsed.value = next
+  try {
+    localStorage.setItem(collapseKey.value, JSON.stringify([...next]))
+  } catch {
+    // private mode: folding still works until reload
+  }
+}
+const openIn = (g: { sections: Section[] }) => g.sections.reduce((n, sec) => n + sec.items.filter((i) => !i.checked).length, 0)
+
+/**
+ * Cards of the list: one per category, or one per store with the
+ * categories inside, so the walk through each store stays structured.
+ */
 const groups = computed(() => {
   const rest = items.value.filter((i) => !review.value.includes(i) && !covered.value.includes(i))
-  const byName = (a: ShoppingItem, b: ShoppingItem) => name(a).localeCompare(name(b), locale.value)
   if (byStore.value) {
-    const order = (i: ShoppingItem) => (i.restock ? CATEGORIES.length : CATEGORIES.indexOf(i.category as (typeof CATEGORIES)[number]))
-    const byAisle = (a: ShoppingItem, b: ShoppingItem) => order(a) - order(b) || byName(a, b)
     const stores = [...new Set(rest.map((i) => i.store ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, locale.value))
-    const out = stores.map((st) => ({ key: `store:${st}`, title: st, items: rest.filter((i) => i.store === st).sort(byAisle) }))
-    out.push({ key: 'store:', title: t('shopping.noStore'), items: rest.filter((i) => !i.store).sort(byAisle) })
-    return out.filter((g) => g.items.length)
+    const out = stores.map((st) => ({ key: `store:${st}`, title: st, sections: sections(rest.filter((i) => i.store === st), `${st}:`) }))
+    out.push({ key: 'store:', title: t('shopping.noStore'), sections: sections(rest.filter((i) => !i.store), ':') })
+    return out.filter((g) => g.sections.length)
   }
-  const out = CATEGORIES.map((c) => ({
-    key: c as string,
-    title: t(`categories.${c}`),
-    items: rest.filter((i) => !i.restock && i.category === c).sort(byName),
-  }))
-  out.push({ key: 'restock', title: t('shopping.restock'), items: rest.filter((i) => i.restock).sort(byName) })
-  return out.filter((g) => g.items.length)
+  return sections(rest).map((sec) => ({ key: sec.key, title: sec.title, sections: [{ ...sec, title: '' }] }))
 })
 const openCount = computed(() => items.value.filter((i) => !i.checked && !i.obsolete && !covered.value.includes(i)).length)
 
@@ -402,96 +435,132 @@ function go(delta: number): void {
       class="card group"
       :data-testid="byStore ? 'store-group' : undefined"
     >
-      <h2>{{ g.title }}</h2>
-      <ul class="items">
-        <li
-          v-for="it in g.items"
-          :key="it.id"
-          :class="{ checked: it.checked, obsolete: it.obsolete }"
-          data-testid="shopping-item"
+      <h2 v-if="!byStore">
+        {{ g.title }}
+      </h2>
+      <h2
+        v-else
+        class="store-head"
+      >
+        <button
+          type="button"
+          class="store-toggle"
+          :aria-expanded="!collapsed.has(g.key)"
+          :aria-controls="`store-${g.key}`"
+          data-testid="store-toggle"
+          @click="toggleStore(g.key)"
         >
-          <label class="check">
-            <input
-              type="checkbox"
-              :checked="it.checked"
-              @change="toggle(it)"
+          <span class="store-name">{{ g.title }}</span>
+          <span class="store-count">{{ t('shopping.openCount', { n: openIn(g) }) }}</span>
+          <span
+            class="chevron"
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
+      <div
+        v-show="!byStore || !collapsed.has(g.key)"
+        :id="`store-${g.key}`"
+      >
+        <template
+          v-for="sec in g.sections"
+          :key="sec.key"
+        >
+          <h3
+            v-if="sec.title"
+            class="section-title"
+          >
+            {{ sec.title }}
+          </h3>
+          <ul class="items">
+            <li
+              v-for="it in sec.items"
+              :key="it.id"
+              :class="{ checked: it.checked, obsolete: it.obsolete }"
+              data-testid="shopping-item"
             >
-            <span class="name">{{ name(it) }}<small
-              v-if="it.optional"
-              class="hint"
-            > ({{ t('shopping.optional') }})</small></span>
-          </label>
-          <span
-            v-if="editing !== it.id"
-            class="buy"
-          >{{ buyText(it) }}</span>
-          <input
-            v-else
-            v-model="editAmount"
-            class="edit-amount"
-            maxlength="60"
-            :aria-label="t('shopping.addAmount')"
-            @keydown.enter.prevent="saveEdit(it)"
-            @blur="saveEdit(it)"
-          >
-          <span
-            v-if="metaText(it)"
-            class="meta hint"
-          >{{ metaText(it) }}</span>
-          <span
-            v-if="it.conflict"
-            class="flag"
-          >
-            <span class="badge warn">{{ t('shopping.moreNeeded') }}</span>
-            <button
-              type="button"
-              class="linklike"
-              @click="acknowledge(it)"
-            >{{ t('shopping.acknowledge') }}</button>
-          </span>
-          <span
-            v-if="it.obsolete"
-            class="flag"
-          >
-            <span class="badge">{{ t('shopping.obsolete') }}</span>
-          </span>
-          <span
-            v-if="byStore && !it.checked"
-            class="row-actions"
-          >
-            <button
-              type="button"
-              class="linklike"
-              :aria-label="`${t('shopping.store')}: ${name(it)}`"
-              @click="editStore(it, 'store')"
-            >{{ t('shopping.store') }}</button>
-            <button
-              v-if="it.productNote"
-              type="button"
-              class="linklike"
-              :aria-label="`${t('shopping.note')}: ${name(it)}`"
-              @click="editStore(it, 'productNote')"
-            >{{ t('shopping.note') }}</button>
-          </span>
-          <span
-            v-if="it.manual || it.obsolete"
-            class="row-actions"
-          >
-            <button
-              v-if="it.manual && editing !== it.id"
-              type="button"
-              class="linklike"
-              @click="startEdit(it)"
-            >{{ t('shopping.edit') }}</button>
-            <button
-              type="button"
-              class="linklike"
-              :aria-label="`${t('shopping.remove')}: ${name(it)}`"
-              @click="remove(it)"
-            >{{ t('shopping.remove') }}</button>
-          </span>
-        </li>
-      </ul>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  :checked="it.checked"
+                  @change="toggle(it)"
+                >
+                <span class="name">{{ name(it) }}<small
+                  v-if="it.optional"
+                  class="hint"
+                > ({{ t('shopping.optional') }})</small></span>
+              </label>
+              <span
+                v-if="editing !== it.id"
+                class="buy"
+              >{{ buyText(it) }}</span>
+              <input
+                v-else
+                v-model="editAmount"
+                class="edit-amount"
+                maxlength="60"
+                :aria-label="t('shopping.addAmount')"
+                @keydown.enter.prevent="saveEdit(it)"
+                @blur="saveEdit(it)"
+              >
+              <span
+                v-if="metaText(it)"
+                class="meta hint"
+              >{{ metaText(it) }}</span>
+              <span
+                v-if="it.conflict"
+                class="flag"
+              >
+                <span class="badge warn">{{ t('shopping.moreNeeded') }}</span>
+                <button
+                  type="button"
+                  class="linklike"
+                  @click="acknowledge(it)"
+                >{{ t('shopping.acknowledge') }}</button>
+              </span>
+              <span
+                v-if="it.obsolete"
+                class="flag"
+              >
+                <span class="badge">{{ t('shopping.obsolete') }}</span>
+              </span>
+              <span
+                v-if="(byStore && !it.checked) || it.manual || it.obsolete"
+                class="row-actions"
+              >
+                <template v-if="byStore && !it.checked">
+                  <button
+                    type="button"
+                    class="linklike"
+                    :aria-label="`${t('shopping.store')}: ${name(it)}`"
+                    @click="editStore(it, 'store')"
+                  >{{ t('shopping.store') }}</button>
+                  <button
+                    v-if="it.productNote"
+                    type="button"
+                    class="linklike"
+                    :aria-label="`${t('shopping.note')}: ${name(it)}`"
+                    @click="editStore(it, 'productNote')"
+                  >{{ t('shopping.note') }}</button>
+                </template>
+                <button
+                  v-if="it.manual && editing !== it.id"
+                  type="button"
+                  class="linklike"
+                  @click="startEdit(it)"
+                >{{ t('shopping.edit') }}</button>
+                <button
+                  v-if="it.manual || it.obsolete"
+                  type="button"
+                  class="linklike"
+                  :aria-label="`${t('shopping.remove')}: ${name(it)}`"
+                  @click="remove(it)"
+                >{{ t('shopping.remove') }}</button>
+              </span>
+            </li>
+          </ul>
+        </template>
+      </div>
     </section>
 
     <section
@@ -584,15 +653,51 @@ function go(delta: number): void {
   margin: 0;
   padding: 0;
 }
+/* Stores: a tinted band with an accent that folds the store away. */
+.store-head {
+  margin: 0;
+}
+.store-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.store-name {
+  flex: 1;
+}
+.store-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.store-toggle .chevron {
+  border-color: var(--text);
+}
+.store-toggle[aria-expanded='false'] .chevron {
+  transform: translateY(1px) rotate(-45deg);
+}
+/* Categories inside a store: just bold. */
+.section-title {
+  margin: 1rem 0 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+/* Items are set apart by space alone; categories and stores structure the list. */
 .items li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 0.75rem;
   padding: 0.55rem 0;
-  border-top: 1px solid var(--border);
-}
-.items li:first-child {
-  border-top: 0;
 }
 .check {
   display: flex;

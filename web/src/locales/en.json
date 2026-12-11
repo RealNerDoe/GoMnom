@@ -753,7 +753,11 @@
     "asOf": "As of",
     "via": "via {name}",
     "viaOperator": "instance import",
-    "viaBundled": "bundled with GoMnom"
+    "viaBundled": "bundled with GoMnom",
+    "gramsPerPieceHint": "Only for counted ingredients: what one piece weighs, e.g. 110 for an onion.",
+    "densityHint": "Only for liquids: grams per milliliter, e.g. 1 for water, 1.2 for soy sauce. Not the package size.",
+    "gramsPerPieceInvalid": "Please enter a number above 0 and at most 10 (grams per piece).",
+    "densityInvalid": "Please enter a number above 0 and at most 25 (grams per milliliter). This field is not for the package size."
   },
   "vote": {
     "title": "Vote",
@@ -994,7 +998,8 @@
     "note": "Note",
     "storePrompt": "Where do you buy “{name}”? Leave empty to remove the store.",
     "notePrompt": "Note on “{name}”",
-    "save": "Save"
+    "save": "Save",
+    "openCount": "{n} open"
   },
   "pantry": {
     "title": "Pantry",

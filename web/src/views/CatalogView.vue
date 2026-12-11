@@ -71,15 +71,29 @@ async function load(): Promise<void> {
 }
 watch(() => session.current?.id, () => void load(), { immediate: true })
 
+/** Field errors of the ingredient form, by JSON pointer (/densityGPerMl). */
+const fieldErrors = ref<Record<string, string>>({})
+
 async function run(fn: () => Promise<void>, done = ''): Promise<void> {
   error.value = ''
   message.value = ''
+  fieldErrors.value = {}
   try {
     await fn()
     message.value = done
   } catch (e) {
     error.value = e instanceof ApiError && e.slug === 'in-use' ? t('catalog.inUse') : errorText(e)
+    if (e instanceof ApiError) fieldErrors.value = e.fields
   }
+}
+
+/** Own wording for the number fields; other fields show the server's message. */
+const FIELD_MESSAGES: Record<string, string> = { '/gramsPerPiece': 'catalog.gramsPerPieceInvalid', '/densityGPerMl': 'catalog.densityInvalid' }
+
+/** The error of a form field, also for nested pointers (/name/de). */
+function fieldError(field: string): string | undefined {
+  const msg = Object.entries(fieldErrors.value).find(([k]) => k === field || k.startsWith(field + '/'))?.[1]
+  return msg && FIELD_MESSAGES[field] ? t(FIELD_MESSAGES[field]) : msg
 }
 
 // ---- detail panel --------------------------------------------------------
@@ -331,13 +345,14 @@ function toggleIn<T>(list: T[], v: T): void {
       class="form-grid"
       @submit.prevent="saveIngredient"
     >
-      <div class="code-grid">
+      <div class="form-grid two">
         <div class="field">
           <label for="i-de">{{ t('catalog.nameDe') }}</label>
           <input
             id="i-de"
             v-model="form.nameDe"
             maxlength="80"
+            :aria-invalid="!!fieldError('/name')"
           >
         </div>
         <div class="field">
@@ -346,8 +361,13 @@ function toggleIn<T>(list: T[], v: T): void {
             id="i-en"
             v-model="form.nameEn"
             maxlength="80"
+            :aria-invalid="!!fieldError('/name')"
           >
         </div>
+        <small
+          v-if="fieldError('/name')"
+          class="field-error full"
+        >{{ fieldError('/name') }}</small>
         <div class="field">
           <label for="i-cat">{{ t('catalog.category') }}</label>
           <select
@@ -384,7 +404,17 @@ function toggleIn<T>(list: T[], v: T): void {
             id="i-gpp"
             v-model="form.gramsPerPiece"
             inputmode="decimal"
+            :aria-invalid="!!fieldError('/gramsPerPiece')"
+            aria-describedby="i-gpp-hint"
           >
+          <small
+            id="i-gpp-hint"
+            class="hint"
+          >{{ t('catalog.gramsPerPieceHint') }}</small>
+          <small
+            v-if="fieldError('/gramsPerPiece')"
+            class="field-error"
+          >{{ fieldError('/gramsPerPiece') }}</small>
         </div>
         <div class="field">
           <label for="i-dens">{{ t('catalog.density') }}</label>
@@ -392,7 +422,17 @@ function toggleIn<T>(list: T[], v: T): void {
             id="i-dens"
             v-model="form.density"
             inputmode="decimal"
+            :aria-invalid="!!fieldError('/densityGPerMl')"
+            aria-describedby="i-dens-hint"
           >
+          <small
+            id="i-dens-hint"
+            class="hint"
+          >{{ t('catalog.densityHint') }}</small>
+          <small
+            v-if="fieldError('/densityGPerMl')"
+            class="field-error"
+          >{{ fieldError('/densityGPerMl') }}</small>
         </div>
       </div>
       <div class="field">
@@ -401,7 +441,12 @@ function toggleIn<T>(list: T[], v: T): void {
           id="i-syn"
           v-model="form.synonyms"
           :placeholder="t('catalog.synonymsHint')"
+          :aria-invalid="!!fieldError('/synonyms')"
         >
+        <small
+          v-if="fieldError('/synonyms')"
+          class="field-error"
+        >{{ fieldError('/synonyms') }}</small>
       </div>
       <fieldset class="plain field">
         <legend class="label">

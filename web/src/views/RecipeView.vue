@@ -429,10 +429,14 @@ function amountText(amount: string | undefined, unit: string): string {
             >
               <span class="amount">{{ amountText(line.amount, line.unit) }}</span>
               <span>
-                {{ line.name }}<small
+                <!-- The comma sticks to the name, so a wrapped note never starts with it. -->
+                {{ line.name }}<span
+                  v-if="line.note"
+                  class="hint sep"
+                >, </span><small
                   v-if="line.note"
                   class="hint note"
-                >, {{ line.note }}</small>
+                >{{ line.note }}</small>
                 <small
                   v-if="line.unit === 'to_taste'"
                   class="hint"
