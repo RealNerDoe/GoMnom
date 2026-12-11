@@ -118,6 +118,10 @@ func TestPlanNutritionUnknown(t *testing.T) {
 	if _, _, err := e.svc.SetNutritionTarget(e.ctx, e.members[0], e.hh, Precondition{Any: true}, tg); err != nil {
 		t.Fatal(err)
 	}
+	// Remove the bundled instance data, so nothing is known.
+	if _, err := e.db.W.ExecContext(e.ctx, `DELETE FROM ingredient_nutrition WHERE household_id = ''`); err != nil {
+		t.Fatal(err)
+	}
 	n := e.plan(0).Nutrition
 	if n == nil || n.Result.KnownMeals != 0 || n.Result.Week != nil {
 		t.Fatalf("without data nothing is known: %+v", n)

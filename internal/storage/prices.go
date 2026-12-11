@@ -5,6 +5,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"math/big"
 	"time"
 
@@ -284,4 +285,40 @@ func HouseholdNutrition(ctx context.Context, q Querier, householdID, ingredientI
 		return NutritionEntry{}, ErrNotFound
 	}
 	return n, nil
+}
+
+// NutritionDigest returns the digest of the last synced bundled nutrition
+// data; empty before the first sync.
+func NutritionDigest(ctx context.Context, q Querier) (string, error) {
+	var d string
+	err := q.QueryRowContext(ctx, `SELECT nutrition_digest FROM catalog_state WHERE id = 1`).Scan(&d)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return d, err
+}
+
+// SetNutritionDigest records the digest of the synced bundled nutrition
+// data. The catalog sync creates the row first.
+func SetNutritionDigest(ctx context.Context, q Querier, digest string) error {
+	return affected(q.ExecContext(ctx, `UPDATE catalog_state SET nutrition_digest = ? WHERE id = 1`, digest))
+}
+
+// InstanceNutritionVia maps each ingredient with instance-wide nutrition
+// data to who entered it ("operator", "bundled").
+func InstanceNutritionVia(ctx context.Context, q Querier) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT ingredient_id, entered_via FROM ingredient_nutrition WHERE household_id = ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, via string
+		if err := rows.Scan(&id, &via); err != nil {
+			return nil, err
+		}
+		out[id] = via
+	}
+	return out, rows.Err()
 }

@@ -147,7 +147,7 @@ In Compose: `docker compose exec gomnom /gomnom <command>`.
 - Prices are kept per household in its currency (owners and admins pick it under *General → Prices*, any ISO 4217 code; amounts are stored in the smallest unit, e.g. cents, and never converted). There are two kinds ([ADR 0018](adr/0018-catalog-data.md)):
   - **Observations**: what the household paid, with date, store and source (history included). Up to 90 days they are *current*, up to 365 days *outdated* (still used, but marked); both limits can be changed per household.
   - **Reference price**: one researched or estimated price per ingredient with source and region. It applies when no observation is usable and never enters the history.
-- Nutrition data per 100 g (including saturated fat) always carries a basis: *official* (a food composition database), *manufacturer* (package label) or *estimated*; official and manufacturer values need a checkable reference. It comes from the operator (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 --basis official file.csv`; data with license obligations is never bundled) or from the household itself, which wins.
+- Nutrition data per 100 g (including saturated fat) always carries a basis: *official* (a food composition database), *manufacturer* (package label) or *estimated*; official and manufacturer values need a checkable reference. GoMnom ships values for 148 of the 151 built-in ingredients ([`seed/nutrition.csv`](../../seed/nutrition.csv)) from USDA FoodData Central (public domain) and the German Bundeslebensmittelschlüssel 4.0 of the Max Rubner-Institut (CC BY 4.0); every value names its source and reference, terms in [`seed/LICENSE`](../../seed/LICENSE). The operator can replace them per ingredient (`gomnom nutrition import --source "Own lab" --as-of 2026-04 --basis official file.csv`); an import is never overwritten by a later update of the bundled data. The household's own values win over both.
 - `GET /recipes/{id}/estimate` returns cost and nutrition per serving with the currency, the coverage ("prices for 9 of 10 ingredients", per nutrient) and the cost split into current, outdated and reference prices. A value that cannot be computed is `null` (unknown), never 0, and the lines responsible are listed. Estimates, not medical advice.
 - Every member may edit prices, reference prices and nutrition data; every change is in the activity log with old and new values, person and app.
 - `GET /recipes/export` and `POST /recipes/import` move recipes between households and instances (all or nothing, up to 200 per request).
@@ -285,6 +285,7 @@ make drift           # fail if generated code is outdated
 make check           # all of the above
 make build           # container image gomnom:dev
 make e2e             # Playwright against the image, UI on and off
+make nutrition-data  # rebuild seed/nutrition.csv from USDA and BLS (after editing seed/nutrition-mapping.csv)
 ```
 
 Frontend with hot reload: run the server (`make up` or `go run ./cmd/gomnom`), then `npm run dev` in `web/`; Vite proxies `/api` to `GOMNOM_DEV_API` (default `http://localhost:8080`).

@@ -5859,7 +5859,7 @@ components:
           $ref: "#/components/schemas/NutritionBasis"
         enteredVia:
           type: string
-          description: '"operator" for the instance import, the AI app or service account that set it, or empty for a member.'
+          description: '"bundled" for the data that ships with GoMnom, "operator" for an instance import, the AI app or service account that set it, or empty for a member.'
         source:
           type: string
         sourceRef:

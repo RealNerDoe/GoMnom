@@ -259,9 +259,10 @@ function priceText(p: Pick<Price, 'priceMinor' | 'currency' | 'amount' | 'unit'>
   return `${formatMinor(p.priceMinor, p.currency, locale.value)} / ${formatAmount(p.amount, locale.value, p.unit)} ${t(`units.${p.unit}`)}`
 }
 
-/** "via Claude" for AI apps and service accounts, "instance data" for the operator import. */
+/** "via Claude" for AI apps and service accounts; bundled data and the operator import have their own labels. */
 function viaText(enteredVia: string): string {
   if (!enteredVia) return ''
+  if (enteredVia === 'bundled') return t('catalog.viaBundled')
   return enteredVia === 'operator' ? t('catalog.viaOperator') : t('catalog.via', { name: enteredVia })
 }
 

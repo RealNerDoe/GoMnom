@@ -26,12 +26,18 @@ func TestPricesNutritionEstimate(t *testing.T) {
 	}
 	recipe := decodeJSON[Recipe](t, c.do("POST", hh+"/recipes", body, nil))
 
-	// Without prices the cost is unknown, never 0.
+	// Without prices the cost is unknown, never 0. Nutrition comes from the
+	// bundled data; coconut milk has no fiber value there, so fiber stays
+	// unknown instead of counting as 0.
 	rr := c.do("GET", hh+"/recipes/"+recipe.Id+"/estimate", nil, nil)
 	est := decodeJSON[RecipeEstimate](t, rr)
 	if rr.Code != 200 || est.Cost.TotalMinor != nil || est.Cost.KnownMinor != 0 || len(est.Cost.Missing) != 2 ||
-		!strings.Contains(rr.Body.String(), `"totalMinor":null`) || est.Nutrition.PerServing.Kcal != nil {
-		t.Fatalf("no data: %d %s", rr.Code, rr.Body)
+		!strings.Contains(rr.Body.String(), `"totalMinor":null`) {
+		t.Fatalf("no prices: %d %s", rr.Code, rr.Body)
+	}
+	if n := est.Nutrition; n.PerServing.Kcal == nil || n.PerServing.Fiber != nil || n.Covered["fiber"] != 1 || n.Lines != 2 ||
+		strings.Join(n.Sources, ",") != "USDA FoodData Central (SR Legacy)" {
+		t.Fatalf("bundled nutrition: %+v", n)
 	}
 
 	if rr := c.do("POST", hh+"/ingredients/red_lentils/prices", map[string]any{"priceMinor": 199, "amount": "500", "unit": "g", "store": "Markt"}, nil); rr.Code != 201 {
@@ -95,8 +101,15 @@ func TestPricesNutritionEstimate(t *testing.T) {
 		t.Fatalf("delete nutrition: %d", rr.Code)
 	}
 	list := decodeJSON[NutritionList](t, c.do("GET", hh+"/nutrition", nil, nil)).Items
-	if len(list) != 2 || list[0].Household || list[0].Source != "USDA FoodData Central" {
-		t.Fatalf("nutrition list: %+v", list)
+	byID := map[string]NutritionData{}
+	for _, n := range list {
+		byID[n.IngredientId] = n
+	}
+	if n := byID["coconut_milk"]; n.Household || n.Source != "USDA FoodData Central" || n.EnteredVia != "operator" {
+		t.Fatalf("nutrition list: %+v", n)
+	}
+	if n := byID["onion"]; n.EnteredVia != "bundled" || n.SourceRef != "FDC 170000" || n.Basis != "official" {
+		t.Fatalf("bundled onion: %+v", n)
 	}
 
 	// Service accounts may read estimates but not record prices.

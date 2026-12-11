@@ -146,7 +146,7 @@ In Compose: `docker compose exec gomnom /gomnom <befehl>`.
 - Preise pflegt jeder Haushalt in seiner Währung (Owner und Admins wählen sie unter *Allgemein → Preise*, jeder ISO-4217-Code; Beträge werden in der kleinsten Einheit gespeichert, etwa Cent, und nie umgerechnet). Es gibt zwei Arten ([ADR 0018](adr/0018-catalog-data.md)):
   - **Beobachtungen**: was der Haushalt bezahlt hat, mit Datum, Laden und Quelle (mit Verlauf). Bis 90 Tage gelten sie als *aktuell*, bis 365 Tage als *veraltet* (weiter genutzt, aber markiert); beide Grenzen sind pro Haushalt einstellbar.
   - **Referenzpreis**: ein recherchierter oder geschätzter Preis pro Zutat mit Quelle und Region. Er gilt, wenn keine Beobachtung nutzbar ist, und landet nie im Verlauf.
-- Nährwerte pro 100 g (mit gesättigten Fettsäuren) haben immer eine Grundlage: *amtlich* (Nährwertdatenbank), *Hersteller* (Packungsangabe) oder *geschätzt*; amtliche und Herstellerwerte brauchen einen prüfbaren Nachweis. Sie kommen vom Betreiber (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 --basis official datei.csv`; Daten mit Lizenzpflichten werden nie mitgeliefert) oder vom Haushalt selbst, dessen Werte Vorrang haben.
+- Nährwerte pro 100 g (mit gesättigten Fettsäuren) haben immer eine Grundlage: *amtlich* (Nährwertdatenbank), *Hersteller* (Packungsangabe) oder *geschätzt*; amtliche und Herstellerwerte brauchen einen prüfbaren Nachweis. GoMnom liefert Werte für 148 der 151 eingebauten Zutaten mit ([`seed/nutrition.csv`](../../seed/nutrition.csv)), aus USDA FoodData Central (gemeinfrei) und dem Bundeslebensmittelschlüssel 4.0 des Max Rubner-Instituts (CC BY 4.0); jeder Wert nennt Quelle und Nachweis, die Bedingungen stehen in [`seed/LICENSE`](../../seed/LICENSE). Der Betreiber kann sie pro Zutat ersetzen (`gomnom nutrition import --source "Eigenes Labor" --as-of 2026-04 --basis official datei.csv`); ein Import wird von späteren Updates der mitgelieferten Daten nie überschrieben. Eigene Werte des Haushalts haben Vorrang vor beidem.
 - `GET /recipes/{id}/estimate` liefert Kosten und Nährwerte pro Portion mit Währung, Abdeckung („Preise für 9 von 10 Zutaten“, pro Nährwert) und der Aufteilung der Kosten auf aktuelle, veraltete und Referenzpreise. Was sich nicht berechnen lässt, ist `null` (unbekannt), nie 0, und die verantwortlichen Zeilen werden genannt. Schätzungen, keine medizinischen Aussagen.
 - Preise, Referenzpreise und Nährwerte darf jedes Mitglied pflegen; jede Änderung steht mit altem und neuem Wert, Person und App im Aktivitätsprotokoll.
 - `GET /recipes/export` und `POST /recipes/import` übertragen Rezepte zwischen Haushalten und Instanzen (alles oder nichts, bis 200 pro Anfrage).
@@ -284,6 +284,7 @@ make drift           # Fehler, wenn erzeugter Code veraltet ist
 make check           # alles oben
 make build           # Container-Image gomnom:dev
 make e2e             # Playwright gegen das Image, UI an und aus
+make nutrition-data  # seed/nutrition.csv aus USDA und BLS neu erzeugen (nach Änderungen an seed/nutrition-mapping.csv)
 ```
 
 Frontend mit Hot Reload: Server starten (`make up` oder `go run ./cmd/gomnom`), dann `npm run dev` in `web/`; Vite leitet `/api` an `GOMNOM_DEV_API` weiter (Standard `http://localhost:8080`).

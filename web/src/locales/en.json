@@ -746,7 +746,8 @@
     "sourceRefPlaceholder": "e.g. FDC ID, product or URL",
     "asOf": "As of",
     "via": "via {name}",
-    "viaOperator": "instance import"
+    "viaOperator": "instance import",
+    "viaBundled": "bundled with GoMnom"
   },
   "vote": {
     "title": "Vote",

@@ -89,20 +89,24 @@ func (s *Service) access(ctx context.Context, q storage.Querier, a Actor, househ
 	return err
 }
 
-// SyncCatalog writes the embedded built-in catalog to the database if it
-// changed since the last start.
+// SyncCatalog writes the embedded built-in catalog and the bundled
+// nutrition data to the database if they changed since the last start.
 func (s *Service) SyncCatalog(ctx context.Context) error {
 	ings, digest, err := catalog.Builtin()
 	if err != nil {
 		return err
 	}
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		changed, err := storage.SyncBuiltinIngredients(ctx, tx, ings, digest, s.now())
 		if changed {
 			s.log.InfoContext(ctx, "ingredient catalog updated", "ingredients", len(ings))
 		}
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	return s.syncBundledNutrition(ctx)
 }
 
 // Ingredients lists the built-in catalog (without retired entries) and

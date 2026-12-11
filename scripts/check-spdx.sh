@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 missing=0
 while IFS= read -r f; do
   case "$f" in
-    go.mod|go.sum|*.gen.go|web/src/api/schema.d.ts|*.json|*.md|*.png|*.svg|*.lock|LICENSE|*/LICENSE|.gitignore|.dockerignore|.editorconfig|.env.example|web/public/robots.txt|.github/dockerhub/short-description.txt|volumes/*) continue ;;
+    go.mod|go.sum|*.gen.go|seed/*.csv|web/src/api/schema.d.ts|*.json|*.md|*.png|*.svg|*.lock|LICENSE|*/LICENSE|.gitignore|.dockerignore|.editorconfig|.env.example|web/public/robots.txt|.github/dockerhub/short-description.txt|volumes/*) continue ;;
   esac
   if ! head -n 5 "$f" | grep -q 'SPDX-License-Identifier: MPL-2.0'; then
     echo "missing SPDX header: $f"
