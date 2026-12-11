@@ -40,31 +40,51 @@ func r(s string) *big.Rat { v, _ := new(big.Rat).SetString(s); return v }
 
 func TestRecipeCost(t *testing.T) {
 	prices := map[string]Price{
-		"red_lentils":  {Cents: 199, Amount: r("500"), Unit: quantity.Gram, ObservedOn: "2026-11-20"},   // 250 g → 99.5
-		"onion":        {Cents: 149, Amount: r("1"), Unit: quantity.Kilogram, ObservedOn: "2026-11-01"}, // 220 g → 32.78
-		"coconut_milk": {Cents: 129, Amount: r("1"), Unit: quantity.Can, ObservedOn: "2026-11-25"},      // 129
-		"olive_oil":    {Cents: 699, Amount: r("1/2"), Unit: quantity.Liter, ObservedOn: "2026-10-15"},  // 30 ml → 41.94
+		"red_lentils":  {Minor: 199, Amount: r("500"), Unit: quantity.Gram, ObservedOn: "2026-11-20"},   // 250 g → 99.5
+		"onion":        {Minor: 149, Amount: r("1"), Unit: quantity.Kilogram, ObservedOn: "2026-11-01"}, // 220 g → 32.78
+		"coconut_milk": {Minor: 129, Amount: r("1"), Unit: quantity.Can, ObservedOn: "2026-11-25"},      // 129
+		"olive_oil":    {Minor: 699, Amount: r("1/2"), Unit: quantity.Liter, ObservedOn: "2026-10-15"},  // 30 ml → 41.94
 	}
 	c := RecipeCost(dal(), lookup(t), prices)
-	if c.TotalCents == nil || *c.TotalCents != 303 || *c.PerServingCents != 76 || c.OldestPrice != "2026-10-15" || len(c.Missing) != 0 {
-		t.Fatalf("cost: %+v total=%v", c, deref(c.TotalCents))
+	if c.TotalMinor == nil || *c.TotalMinor != 303 || *c.PerServingMinor != 76 || c.OldestPrice != "2026-10-15" || len(c.Missing) != 0 {
+		t.Fatalf("cost: %+v total=%v", c, deref(c.TotalMinor))
 	}
 
 	// A missing price makes the total unknown, never smaller.
 	delete(prices, "onion")
 	c = RecipeCost(dal(), lookup(t), prices)
-	if c.TotalCents != nil || c.PerServingCents != nil || c.KnownCents != 270 || len(c.Missing) != 1 || c.Missing[0] != (Missing{"/ingredients/1", "no_price"}) {
+	if c.TotalMinor != nil || c.PerServingMinor != nil || c.KnownMinor != 270 || len(c.Missing) != 1 || c.Missing[0] != (Missing{"/ingredients/1", "no_price"}) {
 		t.Fatalf("missing price: %+v", c)
 	}
 	// Pieces cannot be priced per kg without a weight per piece; unmapped lines are unknown.
 	content := dal()
 	content.Ingredients = append(content.Ingredients, recipe.Line{Name: "Curryblätter", Amount: "5", Unit: quantity.Piece},
 		recipe.Line{IngredientID: "lettuce", Amount: "1", Unit: quantity.Teaspoon})
-	prices["onion"] = Price{Cents: 30, Amount: r("1"), Unit: quantity.Piece, ObservedOn: "2026-11-01"}
-	prices["lettuce"] = Price{Cents: 99, Amount: r("1"), Unit: quantity.Piece, ObservedOn: "2026-11-01"}
+	prices["onion"] = Price{Minor: 30, Amount: r("1"), Unit: quantity.Piece, ObservedOn: "2026-11-01"}
+	prices["lettuce"] = Price{Minor: 99, Amount: r("1"), Unit: quantity.Piece, ObservedOn: "2026-11-01"}
 	c = RecipeCost(content, lookup(t), prices)
-	if c.TotalCents != nil || len(c.Missing) != 2 || c.Missing[0].Reason != "unmapped" || c.Missing[1].Reason != "not_convertible" {
+	if c.TotalMinor != nil || len(c.Missing) != 2 || c.Missing[0].Reason != "unmapped" || c.Missing[1].Reason != "not_convertible" {
 		t.Fatalf("unmapped/unconvertible: %+v", c)
+	}
+}
+
+// ADR 0018: coverage and the split by price kind.
+func TestRecipeCostCoverageAndKinds(t *testing.T) {
+	prices := map[string]Price{
+		"red_lentils":  {Minor: 199, Amount: r("500"), Unit: quantity.Gram, ObservedOn: "2026-11-20", Kind: PriceCurrent},
+		"onion":        {Minor: 149, Amount: r("1"), Unit: quantity.Kilogram, ObservedOn: "2025-06-01", Kind: PriceOutdated},
+		"coconut_milk": {Minor: 129, Amount: r("1"), Unit: quantity.Can, ObservedOn: "2026-01-01", Kind: PriceReference},
+	}
+	c := RecipeCost(dal(), lookup(t), prices)
+	if c.Lines != 4 || c.Priced != 3 || c.TotalMinor != nil {
+		t.Fatalf("coverage: lines %d priced %d total %v", c.Lines, c.Priced, deref(c.TotalMinor))
+	}
+	if c.ByKind[PriceCurrent] != 100 || c.ByKind[PriceOutdated] != 33 || c.ByKind[PriceReference] != 129 || c.KnownMinor != 261 {
+		t.Fatalf("by kind: %+v known %d", c.ByKind, c.KnownMinor)
+	}
+	// Reference prices do not count as the oldest observation.
+	if c.OldestPrice != "2025-06-01" {
+		t.Fatalf("oldest: %s", c.OldestPrice)
 	}
 }
 
@@ -98,5 +118,10 @@ func TestRecipeNutrition(t *testing.T) {
 	n = RecipeNutrition(dal(), lookup(t), data)
 	if n.PerServing["kcal"] != nil || len(n.Missing) != 1 || n.Missing[0].Reason != "no_nutrition" {
 		t.Fatalf("missing data: %+v", n)
+	}
+	// Coverage per nutrient (ADR 0018): 4 lines count, 3 have kcal, and
+	// saturated fat is given nowhere, so it is unknown and covered by none.
+	if n.Lines != 4 || n.Covered["kcal"] != 3 || n.Covered["saturatedFat"] != 0 || n.PerServing["saturatedFat"] != nil {
+		t.Fatalf("coverage: lines %d covered %v", n.Lines, n.Covered)
 	}
 }

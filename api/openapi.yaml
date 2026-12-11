@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.25.0
+  version: 0.26.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -1940,8 +1940,12 @@ paths:
           maxLength: 64
     delete:
       operationId: deletePrice
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
       tags: [prices]
       summary: Remove a price observation.
+      description: "Any member; bearer scope: `prices:write` (ADR 0018)."
       responses:
         "204":
           description: Removed.
@@ -1970,8 +1974,15 @@ paths:
           $ref: "#/components/responses/Problem"
     post:
       operationId: addPrice
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
       tags: [prices]
       summary: Record what the household paid (any member).
+      description: |
+        A real purchase, in the household's currency. Bearer scope:
+        `prices:write` (ADR 0018); at most 500 writes of nutrition values and
+        prices per day and token (429 beyond).
       requestBody:
         required: true
         content:
@@ -2013,8 +2024,16 @@ paths:
       - $ref: "#/components/parameters/IngredientId"
     put:
       operationId: setNutrition
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
       tags: [prices]
       summary: Set the household's own values per 100 g (any member).
+      description: |
+        Replaces the household's values for the ingredient. `basis` says
+        whether they are official, from a product label or estimated;
+        official and manufacturer values need a `sourceRef`. Bearer scope:
+        `nutrition:write` (ADR 0018), at most 500 writes per day and token.
       requestBody:
         required: true
         content:
@@ -2032,11 +2051,120 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteNutrition
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
       tags: [prices]
       summary: Remove the household's own values (instance data applies again).
       responses:
         "204":
           description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/{ingredientId}/reference-price:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+    put:
+      operationId: setReferencePrice
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Set or replace the household's reference price (any member).
+      description: |
+        A researched or estimated price used when there is no usable
+        observation; never part of the price history (ADR 0018). Bearer scope:
+        `prices:estimate`, at most 500 writes per day and token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferencePriceInput"
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferencePrice"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteReferencePrice
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Remove the household's reference price.
+      description: "Any member; bearer scope: `prices:estimate`."
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredient-data:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listIngredientData
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Nutrition values and prices per ingredient, with filters for gaps.
+      description: |
+        Built-in and own ingredients by ID, with effective nutrition values,
+        the newest observation and the reference price. `missing` filters:
+        `nutrition` (no values or some nutrient unknown), `price` (no usable
+        price at all), `observation` (no current observation), `reference`
+        (no reference price). Bearer scope: `recipes:read`.
+      parameters:
+        - name: missing
+          in: query
+          schema:
+            type: string
+            enum: [nutrition, price, observation, reference]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: Ingredients.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientDataList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/ingredients/{ingredientId}/data:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/IngredientId"
+    get:
+      operationId: getIngredientData
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [prices]
+      summary: Nutrition values, observations and reference price of one ingredient.
+      description: "Bearer scope: `recipes:read`."
+      responses:
+        "200":
+          description: Data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngredientData"
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/recipes/{recipeId}/estimate:
@@ -2051,9 +2179,12 @@ paths:
       tags: [prices]
       summary: Estimated cost and nutrition of the current version.
       description: |
-        Bearer scope: `recipes:read`. A total is `null` (unknown) as soon as
-        one counted line lacks data; `missing` names those lines and
-        `knownCents` is the partial sum. Optional lines, seasoning "to
+        Bearer scope: `recipes:read`. Prices: the newest observation if it is
+        current or outdated by the household's limits, otherwise the
+        household's reference price (ADR 0018). A total is `null` (unknown)
+        as soon as one counted line lacks data; `missing` names those lines,
+        `knownMinor` is the partial sum, and `lines`/`priced` and `covered`
+        give the coverage. Optional lines, seasoning "to
         taste" or by the pinch and tap water are not counted. Estimates,
         not medical advice.
       parameters:
@@ -4235,6 +4366,18 @@ components:
           minimum: 0
           maximum: 5
           description: How long leftovers may be planned; 0 means the default of 2 days. Rice is always capped at 1 day.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        priceCurrentDays:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: Observations up to this age are current; 0 means the default of 90 days (ADR 0018).
+        priceOutdatedDays:
+          type: integer
+          minimum: 0
+          maximum: 1825
+          description: Older observations up to this age are used and marked as outdated; beyond, the reference price applies. 0 means 365 days.
     DayRules:
       type: object
       properties:
@@ -4252,15 +4395,16 @@ components:
     Targets:
       type: object
       description: Soft goals for suggestions (estimates).
-      required: [activeMinutesMax, totalMinutesMax, costPerServingMinCents, costPerServingMaxCents]
+      required: [activeMinutesMax, totalMinutesMax, costPerServingMinMinor, costPerServingMaxMinor]
       properties:
         activeMinutesMax:
           type: integer
         totalMinutesMax:
           type: integer
-        costPerServingMinCents:
+        costPerServingMinMinor:
           type: integer
-        costPerServingMaxCents:
+          description: In the smallest unit of the household's currency.
+        costPerServingMaxMinor:
           type: integer
     Weekday:
       type: string
@@ -4402,7 +4546,7 @@ components:
             $ref: "#/components/schemas/ConnectedApp"
     Scope:
       type: string
-      enum: ["household:read", "recipes:read", "recipes:write", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read"]
+      enum: ["household:read", "recipes:read", "recipes:write", "nutrition:write", "prices:write", "prices:estimate", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read"]
     ServiceAccount:
       type: object
       required: [id, name, scopes, createdAt]
@@ -5469,15 +5613,21 @@ components:
     PriceUnit:
       type: string
       enum: [g, kg, ml, l, piece, can, pack, bunch]
+    Currency:
+      type: string
+      pattern: "^[A-Z]{3}$"
+      description: ISO 4217 code; amounts are integers in its smallest unit (cents for EUR).
+      examples: ["EUR"]
     PriceInput:
       type: object
-      required: [priceCents, amount, unit]
+      additionalProperties: false
+      required: [priceMinor, amount, unit]
       properties:
-        priceCents:
+        priceMinor:
           type: integer
           minimum: 0
           maximum: 10000000
-          description: Price in euro cents for `amount` `unit`.
+          description: Price in the smallest unit of the household's currency for `amount` `unit`.
         amount:
           type: string
           maxLength: 32
@@ -5491,19 +5641,27 @@ components:
           type: string
           format: date
           description: Defaults to today.
+        source:
+          type: string
+          maxLength: 80
+          description: Where the observation comes from, e.g. "receipt".
     Price:
       type: object
-      required: [id, ingredientId, priceCents, currency, amount, unit, store, observedOn, createdAt]
+      required: [id, ingredientId, priceMinor, currency, amount, unit, store, observedOn, source, enteredVia, createdAt]
       properties:
         id:
           type: string
         ingredientId:
           type: string
-        priceCents:
+        priceMinor:
           type: integer
         currency:
+          $ref: "#/components/schemas/Currency"
+        source:
           type: string
-          enum: [EUR]
+        enteredVia:
+          type: string
+          description: AI app or service account that recorded it; empty for a member.
         amount:
           type: string
         unit:
@@ -5524,9 +5682,106 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Price"
+    ReferencePriceInput:
+      type: object
+      additionalProperties: false
+      required: [priceMinor, amount, unit, basis, source]
+      properties:
+        priceMinor:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+        amount:
+          type: string
+          maxLength: 32
+        unit:
+          $ref: "#/components/schemas/PriceUnit"
+        basis:
+          type: string
+          enum: [researched, estimated]
+        source:
+          type: string
+          maxLength: 80
+          description: E.g. a shop's website or "estimate".
+        sourceRef:
+          type: string
+          maxLength: 200
+        region:
+          type: string
+          maxLength: 60
+        asOf:
+          type: string
+          format: date
+          description: Date of the data; defaults to today.
+    ReferencePrice:
+      type: object
+      required: [ingredientId, priceMinor, currency, amount, unit, basis, source, sourceRef, region, asOf, enteredVia, updatedAt]
+      properties:
+        ingredientId:
+          type: string
+        priceMinor:
+          type: integer
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+        unit:
+          $ref: "#/components/schemas/PriceUnit"
+        basis:
+          type: string
+          enum: [researched, estimated]
+        source:
+          type: string
+        sourceRef:
+          type: string
+        region:
+          type: string
+        asOf:
+          type: string
+          format: date
+        enteredVia:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    IngredientData:
+      type: object
+      required: [ingredientId, name, builtin, priceStatus]
+      properties:
+        ingredientId:
+          type: string
+        name:
+          $ref: "#/components/schemas/IngredientNames"
+        builtin:
+          type: boolean
+        nutrition:
+          $ref: "#/components/schemas/NutritionData"
+        observation:
+          $ref: "#/components/schemas/Price"
+        reference:
+          $ref: "#/components/schemas/ReferencePrice"
+        priceStatus:
+          type: string
+          enum: [current, outdated, reference, unknown]
+          description: Which price a calculation would use now.
+        history:
+          type: array
+          description: Up to 20 observations, newest first (single ingredient only).
+          items:
+            $ref: "#/components/schemas/Price"
+    IngredientDataList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientData"
+        nextCursor:
+          type: string
     Nutrients:
       type: object
-      description: Nutrient values (kcal, grams of protein, fat, carbs, sugar, fiber and salt); null means unknown.
+      description: Nutrient values (kcal, grams of protein, fat, saturated fat, carbs, sugar, fiber and salt); null means unknown.
       properties:
         kcal:
           type: [number, "null"]
@@ -5539,6 +5794,11 @@ components:
           minimum: 0
           maximum: 100
         fat:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+        saturatedFat:
           type: [number, "null"]
           format: double
           minimum: 0
@@ -5563,31 +5823,43 @@ components:
           format: double
           minimum: 0
           maximum: 100
+    NutritionBasis:
+      type: string
+      enum: [official, manufacturer, estimated]
+      description: Food composition database, product label, or an estimate without a checkable source (ADR 0018).
     NutritionInput:
       type: object
-      required: [per100g, source]
+      required: [per100g, basis, source]
       properties:
         per100g:
           $ref: "#/components/schemas/Nutrients"
+        basis:
+          $ref: "#/components/schemas/NutritionBasis"
         source:
           type: string
           maxLength: 80
-          description: Where the values come from, e.g. "Packung".
+          description: Where the values come from, e.g. "USDA FoodData Central" or "Packung".
         sourceRef:
           type: string
-          maxLength: 80
+          maxLength: 200
+          description: Checkable reference (database ID, product, URL); required for official and manufacturer values.
         asOf:
           type: string
           maxLength: 10
           description: YYYY-MM-DD or YYYY-MM.
     NutritionData:
       type: object
-      required: [ingredientId, per100g, source, sourceRef, asOf, household]
+      required: [ingredientId, per100g, basis, source, sourceRef, asOf, household, enteredVia]
       properties:
         ingredientId:
           type: string
         per100g:
           $ref: "#/components/schemas/Nutrients"
+        basis:
+          $ref: "#/components/schemas/NutritionBasis"
+        enteredVia:
+          type: string
+          description: '"operator" for the instance import, the AI app or service account that set it, or empty for a member.'
         source:
           type: string
         sourceRef:
@@ -5622,31 +5894,56 @@ components:
         servings:
           type: integer
         currency:
-          type: string
-          enum: [EUR]
+          $ref: "#/components/schemas/Currency"
         cost:
           type: object
-          required: [totalCents, perServingCents, knownCents, missing]
+          required: [totalMinor, perServingMinor, knownMinor, missing, lines, priced, byKind]
           properties:
-            totalCents:
+            totalMinor:
               type: [integer, "null"]
-            perServingCents:
+            perServingMinor:
               type: [integer, "null"]
-            knownCents:
+            knownMinor:
               type: integer
+            lines:
+              type: integer
+              description: Lines that count towards the cost.
+            priced:
+              type: integer
+              description: Of those, lines with a usable price.
+            byKind:
+              type: object
+              description: "`knownMinor` split by the origin of the prices."
+              required: [current, outdated, reference]
+              properties:
+                current:
+                  type: integer
+                outdated:
+                  type: integer
+                reference:
+                  type: integer
             oldestPrice:
               type: string
               format: date
+              description: Date of the oldest observation used (reference prices excluded).
             missing:
               type: array
               items:
                 $ref: "#/components/schemas/EstimateMissing"
         nutrition:
           type: object
-          required: [perServing, missing, sources]
+          required: [perServing, missing, sources, lines, covered]
           properties:
             perServing:
               $ref: "#/components/schemas/Nutrients"
+            lines:
+              type: integer
+              description: Lines that count towards nutrition.
+            covered:
+              type: object
+              description: Per nutrient, how many of those lines have a value.
+              additionalProperties:
+                type: integer
             missing:
               type: array
               items:
@@ -6339,11 +6636,14 @@ components:
           $ref: "#/components/schemas/Unit"
     ShoppingPriceBasis:
       type: object
-      required: [cents, amount, unit, observedOn]
+      required: [minor, amount, unit, observedOn, kind]
       properties:
-        cents:
+        minor:
           type: integer
           format: int64
+        kind:
+          type: string
+          enum: [current, outdated, reference]
         amount:
           type: string
         unit:
@@ -6391,7 +6691,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShoppingPackage"
-        costCents:
+        costMinor:
           type: integer
           format: int64
         priceBasis:
@@ -6428,7 +6728,7 @@ components:
           format: int64
     ShoppingList:
       type: object
-      required: [week, version, planVersion, knownCents, unpriced, items]
+      required: [week, version, planVersion, currency, knownMinor, unpriced, items]
       properties:
         week:
           type: string
@@ -6438,11 +6738,13 @@ components:
         planVersion:
           type: integer
           description: Plan version the list was computed from (0 without plan).
-        totalCents:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        totalMinor:
           type: integer
           format: int64
           description: Estimated cost; only set when every item has a price.
-        knownCents:
+        knownMinor:
           type: integer
           format: int64
           description: Sum of the items with a price.

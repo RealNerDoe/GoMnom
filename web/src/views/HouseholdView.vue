@@ -10,9 +10,10 @@ import { confirmDialog, promptDialog } from '@/composables/dialog'
 import { withReauth } from '@/composables/reauth'
 import { useHouseholdStore } from '@/stores/household'
 import { downloadJSON, fileName } from '@/lib/download'
+import { currencyDecimals } from '@/lib/amount'
 import { useSessionStore } from '@/stores/session'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const session = useSessionStore()
 const store = useHouseholdStore()
 const errorText = useErrorText()
@@ -56,6 +57,42 @@ function setDayRule(day: Weekday, kind: 'max' | 'device', value: string): void {
   days[day] = rule
   profile.value.days = days
 }
+
+/** Common currencies first, then every other ISO 4217 code the browser knows. */
+const COMMON_CURRENCIES = ['EUR', 'CHF', 'GBP', 'USD', 'DKK', 'SEK', 'NOK', 'PLN', 'CZK', 'HUF']
+const currencies = computed(() => {
+  const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('currency') : []
+  const current = profile.value?.currency
+  const rest = all.filter((c) => !COMMON_CURRENCIES.includes(c))
+  if (current && !COMMON_CURRENCIES.includes(current) && !rest.includes(current)) rest.unshift(current)
+  return { common: COMMON_CURRENCIES, rest }
+})
+const currencyName = (code: string) => {
+  try {
+    return new Intl.DisplayNames([locale.value], { type: 'currency' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+const currencyCode = computed(() => profile.value?.currency || 'EUR')
+const costStep = computed(() => 10 ** -currencyDecimals(currencyCode.value))
+
+/** Cost targets are stored in the smallest unit; the form shows them in the main unit. */
+function costTarget(key: 'costPerServingMinMinor' | 'costPerServingMaxMinor') {
+  return computed({
+    get: () => {
+      const v = profile.value?.targets[key]
+      return v ? v / 10 ** currencyDecimals(currencyCode.value) : ''
+    },
+    set: (v: number | string) => {
+      if (!profile.value) return
+      const n = Number(v)
+      profile.value.targets[key] = v === '' || !Number.isFinite(n) ? 0 : Math.round(n * 10 ** currencyDecimals(currencyCode.value))
+    },
+  })
+}
+const costMin = costTarget('costPerServingMinMinor')
+const costMax = costTarget('costPerServingMaxMinor')
 
 const coverage = computed(() => profile.value?.slotTemplate.reduce((n, s) => n + s.mealsCovered, 0) ?? 0)
 
@@ -183,7 +220,12 @@ async function save(): Promise<void> {
   error.value = ''
   fieldErrors.value = {}
   try {
-    await store.save(session.current.id, { name: name.value, timezone: timezone.value, profile: profile.value })
+    // An emptied number field means "default" (0 on the server).
+    const p = { ...profile.value }
+    for (const k of ['priceCurrentDays', 'priceOutdatedDays'] as const) {
+      if (typeof p[k] !== 'number') p[k] = 0
+    }
+    await store.save(session.current.id, { name: name.value, timezone: timezone.value, profile: p })
     fill()
     await session.refresh() // name in the switcher
     message.value = t('household.saved')
@@ -440,23 +482,25 @@ async function save(): Promise<void> {
             >{{ err('/profile/targets/totalMinutesMax') }}</small>
           </div>
           <div class="field">
-            <label for="t-cmin">{{ t('household.costMin') }}</label>
+            <label for="t-cmin">{{ t('household.costMin', { currency: currencyCode }) }}</label>
             <input
               id="t-cmin"
-              v-model.number="profile.targets.costPerServingMinCents"
-              name="costPerServingMinCents"
+              v-model.number="costMin"
+              name="costPerServingMinMinor"
               type="number"
               min="0"
+              :step="costStep"
             >
           </div>
           <div class="field">
-            <label for="t-cmax">{{ t('household.costMax') }}</label>
+            <label for="t-cmax">{{ t('household.costMax', { currency: currencyCode }) }}</label>
             <input
               id="t-cmax"
-              v-model.number="profile.targets.costPerServingMaxCents"
-              name="costPerServingMaxCents"
+              v-model.number="costMax"
+              name="costPerServingMaxMinor"
               type="number"
               min="0"
+              :step="costStep"
             >
           </div>
         </div>
@@ -464,6 +508,89 @@ async function save(): Promise<void> {
           v-if="fieldErrors['/profile/targets']"
           class="field-error"
         >{{ fieldErrors['/profile/targets'] }}</small>
+      </section>
+
+      <section
+        class="card"
+        data-testid="price-settings"
+      >
+        <div class="card-head">
+          <h2>{{ t('household.prices') }}</h2>
+          <p>{{ t('household.pricesHint') }}</p>
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label for="h-currency">{{ t('household.currency') }}</label>
+            <select
+              id="h-currency"
+              v-model="profile.currency"
+              name="currency"
+              :disabled="!canEdit"
+              :aria-invalid="!!err('/profile/currency')"
+            >
+              <optgroup :label="t('household.currencyCommon')">
+                <option
+                  v-for="c in currencies.common"
+                  :key="c"
+                  :value="c"
+                >
+                  {{ c }} – {{ currencyName(c) }}
+                </option>
+              </optgroup>
+              <optgroup :label="t('household.currencyOther')">
+                <option
+                  v-for="c in currencies.rest"
+                  :key="c"
+                  :value="c"
+                >
+                  {{ c }} – {{ currencyName(c) }}
+                </option>
+              </optgroup>
+            </select>
+            <small class="hint">{{ t('household.currencyHint') }}</small>
+            <small
+              v-if="err('/profile/currency')"
+              class="field-error"
+            >{{ err('/profile/currency') }}</small>
+          </div>
+          <div class="field">
+            <label for="h-pcur">{{ t('household.priceCurrentDays') }}</label>
+            <input
+              id="h-pcur"
+              v-model.number="profile.priceCurrentDays"
+              name="priceCurrentDays"
+              type="number"
+              min="7"
+              max="365"
+              placeholder="90"
+              :disabled="!canEdit"
+              :aria-invalid="!!err('/profile/priceCurrentDays')"
+            >
+            <small
+              v-if="err('/profile/priceCurrentDays')"
+              class="field-error"
+            >{{ err('/profile/priceCurrentDays') }}</small>
+          </div>
+          <div class="field">
+            <label for="h-pold">{{ t('household.priceOutdatedDays') }}</label>
+            <input
+              id="h-pold"
+              v-model.number="profile.priceOutdatedDays"
+              name="priceOutdatedDays"
+              type="number"
+              min="7"
+              max="1825"
+              placeholder="365"
+              :disabled="!canEdit"
+              :aria-invalid="!!err('/profile/priceOutdatedDays')"
+            >
+            <small class="hint">{{ t('household.priceDaysHint') }}</small>
+            <small
+              v-if="err('/profile/priceOutdatedDays')"
+              class="field-error"
+            >{{ err('/profile/priceOutdatedDays') }}</small>
+          </div>
+        </div>
       </section>
 
       <section class="card">

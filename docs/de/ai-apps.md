@@ -4,6 +4,7 @@ GoMnom hat einen MCP-Endpunkt. Darüber kann eine KI-App wie ChatGPT, Claude ode
 
 - **Rezepte vorschlagen und anlegen**: Die App sucht in eurer Sammlung, schlägt Neues vor und legt es mit Zutaten aus dem Katalog an. Neue Rezepte kommen ab der nächsten Abstimmung in Frage; eine laufende Abstimmung ändert sich nicht.
 - **Rezepte und den Zutatenkatalog lesen**, z. B. um Doppelte zu vermeiden.
+- **Nährwerte und Preise pflegen**: Zutaten ohne Werte finden, Nährwerte mit Grundlage und Quelle eintragen, Einkäufe vom Kassenbon erfassen oder recherchierte Referenzpreise setzen.
 - **KI-Aufträge abarbeiten** (nur Owner und Admins): Rezeptvorschläge für die Abstimmung, eine bessere Reihenfolge für den Wochenplan, freie Zutatenzeilen dem Katalog zuordnen.
 
 Die App handelt **in deinem Namen**, in **einem** Haushalt und nur mit den Rechten, die du beim Verbinden bestätigst, nie mit mehr, als deine Rolle erlaubt. Sie kann nie abstimmen, Mitglieder verwalten oder dein Konto ändern. GoMnom prüft alles, was sie liefert: Zutaten, Allergene, Ernährungsregeln, Geräte.
@@ -76,19 +77,24 @@ Für bessere Ergebnisse mit Claude Code gibt es den Skill [`skills/meal-planning
 
 ## Werkzeuge
 
-| Werkzeug             | Recht           | Was es tut                                                            |
-| -------------------- | --------------- | --------------------------------------------------------------------- |
-| `search_recipes`     | `recipes:read`  | Rezepte des Haushalts nach Text und Tag suchen                        |
-| `get_recipe`         | `recipes:read`  | Ein Rezept mit Zutaten, Schritten, Allergenen und Ernährungsformen    |
-| `search_ingredients` | `recipes:read`  | Zutaten im Katalog finden (deutsch, englisch, Synonyme)               |
-| `add_recipe`         | `recipes:write` | Neues Rezept anlegen; jede Zeile braucht eine Zutat aus dem Katalog   |
-| `claim_job`          | `jobs:claim`    | Den ältesten wartenden KI-Auftrag übernehmen                          |
-| `get_result_schema`  | `jobs:claim`    | Das Schema für das Ergebnis eines Auftrags                            |
-| `heartbeat_job`      | `jobs:claim`    | Die Bearbeitungszeit eines Auftrags verlängern                        |
-| `complete_job`       | `jobs:complete` | Das Ergebnis liefern; GoMnom prüft es und meldet Fehler zur Korrektur |
-| `fail_job`           | `jobs:complete` | Einen Auftrag mit Begründung zurückgeben                              |
+| Werkzeug                   | Recht             | Was es tut                                                            |
+| -------------------------- | ----------------- | --------------------------------------------------------------------- |
+| `search_recipes`           | `recipes:read`    | Rezepte des Haushalts nach Text und Tag suchen                        |
+| `get_recipe`               | `recipes:read`    | Ein Rezept mit Zutaten, Schritten, Allergenen und Ernährungsformen    |
+| `search_ingredients`       | `recipes:read`    | Zutaten im Katalog finden (deutsch, englisch, Synonyme)               |
+| `add_recipe`               | `recipes:write`   | Neues Rezept anlegen; jede Zeile braucht eine Zutat aus dem Katalog   |
+| `list_ingredients`         | `recipes:read`    | Zutaten mit Nährwerten und Preisen, gefiltert nach dem, was fehlt     |
+| `get_ingredient_data`      | `recipes:read`    | Nährwerte, Beobachtungen und Referenzpreis einer Zutat                |
+| `set_ingredient_nutrition` | `nutrition:write` | Nährwerte des Haushalts pro 100 g mit Grundlage und Quelle setzen     |
+| `add_price_observation`    | `prices:write`    | Einen echten Einkauf erfassen, etwa vom Kassenbon                     |
+| `set_reference_price`      | `prices:estimate` | Einen recherchierten oder geschätzten Referenzpreis setzen            |
+| `claim_job`                | `jobs:claim`      | Den ältesten wartenden KI-Auftrag übernehmen                          |
+| `get_result_schema`        | `jobs:claim`      | Das Schema für das Ergebnis eines Auftrags                            |
+| `heartbeat_job`            | `jobs:claim`      | Die Bearbeitungszeit eines Auftrags verlängern                        |
+| `complete_job`             | `jobs:complete`   | Das Ergebnis liefern; GoMnom prüft es und meldet Fehler zur Korrektur |
+| `fail_job`                 | `jobs:complete`   | Einen Auftrag mit Begründung zurückgeben                              |
 
-Eine App sieht nur die Werkzeuge, für die sie Rechte hat.
+Eine App sieht nur die Werkzeuge, für die sie Rechte hat. Die Katalog-Werkzeuge schreiben höchstens 500 Änderungen pro Verbindung und Tag; jede Änderung steht mit dem Namen der App im Aktivitätsprotokoll. Details: [ADR 0018](adr/0018-catalog-data.md).
 
 ## Verbindung trennen
 

@@ -4,24 +4,29 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   api, call, ApiError,
-  type Allergen, type Ingredient, type IngredientCategory, type NutritionData, type Nutrients, type Price, type PriceUnit,
+  type Allergen, type Ingredient, type IngredientCategory, type IngredientData, type NutritionData, type Nutrients, type Price, type PriceUnit,
+  type ReferencePrice,
 } from '@/api/client'
 import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
-import { formatAmount, formatCents } from '@/lib/amount'
+import { editableMinor, formatAmount, formatMinor, parseMinor } from '@/lib/amount'
 import { fold, useCatalogStore } from '@/stores/catalog'
+import { useHouseholdStore } from '@/stores/household'
 import { useSessionStore } from '@/stores/session'
 
 const { t, d, locale } = useI18n()
 const session = useSessionStore()
 const catalog = useCatalogStore()
+const household = useHouseholdStore()
 const errorText = useErrorText()
 
 const CATEGORIES: IngredientCategory[] = ['produce', 'bakery', 'chilled', 'frozen', 'dry', 'canned', 'spices', 'other']
 const ALLERGENS: Allergen[] = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']
 const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'gluten_free', 'lactose_free'] as const
 const PRICE_UNITS: PriceUnit[] = ['g', 'kg', 'ml', 'l', 'piece', 'can', 'pack', 'bunch']
-const NUTRIENTS = ['kcal', 'protein', 'fat', 'carbs', 'sugar', 'fiber', 'salt'] as const
+const NUTRIENTS = ['kcal', 'protein', 'fat', 'saturatedFat', 'carbs', 'sugar', 'fiber', 'salt'] as const
+const BASES = ['official', 'manufacturer', 'estimated'] as const
+const REFERENCE_BASES = ['researched', 'estimated'] as const
 
 const q = ref('')
 const category = ref<IngredientCategory | ''>('')
@@ -31,6 +36,9 @@ const prices = ref(new Map<string, Price>())
 const nutrition = ref(new Map<string, NutritionData>())
 const openId = ref('')
 const history = ref<Price[]>([])
+const data = ref<IngredientData | null>(null)
+/** Prices are entered and shown in the household's currency. */
+const currency = computed(() => household.household?.profile.currency || 'EUR')
 
 const list = computed(() => {
   const words = fold(q.value).split(/\s+/).filter(Boolean)
@@ -50,6 +58,7 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     await catalog.load(householdId, true)
+    if (household.household?.id !== householdId) await household.load(householdId)
     const [p, n] = await Promise.all([
       call(api.GET('/households/{householdId}/prices', { params: { path: { householdId } } })),
       call(api.GET('/households/{householdId}/nutrition', { params: { path: { householdId } } })),
@@ -74,8 +83,35 @@ async function run(fn: () => Promise<void>, done = ''): Promise<void> {
 }
 
 // ---- detail panel --------------------------------------------------------
-const priceForm = reactive({ euros: '', amount: '1', unit: 'piece' as PriceUnit, store: '', observedOn: new Date().toISOString().slice(0, 10) })
-const nutForm = reactive<{ values: Record<string, string>; source: string }>({ values: {}, source: '' })
+const priceForm = reactive({ price: '', amount: '1', unit: 'piece' as PriceUnit, store: '', observedOn: new Date().toISOString().slice(0, 10) })
+const refForm = reactive({
+  price: '', amount: '1', unit: 'piece' as PriceUnit, basis: 'researched' as ReferencePrice['basis'], source: '', region: '',
+})
+const nutForm = reactive<{ values: Record<string, string>; basis: NutritionData['basis']; source: string; sourceRef: string; asOf: string }>({
+  values: {}, basis: 'manufacturer', source: '', sourceRef: '', asOf: '',
+})
+/** Official and manufacturer values need a checkable reference (ADR 0018). */
+const nutNeedsRef = computed(() => nutForm.basis !== 'estimated')
+
+function defaultUnit(i: Ingredient): PriceUnit {
+  return i.dimension === 'mass' ? 'kg' : i.dimension === 'volume' ? 'l' : 'piece'
+}
+
+/** Loads nutrition, observations and the reference price of the open ingredient. */
+async function loadData(i: Ingredient): Promise<void> {
+  try {
+    data.value = await call(api.GET('/households/{householdId}/ingredients/{ingredientId}/data', {
+      params: { path: { householdId: session.current!.id, ingredientId: i.id } },
+    }))
+  } catch {
+    data.value = null
+  }
+  history.value = data.value?.history ?? []
+  const r = data.value?.reference
+  Object.assign(refForm, r
+    ? { price: editableMinor(r.priceMinor, r.currency), amount: r.amount, unit: r.unit, basis: r.basis, source: r.source, region: r.region }
+    : { price: '', amount: '1', unit: defaultUnit(i), basis: 'researched', source: '', region: '' })
+}
 
 async function toggle(i: Ingredient): Promise<void> {
   if (openId.value === i.id) {
@@ -83,40 +119,65 @@ async function toggle(i: Ingredient): Promise<void> {
     return
   }
   openId.value = i.id
-  priceForm.unit = i.dimension === 'mass' ? 'kg' : i.dimension === 'volume' ? 'l' : 'piece'
+  priceForm.unit = defaultUnit(i)
   priceForm.amount = '1'
-  priceForm.euros = ''
-  const n = nutrition.value.get(i.id)
-  nutForm.values = Object.fromEntries(NUTRIENTS.map((k) => [k, n?.household && n.per100g[k] != null ? String(n.per100g[k]) : '']))
-  nutForm.source = n?.household ? n.source : ''
+  priceForm.price = ''
+  fillNutrition(i)
   history.value = []
-  try {
-    history.value = (await call(api.GET('/households/{householdId}/ingredients/{ingredientId}/prices', {
-      params: { path: { householdId: session.current!.id, ingredientId: i.id } },
-    }))).items
-  } catch {
-    history.value = []
-  }
+  data.value = null
+  await loadData(i)
+}
+
+/** The form edits the household's own values only; instance values show as placeholders. */
+function fillNutrition(i: Ingredient): void {
+  const n = nutrition.value.get(i.id)
+  const own = n?.household ? n : undefined
+  nutForm.values = Object.fromEntries(NUTRIENTS.map((k) => [k, own && own.per100g[k] != null ? String(own.per100g[k]) : '']))
+  Object.assign(nutForm, { basis: own?.basis ?? 'manufacturer', source: own?.source ?? '', sourceRef: own?.sourceRef ?? '', asOf: own?.asOf ?? '' })
+}
+
+/** Reloads the list and the open panel after a change. */
+async function refresh(i: Ingredient): Promise<void> {
+  await load()
+  await loadData(i)
 }
 
 const addPrice = (i: Ingredient) =>
   run(async () => {
-    const cents = Math.round(Number(priceForm.euros.replace(',', '.')) * 100)
+    const minor = parseMinor(priceForm.price, currency.value)
     await call(api.POST('/households/{householdId}/ingredients/{ingredientId}/prices', {
       params: { path: { householdId: session.current!.id, ingredientId: i.id } },
-      body: { priceCents: Number.isFinite(cents) ? cents : -1, amount: priceForm.amount.replace(',', '.'), unit: priceForm.unit, store: priceForm.store || undefined, observedOn: priceForm.observedOn || undefined },
+      body: { priceMinor: Number.isFinite(minor) ? minor : -1, amount: priceForm.amount.replace(',', '.'), unit: priceForm.unit, store: priceForm.store || undefined, observedOn: priceForm.observedOn || undefined },
     }))
-    await load()
-    openId.value = ''
-    await toggle(i)
+    priceForm.price = ''
+    await refresh(i)
   }, t('catalog.priceSaved'))
+
+const saveReference = (i: Ingredient) =>
+  run(async () => {
+    const minor = parseMinor(refForm.price, currency.value)
+    await call(api.PUT('/households/{householdId}/ingredients/{ingredientId}/reference-price', {
+      params: { path: { householdId: session.current!.id, ingredientId: i.id } },
+      body: {
+        priceMinor: Number.isFinite(minor) ? minor : -1, amount: refForm.amount.replace(',', '.'), unit: refForm.unit,
+        basis: refForm.basis, source: refForm.source.trim(), region: refForm.region.trim() || undefined,
+      },
+    }))
+    await refresh(i)
+  }, t('catalog.referenceSaved'))
+
+const removeReference = (i: Ingredient) =>
+  run(async () => {
+    await call(api.DELETE('/households/{householdId}/ingredients/{ingredientId}/reference-price', {
+      params: { path: { householdId: session.current!.id, ingredientId: i.id } },
+    }))
+    await refresh(i)
+  })
 
 const removePrice = (i: Ingredient, p: Price) =>
   run(async () => {
     await call(api.DELETE('/households/{householdId}/prices/{priceId}', { params: { path: { householdId: session.current!.id, priceId: p.id } } }))
-    await load()
-    openId.value = ''
-    await toggle(i)
+    await refresh(i)
   })
 
 const saveNutrition = (i: Ingredient) =>
@@ -128,9 +189,12 @@ const saveNutrition = (i: Ingredient) =>
     }
     await call(api.PUT('/households/{householdId}/ingredients/{ingredientId}/nutrition', {
       params: { path: { householdId: session.current!.id, ingredientId: i.id } },
-      body: { per100g, source: nutForm.source },
+      body: {
+        per100g, basis: nutForm.basis, source: nutForm.source.trim(),
+        sourceRef: nutForm.sourceRef.trim() || undefined, asOf: nutForm.asOf.trim() || undefined,
+      },
     }))
-    await load()
+    await refresh(i)
   }, t('catalog.nutritionSaved'))
 
 const removeNutrition = (i: Ingredient) =>
@@ -138,7 +202,8 @@ const removeNutrition = (i: Ingredient) =>
     await call(api.DELETE('/households/{householdId}/ingredients/{ingredientId}/nutrition', {
       params: { path: { householdId: session.current!.id, ingredientId: i.id } },
     }))
-    await load()
+    await refresh(i)
+    fillNutrition(i)
   })
 
 // ---- own ingredients -----------------------------------------------------
@@ -190,8 +255,31 @@ const removeIngredient = (i: Ingredient) =>
     await load()
   })
 
-function priceText(p: Price): string {
-  return `${formatCents(p.priceCents, locale.value)} / ${formatAmount(p.amount, locale.value, p.unit)} ${t(`units.${p.unit}`)}`
+function priceText(p: Pick<Price, 'priceMinor' | 'currency' | 'amount' | 'unit'>): string {
+  return `${formatMinor(p.priceMinor, p.currency, locale.value)} / ${formatAmount(p.amount, locale.value, p.unit)} ${t(`units.${p.unit}`)}`
+}
+
+/** "via Claude" for AI apps and service accounts, "instance data" for the operator import. */
+function viaText(enteredVia: string): string {
+  if (!enteredVia) return ''
+  return enteredVia === 'operator' ? t('catalog.viaOperator') : t('catalog.via', { name: enteredVia })
+}
+
+/** Basis, source, reference, date and author of nutrition values in one line. */
+function nutritionMeta(n: NutritionData): string {
+  return [
+    n.household ? t('catalog.ownNutrition') : t('catalog.instanceNutrition'),
+    t(`catalog.basis.${n.basis}`),
+    n.source,
+    n.sourceRef,
+    n.asOf,
+    viaText(n.enteredVia),
+  ].filter(Boolean).join(' · ')
+}
+
+/** Source, region, date and author of the reference price. */
+function referenceMeta(r: ReferencePrice): string {
+  return [t(`catalog.refBasis.${r.basis}`), r.source, r.region, d(new Date(r.asOf), 'short'), viaText(r.enteredVia)].filter(Boolean).join(' · ')
 }
 
 function toggleIn<T>(list: T[], v: T): void {
@@ -479,17 +567,25 @@ function toggleIn<T>(list: T[], v: T): void {
           <div class="detail-stack">
             <div>
               <h3>{{ t('catalog.prices') }}</h3>
+              <p
+                v-if="data"
+                class="hint"
+                data-testid="price-status"
+              >
+                {{ t(`catalog.priceStatus.${data.priceStatus}`) }}
+              </p>
+              <h4>{{ t('catalog.observations') }}</h4>
               <form
                 class="price-form"
                 data-testid="price-form"
                 @submit.prevent="addPrice(i)"
               >
                 <input
-                  v-model="priceForm.euros"
+                  v-model="priceForm.price"
                   inputmode="decimal"
                   class="small-input"
-                  :aria-label="t('catalog.priceCents')"
-                  placeholder="€"
+                  :aria-label="t('catalog.price', { currency })"
+                  :placeholder="currency"
                 >
                 <span>{{ t('catalog.priceFor') }}</span>
                 <input
@@ -526,7 +622,7 @@ function toggleIn<T>(list: T[], v: T): void {
                 >
                 <button
                   type="submit"
-                  :disabled="!priceForm.euros"
+                  :disabled="!priceForm.price"
                 >
                   {{ t('catalog.addPrice') }}
                 </button>
@@ -542,7 +638,7 @@ function toggleIn<T>(list: T[], v: T): void {
                 >
                   <span class="list-main">
                     <span>{{ priceText(p) }}</span>
-                    <span class="list-sub">{{ d(new Date(p.observedOn), 'short') }}<template v-if="p.store"> · {{ p.store }}</template></span>
+                    <span class="list-sub">{{ [d(new Date(p.observedOn), 'short'), p.store, p.source, viaText(p.enteredVia)].filter(Boolean).join(' · ') }}</span>
                   </span>
                   <button
                     type="button"
@@ -554,6 +650,90 @@ function toggleIn<T>(list: T[], v: T): void {
                   </button>
                 </li>
               </ul>
+
+              <h4>{{ t('catalog.reference') }}</h4>
+              <p class="hint">
+                <template v-if="data?.reference">
+                  <strong>{{ priceText(data.reference) }}</strong> · {{ referenceMeta(data.reference) }}
+                </template>
+                <template v-else>
+                  {{ t('catalog.noReference') }}
+                </template>
+              </p>
+              <form
+                class="price-form"
+                data-testid="reference-form"
+                @submit.prevent="saveReference(i)"
+              >
+                <input
+                  v-model="refForm.price"
+                  inputmode="decimal"
+                  class="small-input"
+                  :aria-label="t('catalog.referencePrice', { currency })"
+                  :placeholder="currency"
+                >
+                <span>{{ t('catalog.priceFor') }}</span>
+                <input
+                  v-model="refForm.amount"
+                  inputmode="decimal"
+                  class="small-input"
+                  :aria-label="t('editor.amount')"
+                >
+                <select
+                  v-model="refForm.unit"
+                  class="compact"
+                  :aria-label="t('editor.unit')"
+                >
+                  <option
+                    v-for="u in PRICE_UNITS"
+                    :key="u"
+                    :value="u"
+                  >
+                    {{ t(`units.${u}`) }}
+                  </option>
+                </select>
+                <select
+                  v-model="refForm.basis"
+                  class="compact"
+                  :aria-label="t('catalog.basisLabel')"
+                >
+                  <option
+                    v-for="b in REFERENCE_BASES"
+                    :key="b"
+                    :value="b"
+                  >
+                    {{ t(`catalog.refBasis.${b}`) }}
+                  </option>
+                </select>
+                <input
+                  v-model="refForm.source"
+                  class="small-input wide"
+                  maxlength="80"
+                  :aria-label="t('catalog.referenceSource')"
+                  :placeholder="t('catalog.referenceSource')"
+                >
+                <input
+                  v-model="refForm.region"
+                  class="small-input wide"
+                  maxlength="60"
+                  :aria-label="t('catalog.region')"
+                  :placeholder="t('catalog.region')"
+                >
+                <button
+                  type="submit"
+                  :disabled="!refForm.price || !refForm.source.trim()"
+                >
+                  {{ t('catalog.saveReference') }}
+                </button>
+                <button
+                  v-if="data?.reference"
+                  type="button"
+                  class="ghost danger"
+                  @click="removeReference(i)"
+                >
+                  {{ t('catalog.removeReference') }}
+                </button>
+              </form>
             </div>
 
             <div>
@@ -561,8 +741,9 @@ function toggleIn<T>(list: T[], v: T): void {
               <p
                 v-if="nutrition.get(i.id)"
                 class="hint"
+                data-testid="nutrition-meta"
               >
-                {{ nutrition.get(i.id)!.household ? t('catalog.ownNutrition') : t('catalog.instanceNutrition', { source: nutrition.get(i.id)!.source }) }}
+                {{ nutritionMeta(nutrition.get(i.id)!) }}
               </p>
               <p
                 v-else
@@ -587,6 +768,21 @@ function toggleIn<T>(list: T[], v: T): void {
                   >
                 </label>
                 <label>
+                  <span>{{ t('catalog.basisLabel') }}</span>
+                  <select
+                    v-model="nutForm.basis"
+                    name="basis"
+                  >
+                    <option
+                      v-for="b in BASES"
+                      :key="b"
+                      :value="b"
+                    >
+                      {{ t(`catalog.basis.${b}`) }}
+                    </option>
+                  </select>
+                </label>
+                <label>
                   <span>{{ t('catalog.nutritionSource') }}</span>
                   <input
                     v-model="nutForm.source"
@@ -594,10 +790,27 @@ function toggleIn<T>(list: T[], v: T): void {
                     :placeholder="t('catalog.nutritionSourcePlaceholder')"
                   >
                 </label>
+                <label>
+                  <span>{{ nutNeedsRef ? t('catalog.sourceRefRequired') : t('catalog.sourceRef') }}</span>
+                  <input
+                    v-model="nutForm.sourceRef"
+                    name="sourceRef"
+                    maxlength="200"
+                    :placeholder="t('catalog.sourceRefPlaceholder')"
+                  >
+                </label>
+                <label>
+                  <span>{{ t('catalog.asOf') }}</span>
+                  <input
+                    v-model="nutForm.asOf"
+                    maxlength="10"
+                    placeholder="2026-12"
+                  >
+                </label>
                 <div class="actions">
                   <button
                     type="submit"
-                    :disabled="!nutForm.source.trim()"
+                    :disabled="!nutForm.source.trim() || (nutNeedsRef && !nutForm.sourceRef.trim())"
                   >
                     {{ t('catalog.editNutrition') }}
                   </button>

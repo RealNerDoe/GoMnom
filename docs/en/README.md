@@ -121,7 +121,7 @@ gomnom household delete --id <id> --name <exact name>
                                delete a household with all its data
 gomnom mcp --url <instance>    MCP server for agents (token in GOMNOM_MCP_TOKEN)
 gomnom seed --household <id>   add the vegetarian starter recipes
-gomnom nutrition import …       import nutrition data per 100 g (CSV) for built-ins
+gomnom nutrition import …       import nutrition data per 100 g (CSV, --basis official|manufacturer|estimated)
 gomnom healthcheck             probe /healthz (used by the container HEALTHCHECK)
 gomnom version
 ```
@@ -144,7 +144,12 @@ In Compose: `docker compose exec gomnom /gomnom <command>`.
 - Lines that do not match the catalog are kept as *unmapped* and listed for review; while a recipe has unmapped lines its diet suitability is `unknown`.
 - About 30 vegetarian starter recipes (CC0) can be added from the PWA (owners and admins) or with `gomnom seed --household <id>`.
 - Recipes can be imported from web pages with schema.org data (`POST /recipes/import-url`). The server fetches only public http(s) addresses on ports 80/443, checks every redirect and the resolved address of every connection, and limits pages to 2 MiB and 10 seconds. Imported recipes stay private to the household; the page is kept as source.
-- Prices are kept per household as unit prices with date and store (history included). Nutrition data per 100 g comes from the operator (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 file.csv`; data with license obligations is never bundled) or from the household itself, which wins. `GET /recipes/{id}/estimate` returns cost and nutrition per serving; a value that cannot be computed is `null` (unknown), never 0, and the lines responsible are listed. Estimates, not medical advice.
+- Prices are kept per household in its currency (owners and admins pick it under *General → Prices*, any ISO 4217 code; amounts are stored in the smallest unit, e.g. cents, and never converted). There are two kinds ([ADR 0018](adr/0018-catalog-data.md)):
+  - **Observations**: what the household paid, with date, store and source (history included). Up to 90 days they are *current*, up to 365 days *outdated* (still used, but marked); both limits can be changed per household.
+  - **Reference price**: one researched or estimated price per ingredient with source and region. It applies when no observation is usable and never enters the history.
+- Nutrition data per 100 g (including saturated fat) always carries a basis: *official* (a food composition database), *manufacturer* (package label) or *estimated*; official and manufacturer values need a checkable reference. It comes from the operator (`gomnom nutrition import --source "USDA FoodData Central" --as-of 2026-04 --basis official file.csv`; data with license obligations is never bundled) or from the household itself, which wins.
+- `GET /recipes/{id}/estimate` returns cost and nutrition per serving with the currency, the coverage ("prices for 9 of 10 ingredients", per nutrient) and the cost split into current, outdated and reference prices. A value that cannot be computed is `null` (unknown), never 0, and the lines responsible are listed. Estimates, not medical advice.
+- Every member may edit prices, reference prices and nutrition data; every change is in the activity log with old and new values, person and app.
 - `GET /recipes/export` and `POST /recipes/import` move recipes between households and instances (all or nothing, up to 200 per request).
 - **Sharing a recipe** ([ADR 0015](adr/0015-recipe-sharing.md)): owners and admins create a link to the current version on the recipe page (single use, valid 1, 7, 14 or 30 days, revocable, optionally without the source). Anyone signed in to the instance who opens it sees that one recipe and saves an independent copy in one of their households or declines; either ends the link at once. The copy has origin `shared` and shows "Shared by <household>". The household's own ingredients are matched by name or become unmapped lines; nothing else of the sharing household is visible, and it only sees whether a link was accepted or declined, not by whom. The token is in the URL fragment (`/share#gms_…`), so it never reaches server logs.
 
@@ -239,7 +244,7 @@ Owners and admins create **service accounts** under *Integrations* for the local
 curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service-accounts/me
 ```
 
-- A token acts only for its household and only within its scopes: `household:read`, `recipes:read`, `recipes:write`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`.
+- A token acts only for its household and only within its scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Writes with the three catalog scopes are limited to 500 per token and day.
 - Tokens can never act as a person: account, member, invitation and voting operations answer 403.
 - Requests with `Authorization: Bearer` ignore cookies and need no CSRF token.
 - *New token* replaces the token immediately; deleting the account revokes it. Creating, rotating and changing scopes need a recent sign-in.
@@ -301,21 +306,22 @@ docs/                documentation (en/de), ADRs
 
 ## Architecture decisions
 
-| ADR                                                       | Topic                                        |
-| --------------------------------------------------------- | -------------------------------------------- |
-| [0001](adr/0001-names-and-conventions.md)                 | Names and conventions                        |
-| [0002](adr/0002-sqlite-storage.md)                        | SQLite storage with writer and reader pools  |
-| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI with code generation      |
-| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk branch `canon` and releases            |
-| [0005](adr/0005-license-headers.md)                       | License, SPDX headers, content licenses      |
-| [0006](adr/0006-voting-rules.md)                          | Voting and selection rules                   |
-| [0007](adr/0007-delivery-phases.md)                       | Delivery in phases, image publishing         |
-| [0008](adr/0008-notification-channels.md)                 | Notification channels: Web Push and e-mail   |
-| [0009](adr/0009-authentication.md)                        | Authentication                               |
-| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade test against published releases only |
-| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Deleting recipes and exporting the household |
-| [0012](adr/0012-personal-ingredient-exclusions.md)        | Personal ingredient exclusions               |
-| [0013](adr/0013-remote-mcp-endpoint.md)                   | Remote MCP endpoint                          |
-| [0014](adr/0014-system-maintainer.md)                     | System maintainer on a separate port         |
-| [0015](adr/0015-recipe-sharing.md)                        | Sharing recipes by invitation                |
-| [0016](adr/0016-two-factor-authentication.md)             | Two-factor authentication                    |
+| ADR                                                       | Topic                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [0001](adr/0001-names-and-conventions.md)                 | Names and conventions                                                  |
+| [0002](adr/0002-sqlite-storage.md)                        | SQLite storage with writer and reader pools                            |
+| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI with code generation                                |
+| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk branch `canon` and releases                                      |
+| [0005](adr/0005-license-headers.md)                       | License, SPDX headers, content licenses                                |
+| [0006](adr/0006-voting-rules.md)                          | Voting and selection rules                                             |
+| [0007](adr/0007-delivery-phases.md)                       | Delivery in phases, image publishing                                   |
+| [0008](adr/0008-notification-channels.md)                 | Notification channels: Web Push and e-mail                             |
+| [0009](adr/0009-authentication.md)                        | Authentication                                                         |
+| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade test against published releases only                           |
+| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Deleting recipes and exporting the household                           |
+| [0012](adr/0012-personal-ingredient-exclusions.md)        | Personal ingredient exclusions                                         |
+| [0013](adr/0013-remote-mcp-endpoint.md)                   | Remote MCP endpoint                                                    |
+| [0014](adr/0014-system-maintainer.md)                     | System maintainer on a separate port                                   |
+| [0015](adr/0015-recipe-sharing.md)                        | Sharing recipes by invitation                                          |
+| [0016](adr/0016-two-factor-authentication.md)             | Two-factor authentication                                              |
+| [0018](adr/0018-catalog-data.md)                          | Nutrition provenance, reference prices, catalog maintenance by AI apps |

@@ -19,7 +19,7 @@ func toAPIProfile(p household.Profile) HouseholdProfile {
 		SlotTemplate:    make([]Slot, 0, len(p.SlotTemplate)),
 		Targets: Targets{
 			ActiveMinutesMax: p.Targets.ActiveMinutesMax, TotalMinutesMax: p.Targets.TotalMinutesMax,
-			CostPerServingMinCents: p.Targets.CostPerServingMinCents, CostPerServingMaxCents: p.Targets.CostPerServingMaxCents,
+			CostPerServingMinMinor: p.Targets.CostPerServingMinMinor, CostPerServingMaxMinor: p.Targets.CostPerServingMaxMinor,
 		},
 		Schedule: Schedule{
 			GenerationDeadline: Deadline(p.Schedule.GenerationDeadline),
@@ -46,6 +46,9 @@ func toAPIProfile(p household.Profile) HouseholdProfile {
 	if p.LeftoverCapDays > 0 {
 		out.LeftoverCapDays = &p.LeftoverCapDays
 	}
+	cur := p.CurrencyCode()
+	current, outdated := p.PriceCurrent(), p.PriceOutdated()
+	out.Currency, out.PriceCurrentDays, out.PriceOutdatedDays = &cur, &current, &outdated
 	return out
 }
 
@@ -54,7 +57,7 @@ func fromAPIProfile(p HouseholdProfile) household.Profile {
 		DefaultServings: p.DefaultServings,
 		Targets: household.Targets{
 			ActiveMinutesMax: p.Targets.ActiveMinutesMax, TotalMinutesMax: p.Targets.TotalMinutesMax,
-			CostPerServingMinCents: p.Targets.CostPerServingMinCents, CostPerServingMaxCents: p.Targets.CostPerServingMaxCents,
+			CostPerServingMinMinor: p.Targets.CostPerServingMinMinor, CostPerServingMaxMinor: p.Targets.CostPerServingMaxMinor,
 		},
 		Schedule: household.Schedule{
 			GenerationDeadline: household.Deadline(p.Schedule.GenerationDeadline),
@@ -79,6 +82,15 @@ func fromAPIProfile(p HouseholdProfile) household.Profile {
 	}
 	if p.LeftoverCapDays != nil {
 		out.LeftoverCapDays = *p.LeftoverCapDays
+	}
+	if p.Currency != nil {
+		out.Currency = *p.Currency
+	}
+	if p.PriceCurrentDays != nil {
+		out.PriceCurrentDays = *p.PriceCurrentDays
+	}
+	if p.PriceOutdatedDays != nil {
+		out.PriceOutdatedDays = *p.PriceOutdatedDays
 	}
 	return out
 }

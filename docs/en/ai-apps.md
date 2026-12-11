@@ -4,6 +4,7 @@ GoMnom has an MCP endpoint. Through it, an AI app such as ChatGPT, Claude or Cla
 
 - **Propose and add recipes**: the app searches your collection, suggests new dishes and adds them with ingredients from the catalog. New recipes can be proposed from the next vote on; a running vote does not change.
 - **Read recipes and the ingredient catalog**, e.g. to avoid duplicates.
+- **Maintain nutrition data and prices**: find ingredients without values, add nutrition data with its basis and source, record purchases from a receipt or set researched reference prices.
 - **Work on AI jobs** (owners and admins only): recipe proposals for the vote, a better order for the meal plan, mapping free-text ingredient lines to the catalog.
 
 The app acts **on your behalf**, in **one** household and only with the permissions you confirm when connecting, never beyond what your role allows. It can never vote, manage members or change your account. GoMnom checks everything it delivers: ingredients, allergens, dietary rules, appliances.
@@ -76,19 +77,24 @@ For better results with Claude Code, use the skill [`skills/meal-planning/SKILL.
 
 ## Tools
 
-| Tool                 | Permission      | What it does                                                      |
-| -------------------- | --------------- | ----------------------------------------------------------------- |
-| `search_recipes`     | `recipes:read`  | Search the household's recipes by text and tag                    |
-| `get_recipe`         | `recipes:read`  | One recipe with ingredients, steps, allergens and diets           |
-| `search_ingredients` | `recipes:read`  | Find ingredients in the catalog (German, English, synonyms)       |
-| `add_recipe`         | `recipes:write` | Add a new recipe; every line needs an ingredient from the catalog |
-| `claim_job`          | `jobs:claim`    | Take the oldest waiting AI job                                    |
-| `get_result_schema`  | `jobs:claim`    | The schema for a job's result                                     |
-| `heartbeat_job`      | `jobs:claim`    | Extend the time to work on a job                                  |
-| `complete_job`       | `jobs:complete` | Deliver the result; GoMnom checks it and reports errors to fix    |
-| `fail_job`           | `jobs:complete` | Give a job back with a reason                                     |
+| Tool                       | Permission        | What it does                                                            |
+| -------------------------- | ----------------- | ----------------------------------------------------------------------- |
+| `search_recipes`           | `recipes:read`    | Search the household's recipes by text and tag                          |
+| `get_recipe`               | `recipes:read`    | One recipe with ingredients, steps, allergens and diets                 |
+| `search_ingredients`       | `recipes:read`    | Find ingredients in the catalog (German, English, synonyms)             |
+| `add_recipe`               | `recipes:write`   | Add a new recipe; every line needs an ingredient from the catalog       |
+| `list_ingredients`         | `recipes:read`    | Ingredients with nutrition data and prices, filtered by what is missing |
+| `get_ingredient_data`      | `recipes:read`    | Nutrition data, observations and reference price of one ingredient      |
+| `set_ingredient_nutrition` | `nutrition:write` | Set the household's nutrition data per 100 g with basis and source      |
+| `add_price_observation`    | `prices:write`    | Record a real purchase, e.g. from a receipt                             |
+| `set_reference_price`      | `prices:estimate` | Set a researched or estimated reference price                           |
+| `claim_job`                | `jobs:claim`      | Take the oldest waiting AI job                                          |
+| `get_result_schema`        | `jobs:claim`      | The schema for a job's result                                           |
+| `heartbeat_job`            | `jobs:claim`      | Extend the time to work on a job                                        |
+| `complete_job`             | `jobs:complete`   | Deliver the result; GoMnom checks it and reports errors to fix          |
+| `fail_job`                 | `jobs:complete`   | Give a job back with a reason                                           |
 
-An app only sees the tools it has permissions for.
+An app only sees the tools it has permissions for. The catalog tools write at most 500 changes per connection and day; every change is in the activity log with the app's name. Details: [ADR 0018](adr/0018-catalog-data.md).
 
 ## Disconnect
 

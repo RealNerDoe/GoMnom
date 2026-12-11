@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"github.com/RealNerDoe/GoMnom/internal/estimate"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,11 +36,15 @@ func toAPIShoppingItem(it storage.ShoppingItem) (ShoppingItem, error) {
 	set("toBuy", c.ToBuy)
 	set("buy", c.Buy)
 	set("checkedBy", it.CheckedBy)
-	if c.CostCents != nil {
-		m["costCents"] = *c.CostCents
+	if c.CostMinor != nil {
+		m["costMinor"] = *c.CostMinor
 	}
-	if c.PriceBasis != nil {
-		m["priceBasis"] = c.PriceBasis
+	if pb := c.PriceBasis; pb != nil {
+		kind := pb.Kind
+		if kind == "" {
+			kind = estimate.PriceCurrent // computed before ADR 0018
+		}
+		m["priceBasis"] = map[string]any{"minor": pb.Minor, "amount": pb.Amount, "unit": pb.Unit, "observedOn": pb.ObservedOn, "kind": kind}
 	}
 	if it.CheckedAt != nil {
 		m["checkedAt"] = *it.CheckedAt
@@ -63,8 +68,8 @@ func toAPIShoppingList(v service.ShoppingView) (ShoppingList, error) {
 		}
 		items = append(items, a)
 	}
-	return ShoppingList{Week: v.List.Week, Version: v.List.Version, PlanVersion: v.List.PlanVersion, TotalCents: v.Summary.TotalCents,
-		KnownCents: v.Summary.KnownCents, Unpriced: v.Summary.Unpriced, Items: items}, nil
+	return ShoppingList{Week: v.List.Week, Version: v.List.Version, PlanVersion: v.List.PlanVersion, Currency: v.Currency,
+		TotalMinor: v.Summary.TotalMinor, KnownMinor: v.Summary.KnownMinor, Unpriced: v.Summary.Unpriced, Items: items}, nil
 }
 
 func (s *apiServer) GetShoppingList(ctx context.Context, req GetShoppingListRequestObject) (GetShoppingListResponseObject, error) {

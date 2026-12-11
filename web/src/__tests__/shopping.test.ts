@@ -25,7 +25,7 @@ describe('shopping store', () => {
     localStorage.clear()
     online = true
     sentOps = []
-    server = { week: '2026-W51', version: 3, planVersion: 1, knownCents: 0, unpriced: 0, items: [item('milk'), item('bread', { manual: true, amount: '1', version: 2 })] }
+    server = { week: '2026-W51', version: 3, planVersion: 1, currency: 'EUR', knownMinor: 0, unpriced: 0, items: [item('milk'), item('bread', { manual: true, amount: '1', version: 2 })] }
     vi.stubGlobal('fetch', vi.fn(async (r: Request) => {
       if (!online) throw new TypeError('offline')
       if (r.url.endsWith('/ops')) {

@@ -170,20 +170,20 @@ func TestCost(t *testing.T) {
 		line("red_lentils", "250", quantity.Gram), line("coconut_milk", "1", quantity.Can), line("onion", "2", quantity.Piece),
 	}}}}
 	prices := map[string]estimate.Price{
-		"red_lentils":  {Cents: 199, Amount: r("500"), Unit: quantity.Gram},   // bought: 1 pack of 500 g → 199
-		"coconut_milk": {Cents: 129, Amount: r("1"), Unit: quantity.Can},      // 1 can → 129
-		"onion":        {Cents: 149, Amount: r("1"), Unit: quantity.Kilogram}, // 2 × 110 g → 32.78
+		"red_lentils":  {Minor: 199, Amount: r("500"), Unit: quantity.Gram},   // bought: 1 pack of 500 g → 199
+		"coconut_milk": {Minor: 129, Amount: r("1"), Unit: quantity.Can},      // 1 can → 129
+		"onion":        {Minor: 149, Amount: r("1"), Unit: quantity.Kilogram}, // 2 × 110 g → 32.78
 	}
 	l := Build(cooks, lookup(t), nil, prices)
-	if c := find(t, l, "red_lentils:g").CostCents; c == nil || *c != 199 {
+	if c := find(t, l, "red_lentils:g").CostMinor; c == nil || *c != 199 {
 		t.Fatalf("lentils cost: %v", c)
 	}
-	if l.TotalCents == nil || *l.TotalCents != 199+129+33 {
-		t.Fatalf("total: %v (known %d)", l.TotalCents, l.KnownCents)
+	if l.TotalMinor == nil || *l.TotalMinor != 199+129+33 {
+		t.Fatalf("total: %v (known %d)", l.TotalMinor, l.KnownMinor)
 	}
 	delete(prices, "onion")
 	l = Build(cooks, lookup(t), nil, prices)
-	if l.TotalCents != nil || l.Unpriced != 1 || l.KnownCents != 328 {
+	if l.TotalMinor != nil || l.Unpriced != 1 || l.KnownMinor != 328 {
 		t.Fatalf("unknown price must not count as 0: %+v", l)
 	}
 	text := Text(l, func(s string) string { return "## " + s }, func(a *big.Rat, u quantity.Unit) string { return a.RatString() + " " + string(u) })

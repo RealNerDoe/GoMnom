@@ -226,7 +226,7 @@ func TestMCPOAuthFlowActsAsThePerson(t *testing.T) {
 		t.Fatalf("consent without sign-in: %d", rr.Code)
 	}
 	cr := decodeJSON[OAuthConsentRequest](t, benC.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil))
-	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 2 {
+	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 5 {
 		t.Fatalf("consent request: %+v", cr)
 	}
 	if rr := benC.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": h.ID, "scopes": []string{"jobs:claim"}}, nil); rr.Code != 403 {
@@ -513,5 +513,58 @@ func TestMCPAppsEndWithTheAccount(t *testing.T) {
 		if code := ping(tok.AccessToken); code != 401 {
 			t.Fatalf("%s: token still works (%d)", name, code)
 		}
+	}
+}
+
+// ADR 0018: an AI app fills gaps in nutrition values and reference prices
+// through MCP, limited to the scopes the person granted.
+func TestMCPCatalogTools(t *testing.T) {
+	e := newMCPEnv(t)
+	_, h := e.owner("anna@example.org")
+	anna := e.signedIn("anna@example.org")
+	tok, _ := connect(t, e, anna, h.ID, []string{"recipes:read", "nutrition:write", "prices:estimate"})
+	mcp := e.bearer(tok.AccessToken)
+	call := func(name string, args map[string]any) (string, bool) {
+		t.Helper()
+		return toolText(t, rpc(mcp, "tools/call", map[string]any{"name": name, "arguments": args}))
+	}
+
+	list := rpc(mcp, "tools/list", nil).Body.String()
+	for _, want := range []string{"list_ingredients", "get_ingredient_data", "set_ingredient_nutrition", "set_reference_price"} {
+		if !strings.Contains(list, `"`+want+`"`) {
+			t.Errorf("tools/list misses %s", want)
+		}
+	}
+	if strings.Contains(list, `"add_price_observation"`) {
+		t.Error("add_price_observation listed without prices:write")
+	}
+	if text, isErr := call("list_ingredients", map[string]any{"missing": "nutrition", "limit": 3}); isErr || !strings.Contains(text, `"nextCursor"`) {
+		t.Fatalf("list_ingredients: %s", text)
+	}
+	// Two calls: the second changes only the given nutrient.
+	if text, isErr := call("set_ingredient_nutrition", map[string]any{"ingredientId": "onion", "per100g": map[string]any{"kcal": 40, "fat": 0.1},
+		"basis": "estimated", "source": "KI-Schätzung"}); isErr {
+		t.Fatalf("set nutrition: %s", text)
+	}
+	if text, isErr := call("set_ingredient_nutrition", map[string]any{"ingredientId": "onion", "per100g": map[string]any{"protein": 1.1},
+		"basis": "official", "source": "USDA FoodData Central"}); !isErr || !strings.Contains(text, "sourceRef") {
+		t.Fatalf("official without reference: %s", text)
+	}
+	if _, isErr := call("set_ingredient_nutrition", map[string]any{"ingredientId": "onion", "per100g": map[string]any{"protein": 1.1},
+		"basis": "estimated", "source": "KI-Schätzung"}); isErr {
+		t.Fatal("second nutrition call failed")
+	}
+	if text, isErr := call("set_reference_price", map[string]any{"ingredientId": "onion", "priceMinor": 149, "amount": "1", "unit": "kg",
+		"basis": "researched", "source": "shop website", "region": "Hamburg"}); isErr {
+		t.Fatalf("reference: %s", text)
+	}
+	if text, isErr := call("add_price_observation", map[string]any{"ingredientId": "onion", "priceMinor": 1, "amount": "1", "unit": "kg"}); !isErr {
+		t.Fatalf("observation without prices:write: %s", text)
+	}
+	text, _ := call("get_ingredient_data", map[string]any{"ingredientId": "onion"})
+	var d IngredientData
+	if json.Unmarshal([]byte(text), &d) != nil || d.Nutrition == nil || d.Nutrition.Per100g.Kcal == nil || d.Nutrition.Per100g.Protein == nil ||
+		d.Nutrition.EnteredVia != "Test App" || d.Reference == nil || d.PriceStatus != "reference" {
+		t.Fatalf("data: %s", text)
 	}
 }
