@@ -18,9 +18,15 @@ import (
 // publishedWeek runs the vote of 2026-W51 through the API to a plan.
 func publishedWeek(t *testing.T) (*env, string, *client, *client) {
 	t.Helper()
+	return publishedWeekIn(t, newEnvAt)
+}
+
+// publishedWeekIn is publishedWeek in an environment made by mk.
+func publishedWeekIn(t *testing.T, mk func(*testing.T, func() time.Time) *env) (*env, string, *client, *client) {
+	t.Helper()
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	clock := &testClock{t: time.Date(2026, 12, 6, 10, 0, 0, 0, berlin)}
-	e := newEnvAt(t, clock.now)
+	e := mk(t, clock.now)
 	_, h := e.owner("anna@example.org")
 	e.join(h.ID, "ben@example.org", household.RoleMember)
 	if _, err := e.svc.SeedRecipesAsOperator(context.Background(), h.ID); err != nil {

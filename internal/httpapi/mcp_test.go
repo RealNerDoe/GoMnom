@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,11 +23,14 @@ import (
 
 // newMCPEnv is an instance at http://localhost with the remote MCP
 // endpoint on.
-func newMCPEnv(t *testing.T) *env {
+func newMCPEnv(t *testing.T) *env { return newMCPEnvAt(t, nil) }
+
+// newMCPEnvAt is newMCPEnv with now as the service clock (nil: real time).
+func newMCPEnvAt(t *testing.T, now func() time.Time) *env {
 	t.Helper()
 	db := testDB(t, true)
 	hasher := auth.NewHasher(auth.Argon2Params{MemoryKiB: 64, Iterations: 1, Parallelism: 1, SaltLen: 16, KeyLen: 32}, 4)
-	svc := service.New(db, hasher, service.DefaultOptions, nil, nil)
+	svc := service.New(db, hasher, service.DefaultOptions, now, nil)
 	if err := svc.SyncCatalog(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +105,13 @@ func connect(t *testing.T, e *env, person *client, householdID string, scopes []
 // the person grants granted.
 func connectGranting(t *testing.T, e *env, person *client, householdID string, requested, granted []string) (tokenAnswer, string) {
 	t.Helper()
+	return connectInspecting(t, e, person, householdID, requested, granted, nil)
+}
+
+// connectInspecting is connectGranting; inspect sees the consent request
+// before the person approves it.
+func connectInspecting(t *testing.T, e *env, person *client, householdID string, requested, granted []string, inspect func(requestID string)) (tokenAnswer, string) {
+	t.Helper()
 	scopes := requested
 	app := e.client()
 	rr := app.do("POST", "/oauth/register", map[string]any{"client_name": "Test App", "redirect_uris": []string{"http://127.0.0.1:33418/callback"},
@@ -121,6 +132,9 @@ func connectGranting(t *testing.T, e *env, person *client, householdID string, r
 		t.Fatalf("authorize: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	reqID := loc.Query().Get("request")
+	if inspect != nil {
+		inspect(reqID)
+	}
 	rr = person.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": householdID, "scopes": granted}, nil)
 	var ok OAuthRedirect
 	if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &ok) != nil {
@@ -234,7 +248,7 @@ func TestMCPOAuthFlowActsAsThePerson(t *testing.T) {
 		t.Fatalf("consent without sign-in: %d", rr.Code)
 	}
 	cr := decodeJSON[OAuthConsentRequest](t, benC.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil))
-	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 5 {
+	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 7 { // all but the two job scopes
 		t.Fatalf("consent request: %+v", cr)
 	}
 	if rr := benC.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": h.ID, "scopes": []string{"jobs:claim"}}, nil); rr.Code != 403 {
@@ -590,5 +604,71 @@ func TestMCPGrantMoreThanRequested(t *testing.T) {
 	}
 	if list := rpc(e.bearer(tok.AccessToken), "tools/list", nil).Body.String(); !strings.Contains(list, `"set_ingredient_nutrition"`) {
 		t.Fatal("tools/list misses set_ingredient_nutrition")
+	}
+}
+
+// An app set up before newer scopes existed (ChatGPT at rc5) keeps asking
+// for its old list. The consent page still offers every scope the role
+// allows, the person grants them, and tools/list, the new tools and token
+// refresh all follow, for an owner and for a member.
+func TestMCPExistingAppGetsNewScopes(t *testing.T) {
+	e, hh, anna, ben := publishedWeekIn(t, newMCPEnvAt)
+	old := []string{"recipes:read", "recipes:write", "jobs:claim", "jobs:complete"}
+	added := []string{"calendar:read", "shopping:read", "nutrition:write", "prices:write", "prices:estimate"}
+	for _, tc := range []struct {
+		name    string
+		person  *client
+		granted []string
+		tools   int
+	}{
+		{"owner", anna, append(slices.Clone(old), added...), 16},
+		{"member", ben, append([]string{"recipes:read", "recipes:write"}, added...), 11},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tok, clientID := connectInspecting(t, e, tc.person, hh, old, tc.granted, func(reqID string) {
+				var req OAuthConsentRequest
+				rr := tc.person.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil)
+				if rr.Code != 200 || json.Unmarshal(rr.Body.Bytes(), &req) != nil {
+					t.Fatalf("consent request: %d %s", rr.Code, rr.Body)
+				}
+				offered := req.Households[0].Scopes
+				for _, sc := range added {
+					if !slices.Contains(offered, Scope(sc)) {
+						t.Errorf("consent page does not offer %s: %v", sc, offered)
+					}
+				}
+			})
+			want := slices.Clone(tc.granted)
+			slices.Sort(want)
+			if tok.Scope != strings.Join(want, " ") {
+				t.Fatalf("granted scope: %q", tok.Scope)
+			}
+			mcp := e.bearer(tok.AccessToken)
+			var list struct {
+				Result struct {
+					Tools []struct {
+						Name string `json:"name"`
+					} `json:"tools"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal(rpc(mcp, "tools/list", nil).Body.Bytes(), &list); err != nil || len(list.Result.Tools) != tc.tools {
+				t.Fatalf("tools/list: %d tools, want %d (%v)", len(list.Result.Tools), tc.tools, err)
+			}
+			if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_mealplan", "arguments": map[string]any{"week": "2026-W51"}})); isErr || !strings.Contains(text, `"cookings"`) {
+				t.Fatalf("get_mealplan: %s", text)
+			}
+			if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_shopping_list", "arguments": map[string]any{"date": "2026-12-16"}})); isErr || !strings.Contains(text, `"ingredientId"`) {
+				t.Fatalf("get_shopping_list: %s", text)
+			}
+			if text, _ := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_mealplan", "arguments": map[string]any{"week": "2027-W10"}})); !strings.Contains(text, "No meal plan for 2027-W10") {
+				t.Fatalf("week without plan: %s", text)
+			}
+			// A refreshed token keeps the granted scopes.
+			fresh := decodeToken(t, form(e.client(), "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID},
+				"refresh_token": {tok.RefreshToken}}))
+			if fresh.Scope != tok.Scope || fresh.AccessToken == "" {
+				t.Fatalf("refresh: %+v", fresh)
+			}
+		})
 	}
 }
