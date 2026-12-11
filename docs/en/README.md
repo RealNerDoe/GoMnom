@@ -175,6 +175,7 @@ In Compose: `docker compose exec gomnom /gomnom <command>`.
 - **Check the pantry** before shopping: once a plan is published, the overview points to it and the shopping list offers it at the top. Each ingredient of the week shows its need; *Enough* sets the stock to at least that need, *None* to zero, or enter the exact amount at home. Answers are stored in the pantry, so the list (and later weeks) shrink right away; online only.
 - The pantry holds stock per ingredient and unit with an optional minimum; below the minimum an item appears under *restock*. *Cooked* in cooking mode deducts the dish's ingredients once per cooking (never below zero, logged). *Copy as text* exports the list for a messenger.
 - Service accounts with `shopping:read` can read the list, e.g. for a kitchen display.
+- **Where to buy** ([ADR 0019](adr/0019-store-per-item.md)): every item can carry a store and a product note for that week, usually set by an AI app after researching prices (`assign_stores`, scope `shopping:write`). The list and the copied text are then grouped by store; checked items keep theirs. Nothing is kept beyond the week.
 
 ## Ratings and recommendations
 
@@ -244,7 +245,7 @@ Owners and admins create **service accounts** under *Integrations* for the local
 curl -H "Authorization: Bearer gmn_…" https://meals.example.org/api/v1/service-accounts/me
 ```
 
-- A token acts only for its household and only within its scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`. Writes with the three catalog scopes are limited to 500 per token and day.
+- A token acts only for its household and only within its scopes: `household:read`, `recipes:read`, `recipes:write`, `nutrition:write`, `prices:write`, `prices:estimate`, `jobs:claim`, `jobs:complete`, `calendar:read`, `shopping:read`, `shopping:write`. Writes with the three catalog scopes are limited to 500 per token and day.
 - Tokens can never act as a person: account, member, invitation and voting operations answer 403.
 - Requests with `Authorization: Bearer` ignore cookies and need no CSRF token.
 - *Edit* changes name and scopes in place; the token stays the same, and removed scopes stop working at once. *New token* replaces the token immediately; deleting the account revokes it. Creating, rotating and changing scopes need a recent sign-in.

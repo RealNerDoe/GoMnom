@@ -483,7 +483,8 @@
     "jobs:claim": "Agent: Rezept-Aufträge übernehmen",
     "jobs:complete": "Agent: Ergebnisse liefern",
     "calendar:read": "Wochenplan-Kalender lesen",
-    "shopping:read": "Einkaufsliste lesen"
+    "shopping:read": "Einkaufsliste lesen",
+    "shopping:write": "Einkaufsliste bearbeiten (Markt pro Posten)"
   },
   "update": {
     "available": "Eine neue Version von GoMnom ist verfügbar.",
@@ -987,7 +988,13 @@
       "invalid": "{name}: {error}",
       "keepMine": "Meine übernehmen",
       "ok": "OK"
-    }
+    },
+    "noStore": "Ohne Markt",
+    "store": "Markt",
+    "note": "Notiz",
+    "storePrompt": "Wo kaufst du „{name}“? Leer lassen entfernt den Markt.",
+    "notePrompt": "Notiz zu „{name}“",
+    "save": "Speichern"
   },
   "pantry": {
     "title": "Vorrat",
@@ -1411,7 +1418,8 @@
       "jobs:complete": "Ergebnisse zu KI-Aufträgen liefern",
       "household:read": "Haushaltseinstellungen lesen",
       "calendar:read": "Den Wochenplan lesen",
-      "shopping:read": "Einkaufsliste lesen"
+      "shopping:read": "Einkaufsliste lesen",
+      "shopping:write": "Bei der Einkaufsliste eintragen, wo es was zu kaufen gibt"
     },
     "extra": "Weitere Rechte",
     "extraHint": "{name} hat nicht danach gefragt, etwa weil sie bei der Einrichtung noch nicht existierten. Nur ankreuzen, wenn die App sie bekommen soll."

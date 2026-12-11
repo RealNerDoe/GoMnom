@@ -483,7 +483,8 @@
     "jobs:claim": "Agent: take recipe jobs",
     "jobs:complete": "Agent: deliver results",
     "calendar:read": "Read the meal plan calendar",
-    "shopping:read": "Read the shopping list"
+    "shopping:read": "Read the shopping list",
+    "shopping:write": "Edit the shopping list (store per item)"
   },
   "update": {
     "available": "A new version of GoMnom is available.",
@@ -987,7 +988,13 @@
       "invalid": "{name}: {error}",
       "keepMine": "Use mine",
       "ok": "OK"
-    }
+    },
+    "noStore": "No store",
+    "store": "Store",
+    "note": "Note",
+    "storePrompt": "Where do you buy “{name}”? Leave empty to remove the store.",
+    "notePrompt": "Note on “{name}”",
+    "save": "Save"
   },
   "pantry": {
     "title": "Pantry",
@@ -1411,7 +1418,8 @@
       "jobs:complete": "Deliver results for AI jobs",
       "household:read": "Read household settings",
       "calendar:read": "Read the meal plan",
-      "shopping:read": "Read the shopping list"
+      "shopping:read": "Read the shopping list",
+      "shopping:write": "Note on the shopping list where to buy each item"
     },
     "extra": "More permissions",
     "extraHint": "{name} did not ask for these, for example because they did not exist when it was set up. Only check them if the app should get them."

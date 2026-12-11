@@ -155,7 +155,7 @@ Tools, shown only when the token has the scope:
 
 - jobs: `claim_job`, `get_result_schema`, `heartbeat_job`, `complete_job`, `fail_job` (`jobs:claim`, `jobs:complete`);
 - recipes: `search_recipes`, `get_recipe`, `search_ingredients` (`recipes:read`) and `add_recipe` (`recipes:write`);
-- plan: `get_mealplan` (`calendar:read`) and `get_shopping_list` (`shopping:read`), by `week` (2026-W51) or `date`;
+- plan: `get_mealplan` (`calendar:read`) and `get_shopping_list` (`shopping:read`), by `week` (2026-W51) or `date`; `assign_stores` (`shopping:write`) notes per list item where to buy it;
 - catalog: `list_ingredients`, `get_ingredient_data` (`recipes:read`), `set_ingredient_nutrition` (`nutrition:write`), `add_price_observation` (`prices:write`) and `set_reference_price` (`prices:estimate`).
 
 To add a recipe outside a job: search first so you do not add a duplicate, look up every ingredient with `search_ingredients` and use its `id`, and keep the household's diets, allergens and appliances. The recipe joins the collection and can be proposed from the next weekly vote on.
@@ -163,6 +163,6 @@ To add a recipe outside a job: search first so you do not add a duplicate, look 
 To fill gaps in the catalog: find them with `list_ingredients` (`missing=nutrition`, `price`, `observation` or `reference`), then work one ingredient at a time.
 
 - Nutrition: say what the values are based on. `official` needs a database reference (e.g. an FDC ID), `manufacturer` the product, `estimated` is for anything else. Never invent a reference; when in doubt, use `estimated`. Unknown nutrients stay out, never 0.
-- Prices for the coming week: start from `get_shopping_list` (what is actually bought, pantry deducted). `add_price_observation` only for what the household really paid (receipt, order). Researched shop prices or guesses go to `set_reference_price` with `researched` or `estimated`, the source and the region. Amounts are in the smallest unit of the household's currency.
+- Prices for the coming week: start from `get_shopping_list` (what is actually bought, pantry deducted). Write where each item is cheapest with `assign_stores` (store, and product, package and price as the note); call it again when the research changes, checked items are already bought and stay. `add_price_observation` only for what the household really paid (receipt, order). Researched shop prices or guesses go to `set_reference_price` with `researched` or `estimated`, the source and the region. Amounts are in the smallest unit of the household's currency.
 
 Without HTTPS, run the MCP server locally on stdio: `docker run -i --rm -e GOMNOM_MCP_TOKEN nerdoe/gomnom mcp --url https://meals.example.org` with the token in `GOMNOM_MCP_TOKEN`. Setup for ChatGPT, Claude and Claude Code: `docs/en/ai-apps.md`.

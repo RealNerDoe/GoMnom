@@ -171,6 +171,17 @@ var (
 				"(currency and whether the price is current, outdated or a reference price). Manual items and checked state " +
 				"included. Week or date as for get_mealplan. Use it to research prices for what is actually bought.",
 			InputSchema: object(map[string]any{"week": str, "date": str})},
+		{Name: "assign_stores", Title: "Set where to buy list items", scope: "shopping:write", Annotations: additive,
+			Description: "Write the result of your price research into a week's shopping list: per item (ids from " +
+				"get_shopping_list) the store to buy it at (e.g. ALDI Nord Lurup) and a short product note (e.g. product, " +
+				"package and price). The list then shows the items grouped by store. Call it again at any time with newer " +
+				"results; it overwrites. Checked items are already bought: they are skipped and listed as such. An empty " +
+				"store clears it. Week or date as for get_mealplan.",
+			InputSchema: object(map[string]any{"week": str, "date": str,
+				"items": map[string]any{"type": "array", "minItems": 1, "maxItems": 500, "items": object(map[string]any{
+					"itemId":      str,
+					"store":       map[string]any{"type": "string", "maxLength": 40},
+					"productNote": map[string]any{"type": "string", "maxLength": 120}}, "itemId", "store")}}, "items")},
 		{Name: "add_recipe", Title: "Add a recipe", scope: "recipes:write", Annotations: additive,
 			Description: "Add a new recipe to the household's collection. It is marked as added by an agent and can be " +
 				"proposed from the next weekly vote on; a running vote does not change. GoMnom validates it and derives " +
@@ -370,8 +381,15 @@ type args struct {
 	ObservedOn   string             `json:"observedOn"`
 	Region       string             `json:"region"`
 	// Plans and shopping lists.
-	Week string `json:"week"`
-	Date string `json:"date"`
+	Week  string           `json:"week"`
+	Date  string           `json:"date"`
+	Items []storeAssignArg `json:"items"`
+}
+
+type storeAssignArg struct {
+	ItemID      string `json:"itemId"`
+	Store       string `json:"store"`
+	ProductNote string `json:"productNote,omitempty"`
 }
 
 func (a args) limit() int {
@@ -425,7 +443,7 @@ func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (st
 		return s.searchIngredients(ctx, a)
 	case "add_recipe":
 		return s.addRecipe(ctx, a)
-	case "get_mealplan", "get_shopping_list":
+	case "get_mealplan", "get_shopping_list", "assign_stores":
 		return s.planTool(ctx, name, a)
 	case "list_ingredients", "get_ingredient_data", "set_ingredient_nutrition", "add_price_observation", "set_reference_price":
 		return s.catalogTool(ctx, name, a)

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.26.0
+  version: 0.27.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -2744,6 +2744,36 @@ paths:
                 $ref: "#/components/schemas/ShoppingItem"
         default:
           $ref: "#/components/responses/Problem"
+  /households/{householdId}/shopping/{week}/stores:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+    post:
+      operationId: assignShoppingStores
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [shopping]
+      summary: Set where to buy items of the list (ADR 0019).
+      description: |
+        Bearer scope: `shopping:write`. Overwrites store and product note of
+        the given items; may be called again at any time. Checked items are
+        already bought and stay unchanged (listed as skipped).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreAssignments"
+      responses:
+        "200":
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreAssignmentResult"
+        default:
+          $ref: "#/components/responses/Problem"
   /households/{householdId}/shopping/{week}/ops:
     parameters:
       - $ref: "#/components/parameters/HouseholdId"
@@ -4546,7 +4576,7 @@ components:
             $ref: "#/components/schemas/ConnectedApp"
     Scope:
       type: string
-      enum: ["household:read", "recipes:read", "recipes:write", "nutrition:write", "prices:write", "prices:estimate", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read"]
+      enum: ["household:read", "recipes:read", "recipes:write", "nutrition:write", "prices:write", "prices:estimate", "jobs:claim", "jobs:complete", "calendar:read", "shopping:read", "shopping:write"]
     ServiceAccount:
       type: object
       required: [id, name, scopes, createdAt]
@@ -6717,6 +6747,12 @@ components:
         checkedAt:
           type: string
           format: date-time
+        store:
+          type: string
+          description: Where to buy it this week (ADR 0019); empty when not set.
+        productNote:
+          type: string
+          description: E.g. the product and price found by the AI app; empty when not set.
         conflict:
           type: boolean
           description: Checked, but the plan now needs more than when it was checked.
@@ -6783,6 +6819,55 @@ components:
         amount:
           type: string
           maxLength: 60
+        store:
+          type: string
+          maxLength: 40
+          description: Where to buy it; empty clears.
+        productNote:
+          type: string
+          maxLength: 120
+    StoreAssignments:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [itemId, store]
+            properties:
+              itemId:
+                type: string
+                maxLength: 64
+              store:
+                type: string
+                maxLength: 40
+                description: Empty clears.
+              productNote:
+                type: string
+                maxLength: 120
+    StoreAssignmentResult:
+      type: object
+      required: [updated, skipped, unknown]
+      properties:
+        updated:
+          type: array
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Checked items; already bought, left unchanged.
+          items:
+            type: string
+        unknown:
+          type: array
+          description: IDs that are not items of this week's list.
+          items:
+            type: string
     ShoppingOp:
       type: object
       required: [id, kind]

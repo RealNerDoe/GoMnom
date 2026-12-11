@@ -22,6 +22,7 @@ func toAPIShoppingItem(it storage.ShoppingItem) (ShoppingItem, error) {
 		"toTaste": c.ToTaste, "review": c.Review, "optional": c.Optional, "restock": c.Restock,
 		"packages": nonNil(c.Packages), "sources": nonNil(c.Sources),
 		"checked": it.Checked, "conflict": it.Conflict, "obsolete": it.Obsolete, "version": it.Version,
+		"store": it.Store, "productNote": it.ProductNote,
 	}
 	set := func(k, v string) {
 		if v != "" {
@@ -133,7 +134,8 @@ func (s *apiServer) ChangeShoppingItem(ctx context.Context, req ChangeShoppingIt
 	if err != nil {
 		return nil, err
 	}
-	ch := service.ItemChange{Checked: req.Body.Checked, Name: req.Body.Name, Amount: req.Body.Amount}
+	ch := service.ItemChange{Checked: req.Body.Checked, Name: req.Body.Name, Amount: req.Body.Amount, Store: req.Body.Store,
+		ProductNote: req.Body.ProductNote}
 	if req.Body.Acknowledge != nil {
 		ch.Acknowledge = *req.Body.Acknowledge
 	}
@@ -339,4 +341,24 @@ func (s *apiServer) StreamEvents(ctx context.Context, req StreamEventsRequestObj
 	userID, hh, sessionID := p.User.ID, req.HouseholdId, p.Session.ID
 	allowed := func() bool { return s.deps.Service.StillSubscribed(ctx, userID, hh, sessionID) }
 	return eventStream{ctx: ctx, events: ch, cancel: cancel, allowed: allowed}, nil
+}
+
+func (s *apiServer) AssignShoppingStores(ctx context.Context, req AssignShoppingStoresRequestObject) (AssignShoppingStoresResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := make([]service.StoreAssignment, 0, len(req.Body.Items))
+	for _, it := range req.Body.Items {
+		as := service.StoreAssignment{ItemID: it.ItemId, Store: it.Store}
+		if it.ProductNote != nil {
+			as.ProductNote = *it.ProductNote
+		}
+		in = append(in, as)
+	}
+	res, err := s.deps.Service.AssignStores(ctx, a, req.HouseholdId, req.Week, in)
+	if err != nil {
+		return nil, err
+	}
+	return AssignShoppingStores200JSONResponse{Updated: res.Updated, Skipped: res.Skipped, Unknown: res.Unknown}, nil
 }

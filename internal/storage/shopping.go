@@ -41,6 +41,8 @@ type ShoppingItem struct {
 	CheckedBuy   string
 	Conflict     bool
 	Obsolete     bool
+	Store        string // where to buy it this week (ADR 0019)
+	ProductNote  string // e.g. product and price found by the AI app
 	Version      int64
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -98,7 +100,7 @@ func ShoppingWeeks(ctx context.Context, q Querier, hh, fromWeek string) ([]strin
 }
 
 const itemCols = `id, household_id, week, key, COALESCE(ingredient_id, ''), name, category, unit, computed, manual, amount, checked,
-	COALESCE(checked_by, ''), checked_at, COALESCE(checked_buy, ''), conflict, obsolete, version, created_at, updated_at`
+	COALESCE(checked_by, ''), checked_at, COALESCE(checked_buy, ''), conflict, obsolete, store, product_note, version, created_at, updated_at`
 
 func scanItem(row interface{ Scan(...any) error }) (ShoppingItem, error) {
 	var it ShoppingItem
@@ -107,7 +109,7 @@ func scanItem(row interface{ Scan(...any) error }) (ShoppingItem, error) {
 	var checkedAt sql.NullInt64
 	var c, u int64
 	if err := row.Scan(&it.ID, &it.HouseholdID, &it.Week, &it.Key, &it.IngredientID, &it.Name, &it.Category, &it.Unit, &computed, &manual,
-		&it.Amount, &checked, &it.CheckedBy, &checkedAt, &it.CheckedBuy, &conflict, &obsolete, &it.Version, &c, &u); err != nil {
+		&it.Amount, &checked, &it.CheckedBy, &checkedAt, &it.CheckedBuy, &conflict, &obsolete, &it.Store, &it.ProductNote, &it.Version, &c, &u); err != nil {
 		return it, notFound(err)
 	}
 	if computed.Valid {
@@ -168,10 +170,11 @@ func SaveShoppingItem(ctx context.Context, q Querier, it ShoppingItem, expected 
 		checkedAt = ms(*it.CheckedAt)
 	}
 	res, err := q.ExecContext(ctx, `UPDATE shopping_items SET name = ?, category = ?, unit = ?, computed = ?, amount = ?, checked = ?,
-			checked_by = NULLIF(?, ''), checked_at = ?, checked_buy = NULLIF(?, ''), conflict = ?, obsolete = ?, version = version + 1, updated_at = ?
+			checked_by = NULLIF(?, ''), checked_at = ?, checked_buy = NULLIF(?, ''), conflict = ?, obsolete = ?, store = ?, product_note = ?,
+			version = version + 1, updated_at = ?
 		WHERE id = ? AND household_id = ? AND version = ?`,
 		it.Name, it.Category, it.Unit, computed, it.Amount, boolInt(it.Checked), it.CheckedBy, checkedAt, it.CheckedBuy,
-		boolInt(it.Conflict), boolInt(it.Obsolete), ms(now), it.ID, it.HouseholdID, expected)
+		boolInt(it.Conflict), boolInt(it.Obsolete), it.Store, it.ProductNote, ms(now), it.ID, it.HouseholdID, expected)
 	if err := affected(res, err); err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return ErrConflict

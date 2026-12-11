@@ -26,7 +26,8 @@ const (
 	ScopeJobsClaim     = "jobs:claim"    // agent: take generation jobs
 	ScopeJobsComplete  = "jobs:complete" // agent: deliver results
 	ScopeCalendarRead  = "calendar:read"
-	ScopeShoppingRead  = "shopping:read" // shopping list, e.g. for a smart display
+	ScopeShoppingRead  = "shopping:read"  // shopping list, e.g. for a smart display
+	ScopeShoppingWrite = "shopping:write" // where to buy items of a week's list (ADR 0019)
 	// Catalog maintenance (ADR 0018); reading stays with recipes:read.
 	ScopeNutritionWrite = "nutrition:write" // the household's nutrition values
 	ScopePricesWrite    = "prices:write"    // real price observations, e.g. from a receipt
@@ -35,7 +36,7 @@ const (
 
 // Scopes lists all scopes in display order.
 var Scopes = []string{ScopeHouseholdRead, ScopeRecipesRead, ScopeRecipesWrite, ScopeNutritionWrite, ScopePricesWrite, ScopePricesEstimate,
-	ScopeJobsClaim, ScopeJobsComplete, ScopeCalendarRead, ScopeShoppingRead}
+	ScopeJobsClaim, ScopeJobsComplete, ScopeCalendarRead, ScopeShoppingRead, ScopeShoppingWrite}
 
 // Service account errors.
 var (

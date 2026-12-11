@@ -248,7 +248,7 @@ func TestMCPOAuthFlowActsAsThePerson(t *testing.T) {
 		t.Fatalf("consent without sign-in: %d", rr.Code)
 	}
 	cr := decodeJSON[OAuthConsentRequest](t, benC.do("GET", "/api/v1/oauth/requests/"+reqID, nil, nil))
-	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 7 { // all but the two job scopes
+	if cr.ClientName != "Chat" || cr.RedirectHost != "chat.example" || len(cr.Households) != 1 || len(cr.Households[0].Scopes) != 8 { // all but the two job scopes
 		t.Fatalf("consent request: %+v", cr)
 	}
 	if rr := benC.do("POST", "/api/v1/oauth/requests/"+reqID+"/approve", map[string]any{"householdId": h.ID, "scopes": []string{"jobs:claim"}}, nil); rr.Code != 403 {
@@ -614,15 +614,15 @@ func TestMCPGrantMoreThanRequested(t *testing.T) {
 func TestMCPExistingAppGetsNewScopes(t *testing.T) {
 	e, hh, anna, ben := publishedWeekIn(t, newMCPEnvAt)
 	old := []string{"recipes:read", "recipes:write", "jobs:claim", "jobs:complete"}
-	added := []string{"calendar:read", "shopping:read", "nutrition:write", "prices:write", "prices:estimate"}
+	added := []string{"calendar:read", "shopping:read", "shopping:write", "nutrition:write", "prices:write", "prices:estimate"}
 	for _, tc := range []struct {
 		name    string
 		person  *client
 		granted []string
 		tools   int
 	}{
-		{"owner", anna, append(slices.Clone(old), added...), 16},
-		{"member", ben, append([]string{"recipes:read", "recipes:write"}, added...), 11},
+		{"owner", anna, append(slices.Clone(old), added...), 17},
+		{"member", ben, append([]string{"recipes:read", "recipes:write"}, added...), 12},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tok, clientID := connectInspecting(t, e, tc.person, hh, old, tc.granted, func(reqID string) {
@@ -657,9 +657,58 @@ func TestMCPExistingAppGetsNewScopes(t *testing.T) {
 			if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_mealplan", "arguments": map[string]any{"week": "2026-W51"}})); isErr || !strings.Contains(text, `"cookings"`) {
 				t.Fatalf("get_mealplan: %s", text)
 			}
-			if text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_shopping_list", "arguments": map[string]any{"date": "2026-12-16"}})); isErr || !strings.Contains(text, `"ingredientId"`) {
+			text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_shopping_list", "arguments": map[string]any{"date": "2026-12-16"}}))
+			var shop struct {
+				Items []struct {
+					ID      string `json:"id"`
+					Checked bool   `json:"checked"`
+					Store   string `json:"store"`
+				} `json:"items"`
+			}
+			if isErr || json.Unmarshal([]byte(text), &shop) != nil || len(shop.Items) < 2 {
 				t.Fatalf("get_shopping_list: %s", text)
 			}
+			// Where to buy (ADR 0019): the person checks one item off, the app
+			// assigns stores twice; the second call overwrites, the checked
+			// item stays as it is.
+			first, second := shop.Items[0].ID, shop.Items[1].ID
+			if shop.Items[0].Checked {
+				t.Fatal("fresh list has a checked item")
+			}
+			if rr := tc.person.do("PATCH", "/api/v1/households/"+hh+"/shopping-items/"+first, map[string]any{"checked": true}, nil); rr.Code != 200 {
+				t.Fatalf("check: %d %s", rr.Code, rr.Body)
+			}
+			assign := func(store string) string {
+				t.Helper()
+				text, isErr := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "assign_stores", "arguments": map[string]any{
+					"week": "2026-W51", "items": []map[string]any{{"itemId": first, "store": store}, {"itemId": second, "store": store, "productNote": "1 kg, 1.99 €"}}}}))
+				if isErr {
+					t.Fatalf("assign_stores: %s", text)
+				}
+				return text
+			}
+			assign("REWE")
+			if text := assign("ALDI Nord " + tc.name); !strings.Contains(text, `"skipped":["`+first+`"]`) || !strings.Contains(text, `"updated":["`+second+`"]`) {
+				t.Fatalf("second assign_stores: %s", text)
+			}
+			got := decodeJSON[ShoppingList](t, tc.person.do("GET", "/api/v1/households/"+hh+"/shopping/2026-W51", nil, nil))
+			for _, it := range got.Items {
+				switch it.Id {
+				case first:
+					if it.Store != nil && *it.Store != "" {
+						t.Errorf("checked item got a store: %q", *it.Store)
+					}
+				case second:
+					if it.Store == nil || *it.Store != "ALDI Nord "+tc.name || it.ProductNote == nil || *it.ProductNote != "1 kg, 1.99 €" {
+						t.Errorf("assigned item: %+v", it)
+					}
+				}
+			}
+			if rr := tc.person.do("GET", "/api/v1/households/"+hh+"/shopping/2026-W51/text?lang=de", nil, nil); !strings.Contains(rr.Body.String(), "ALDI Nord "+tc.name+"\n") ||
+				!strings.Contains(rr.Body.String(), "(1 kg, 1.99 €)") || !strings.Contains(rr.Body.String(), "Ohne Markt\n") {
+				t.Errorf("text grouped by store:\n%s", rr.Body)
+			}
+			tc.person.do("PATCH", "/api/v1/households/"+hh+"/shopping-items/"+first, map[string]any{"checked": false}, nil)
 			if text, _ := toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "get_mealplan", "arguments": map[string]any{"week": "2027-W10"}})); !strings.Contains(text, "No meal plan for 2027-W10") {
 				t.Fatalf("week without plan: %s", text)
 			}

@@ -154,7 +154,7 @@ func (s *Service) ExportHousehold(ctx context.Context, userID, hh string) (map[s
 			WHERE c.household_id = ?`},
 		{"plans", js, `SELECT week, version, plan, reason, created_at FROM meal_plans WHERE household_id = ?`},
 		{"shoppingLists", js, `SELECT week, plan_version, summary, computed_at FROM shopping_lists WHERE household_id = ?`},
-		{"shoppingItems", js, `SELECT week, name, category, unit, computed, manual, amount, checked, conflict, obsolete FROM shopping_items WHERE household_id = ?`},
+		{"shoppingItems", js, `SELECT week, name, category, unit, computed, manual, amount, checked, conflict, obsolete, store, product_note FROM shopping_items WHERE household_id = ?`},
 		{"pantry", nil, `SELECT ingredient_id, unit, amount, min_amount, updated_at FROM pantry_items WHERE household_id = ?`},
 		{"ratingSummary", nil, `SELECT recipe_id, count(*) AS ratings, round(avg(taste), 2) AS avg_taste, sum(repeat_wish = 'no') AS repeat_no
 			FROM ratings WHERE household_id = ? AND skipped = 0 GROUP BY recipe_id`},
