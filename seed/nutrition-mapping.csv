@@ -45,30 +45,30 @@ dill,usda-sr,172233,exact,
 mint,usda-sr,173474,close,peppermint
 peas_frozen,usda-sr,170016,exact,
 spinach_frozen,usda-sr,169287,exact,
-edamame,usda-sr,168410,exact,
+edamame,bls,G750100,exact,
 vegetable_mix_frozen,usda-sr,170471,close,"US mix (corn, peas, carrots, beans)"
 corn_frozen,usda-sr,168398,exact,
 canned_tomatoes,usda-sr,170051,exact,
 passata,usda-sr,170460,exact,puree without salt
 tomato_paste,usda-sr,170459,exact,
-coconut_milk,usda-sr,170173,exact,
+coconut_milk,bls,H154000,exact,
 chickpeas,usda-sr,173800,exact,drained
 kidney_beans,usda-sr,174285,exact,drained
 white_beans,usda-sr,175204,close,solids and liquid
 black_beans,usda-sr,175188,close,"black turtle beans, solids and liquid"
 corn_canned,usda-sr,169214,exact,drained
-red_lentils,usda-sr,174284,exact,
+red_lentils,bls,H730000,exact,
 brown_lentils,usda-sr,172420,exact,
 rice,usda-sr,168877,exact,long grain
-risotto_rice,usda-sr,168879,close,medium grain
+risotto_rice,bls,C352000,close,polished rice
 pasta,usda-sr,169736,exact,
 wholewheat_pasta,usda-sr,169738,exact,
 rice_noodles,usda-sr,169742,exact,
-couscous,usda-sr,169699,exact,
+couscous,bls,C119200,exact,
 bulgur,usda-sr,170688,exact,
-quinoa,usda-sr,168874,exact,
+quinoa,bls,C118000,exact,white
 polenta,usda-sr,168929,exact,"degermed cornmeal, unenriched"
-oats,usda-sr,169705,exact,
+oats,bls,C133000,exact,
 flour,usda-sr,169761,exact,"all-purpose, unenriched"
 cornstarch,usda-sr,169698,exact,
 breadcrumbs,usda-sr,174928,exact,
@@ -82,10 +82,10 @@ pine_nuts,usda-sr,170591,exact,
 sesame_seeds,usda-sr,170150,exact,
 sunflower_seeds,usda-sr,170562,exact,
 raisins,usda-sr,168165,exact,
-tofu,usda-sr,172475,exact,firm
+tofu,bls,H861000,exact,
 tempeh,usda-sr,174272,exact,
 milk,bls,M111300,exact,3.5 % fat
-oat_drink,usda-ff,2257046,exact,unsweetened
+oat_drink,bls,C660000,exact,unsweetened
 soy_drink,usda-sr,175215,exact,unsweetened
 cream,bls,M173800,exact,30 % fat
 creme_fraiche,bls,M176800,exact,30 % fat
@@ -110,7 +110,7 @@ olive_oil,usda-sr,171413,exact,
 vegetable_oil,usda-sr,172336,exact,canola = rapeseed oil
 sesame_oil,usda-sr,171016,exact,
 vinegar,bls,R121000,close,wine vinegar
-balsamic,usda-sr,172241,exact,
+balsamic,bls,R125000,exact,
 soy_sauce,usda-sr,174277,exact,
 vegetable_broth,usda-sr,171583,exact,ready to serve
 mustard,bls,R132000,exact,medium hot
@@ -143,6 +143,6 @@ bacon,bls,W415000,exact,"smoked, raw-cured"
 gelatin,usda-sr,169599,exact,
 salmon,usda-sr,175167,exact,"Atlantic, farmed"
 tuna_canned,usda-sr,173709,exact,"light, in water, drained"
-shrimp,usda-sr,175179,exact,raw
+shrimp,bls,T753200,exact,frozen
 fish_sauce,usda-sr,174531,exact,
 water,usda-sr,173647,exact,tap

@@ -27,16 +27,16 @@ func TestPricesNutritionEstimate(t *testing.T) {
 	recipe := decodeJSON[Recipe](t, c.do("POST", hh+"/recipes", body, nil))
 
 	// Without prices the cost is unknown, never 0. Nutrition comes from the
-	// bundled data; coconut milk has no fiber value there, so fiber stays
-	// unknown instead of counting as 0.
+	// bundled data (BLS for both); sugar of the lentils and coconut milk is
+	// known, so every nutrient is covered.
 	rr := c.do("GET", hh+"/recipes/"+recipe.Id+"/estimate", nil, nil)
 	est := decodeJSON[RecipeEstimate](t, rr)
 	if rr.Code != 200 || est.Cost.TotalMinor != nil || est.Cost.KnownMinor != 0 || len(est.Cost.Missing) != 2 ||
 		!strings.Contains(rr.Body.String(), `"totalMinor":null`) {
 		t.Fatalf("no prices: %d %s", rr.Code, rr.Body)
 	}
-	if n := est.Nutrition; n.PerServing.Kcal == nil || n.PerServing.Fiber != nil || n.Covered["fiber"] != 1 || n.Lines != 2 ||
-		strings.Join(n.Sources, ",") != "USDA FoodData Central (SR Legacy)" {
+	if n := est.Nutrition; n.PerServing.Kcal == nil || n.PerServing.Fiber == nil || n.Covered["sugar"] != 2 || n.Lines != 2 ||
+		strings.Join(n.Sources, ",") != "Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut (CC BY 4.0)" {
 		t.Fatalf("bundled nutrition: %+v", n)
 	}
 
