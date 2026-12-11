@@ -123,7 +123,7 @@ GOMNOM_NOTIFICATIONS_ENABLED=true
 
 # --- docker compose only --------------------------------------------------------
 # Image to run; pin a version (until 1.0.0 the latest release candidate).
-#GOMNOM_IMAGE=nerdoe/gomnom:1.0.0-rc10
+#GOMNOM_IMAGE=nerdoe/gomnom:1.0.0-rc11
 # Port on 127.0.0.1 of the host.
 #GOMNOM_HOST_PORT=8080
 # Owner of ./volumes/gomnom on the host.
