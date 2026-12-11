@@ -94,6 +94,22 @@ function costTarget(key: 'costPerServingMinMinor' | 'costPerServingMaxMinor') {
 const costMin = costTarget('costPerServingMinMinor')
 const costMax = costTarget('costPerServingMaxMinor')
 
+/** Days whose appliance choice is open. */
+const openDays = ref(new Set<Weekday>())
+function toggleDay(day: Weekday): void {
+  const next = new Set(openDays.value)
+  if (next.has(day)) next.delete(day)
+  else next.add(day)
+  openDays.value = next
+}
+const unavailable = (day: Weekday) => profile.value?.days?.[day]?.unavailableDevices ?? []
+/** "all appliances" or "without oven, stove". */
+function deviceSummary(day: Weekday): string {
+  const list = unavailable(day)
+  if (!list.length) return t('dayRules.allDevices')
+  return t('dayRules.without', { list: list.map((d) => t(`devices.${d}`)).join(', ') })
+}
+
 const coverage = computed(() => profile.value?.slotTemplate.reduce((n, s) => n + s.mealsCovered, 0) ?? 0)
 
 function fill(): void {
@@ -389,53 +405,84 @@ async function save(): Promise<void> {
           <h2>{{ t('dayRules.title') }}</h2>
           <p>{{ t('dayRules.hint') }}</p>
         </div>
-        <ul class="list compact-list">
-          <li
+        <div
+          class="day-rules"
+          role="list"
+        >
+          <div
+            class="day-rule day-rule-head"
+            aria-hidden="true"
+          >
+            <span>{{ t('dayRules.colDay') }}</span>
+            <span>{{ t('dayRules.colActive') }}</span>
+            <span v-if="profile.devices.length">{{ t('dayRules.colDevices') }}</span>
+          </div>
+          <div
             v-for="day in WEEKDAYS"
             :key="day"
-            class="list-row day-rule"
+            class="day-rule"
+            role="listitem"
           >
-            <span class="list-title">{{ t(`weekdays.${day}`) }}</span>
-            <label class="with-suffix">
-              <span>{{ t('dayRules.maxActive') }}</span>
+            <span class="day-name">{{ t(`weekdays.${day}`) }}</span>
+            <label class="day-max">
               <input
                 type="number"
                 class="small-input"
                 min="0"
                 max="600"
                 :disabled="!canEdit"
+                :aria-label="t('dayRules.maxActiveFor', { day: t(`weekdays.${day}`) })"
                 :value="profile.days?.[day]?.maxActiveMinutes ?? ''"
                 :placeholder="t('dayRules.none')"
                 @change="setDayRule(day, 'max', ($event.target as HTMLInputElement).value)"
               >
+              <span aria-hidden="true">{{ t('dayRules.minutes') }}</span>
             </label>
-            <span
+            <button
               v-if="profile.devices.length"
-              class="chips day-devices"
-              role="group"
-              :aria-label="`${t(`weekdays.${day}`)}: ${t('dayRules.unavailable')}`"
+              type="button"
+              class="day-devices-toggle"
+              :class="{ restricted: unavailable(day).length }"
+              :aria-expanded="openDays.has(day)"
+              :aria-controls="`day-devices-${day}`"
+              :aria-label="`${t(`weekdays.${day}`)}: ${deviceSummary(day)}`"
+              @click="toggleDay(day)"
             >
+              <span>{{ deviceSummary(day) }}</span>
               <span
-                class="hint"
+                class="chevron"
                 aria-hidden="true"
-              >{{ t('dayRules.unavailable') }}:</span>
-              <label
-                v-for="dev in profile.devices"
-                :key="dev"
-                class="chip"
+              />
+            </button>
+            <div
+              v-if="openDays.has(day) && profile.devices.length"
+              :id="`day-devices-${day}`"
+              class="day-devices"
+            >
+              <span class="hint">{{ t('dayRules.devicesHint') }}</span>
+              <span
+                class="chips"
+                role="group"
+                :aria-label="`${t(`weekdays.${day}`)}: ${t('dayRules.unavailable')}`"
               >
-                <input
-                  type="checkbox"
-                  :disabled="!canEdit"
-                  :checked="profile.days?.[day]?.unavailableDevices?.includes(dev) ?? false"
-                  @change="setDayRule(day, 'device', dev)"
+                <label
+                  v-for="dev in profile.devices"
+                  :key="dev"
+                  class="chip"
                 >
-                <span>{{ t(`devices.${dev}`) }}</span>
-              </label>
-            </span>
-          </li>
-        </ul>
-        <div class="field">
+                  <input
+                    type="checkbox"
+                    :disabled="!canEdit"
+                    :checked="unavailable(day).includes(dev)"
+                    @change="setDayRule(day, 'device', dev)"
+                  >
+                  <span>{{ t(`devices.${dev}`) }}</span>
+                </label>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="field leftover-field">
           <label for="leftover-cap">{{ t('dayRules.leftoverCap') }}</label>
           <input
             id="leftover-cap"

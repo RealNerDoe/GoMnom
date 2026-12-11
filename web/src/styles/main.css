@@ -2032,23 +2032,105 @@ details.card summary {
   margin-bottom: 0.5rem;
 }
 
-.day-rule {
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+/* Day rules: one quiet row per day (name, minutes, appliance summary); the
+   appliance choice opens per day. */
+.day-rules {
+  container-type: inline-size;
+  margin-bottom: 1.25rem;
 }
 
-.day-rule .list-title {
-  min-width: 7rem;
+.day-rule {
+  display: grid;
+  grid-template-columns: 7.5rem 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.day-rule-head {
+  border-top: 0;
+  padding-top: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.day-name {
+  font-weight: 600;
+}
+
+.day-max {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+}
+
+.day-max input {
+  width: 5rem;
+}
+
+.day-devices-toggle {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 400;
+  max-width: 100%;
+  text-align: left;
+}
+
+.day-devices-toggle > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-devices-toggle.restricted {
+  background: var(--warn-soft);
+  border-color: transparent;
+  color: var(--warn-text);
+}
+
+.day-devices-toggle .chevron {
+  flex-shrink: 0;
+  border-color: currentColor;
+}
+
+.day-devices-toggle[aria-expanded='true'] .chevron {
+  transform: translateY(2px) rotate(225deg);
 }
 
 .day-devices {
-  align-items: center;
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0 0.4rem;
 }
 
-/* Phones: the label on its own line, the appliances together below it. */
-@media (max-width: 40rem) {
-  .day-devices > .hint {
-    flex-basis: 100%;
+.leftover-field {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Narrow cards: the appliance summary moves below name and minutes. */
+@container (max-width: 26rem) {
+  .day-rule {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .day-rule-head > :nth-child(3) {
+    display: none;
+  }
+
+  .day-devices-toggle {
+    grid-column: 1 / -1;
   }
 }
 
