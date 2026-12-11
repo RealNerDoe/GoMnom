@@ -9,8 +9,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/RealNerDoe/GoMnom/internal/service"
 )
 
 func TestServe(t *testing.T) {
@@ -158,5 +161,15 @@ func TestRecipeTools(t *testing.T) {
 	text, isErr = call("add_recipe", `{"recipe":{"title":"Kirschmichel","ingredients":[{"ingredientId":"cherry","name":"Kirschen","amount":"300","unit":"g"}]},"note":"from chat"}`)
 	if isErr || !strings.Contains(text, `"id":"r1"`) || posted["note"] != "from chat" || posted["content"] == nil {
 		t.Errorf("add_recipe: %s %v", text, posted)
+	}
+}
+
+// Every tool must be reachable: its scope has to be one an OAuth app can
+// be granted, or the tool never shows up for ChatGPT and Claude.
+func TestToolScopesAreGrantable(t *testing.T) {
+	for _, tl := range tools {
+		if !slices.Contains(service.MCPScopes, tl.scope) {
+			t.Errorf("tool %s needs %q, which apps cannot be granted (service.MCPScopes)", tl.Name, tl.scope)
+		}
 	}
 }
