@@ -26,15 +26,33 @@ Viele Haushalte haben bei beidem Lücken. Über MCP verbundene KI-Apps (ADR 0013
 - **Preisbeobachtungen** bleiben, was sie sind: ein echter Einkauf mit Datum, Laden und Quelle. KI-Apps dürfen sie nur mit dem eigenen Scope `prices:write` erfassen (etwa aus einem Kassenbon).
 - Neu sind **Referenzpreise**: pro Haushalt und Zutat ein aktueller Wert, recherchiert oder geschätzt, mit Grundlage (`researched` oder `estimated`), Quelle, Referenz, Stand und Urheber. Sie erscheinen nie im Preisverlauf; wird einer ersetzt, hält das Aktivitätsprotokoll den alten und den neuen Wert fest.
 - Referenzpreise gibt es **nur pro Haushalt, nie für die ganze Instanz**. Jeder Haushalt entscheidet selbst, woher seine Preise kommen, zum Beispiel von seiner eigenen KI-App, die andere Dienste nutzt.
-- **Kostenberechnung** pro Zutatenzeile: die neueste Beobachtung des Haushalts, wenn sie jünger ist als dessen Grenze, sonst der Referenzpreis, sonst unbekannt. Die Grenze ist eine Haushaltseinstellung, standardmäßig **12 Monate** (1 bis 60).
-- Die Kostenanzeige zeigt die Zusammensetzung: aus Beobachtungen, aus Referenzpreisen, unbekannt. Etwa „5,42 € · 3,80 € aus beobachteten Preisen, 1,62 € aus Referenzpreisen; 70 % beobachtet“.
+- **Alter von Beobachtungen**, zwei Haushaltseinstellungen:
+  - bis **90 Tage** ist eine Beobachtung **aktuell**;
+  - ab 91 Tagen bis **365 Tage** ist sie **veraltet**: weiter verwendet, aber als veraltet markiert;
+  - älter wird sie nicht mehr verwendet; dann gilt der Referenzpreis.
+  Beide Grenzen sind pro Haushalt änderbar (aktuell: 7 bis 365 Tage; veraltet: bis 1.825 Tage und mindestens die Grenze für aktuell).
+- **Kostenberechnung** pro Zutatenzeile: die neueste aktuelle oder veraltete Beobachtung des Haushalts, sonst sein Referenzpreis, sonst unbekannt.
+- Die Kostenanzeige zeigt, wie vollständig und wie belastbar die Summe ist:
+  - **Abdeckung**: wie viele Zeilen einen Preis haben („9 von 10 Zutaten“); bei Lücken der Hinweis, dass die tatsächlichen Kosten höher sein können;
+  - **Herkunft**: Anteile aus aktuellen Beobachtungen, veralteten Beobachtungen und Referenzpreisen („70 % beobachtet, 30 % Referenzpreise“).
+  Ohne volle Abdeckung gibt es wie heute keine Summe, nur den bekannten Teil; fehlende Werte zählen nie als 0.
+- Dasselbe gilt für Nährwerte: Abdeckung je Nährwert, fehlende Werte bleiben unbekannt und zählen nie als 0.
 
 ### Währung pro Haushalt
 
 - Jeder Haushalt legt seine **Währung** fest (ISO-4217-Code, Standard `EUR`). Alle Beträge sind ganze Zahlen in der **kleinsten Einheit** dieser Währung (Cent bei EUR); die Zahl der Nachkommastellen kommt aus ISO 4217 (2 bei EUR, 0 bei JPY).
 - Preise und Referenzpreise speichern die Währung, in der sie erfasst wurden. GoMnom **rechnet nicht um**: Nach einem Wechsel der Währung bleiben Werte in der alten Währung bei Berechnungen außen vor und sind in der Oberfläche markiert.
-- Die API benennt Beträge neutral: aus `priceCents` wird `priceMinor`, daneben `currency`. Das ist eine inkompatible Änderung der API vor 1.0.0 und steht in den Release Notes.
-- KI-Budgets der Instanz (`GOMNOM_AI_PRICE_*`) bleiben in Euro-Cent; sie betreffen den Betreiber, nicht den Haushalt.
+- Die API benennt Beträge des Haushalts neutral, mit der Währung daneben. Das ist eine inkompatible Änderung der API vor 1.0.0 und steht in den Release Notes:
+
+  | Schema                     | Bisher                                             | Neu                                                                                            |
+  | -------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+  | `PriceInput`, `Price`      | `priceCents`                                       | `priceMinor` (+ `currency`)                                                                    |
+  | `RecipeEstimate.cost`      | `totalCents`, `perServingCents`, `knownCents`      | `totalMinor`, `perServingMinor`, `knownMinor`; `currency` des Haushalts statt des festen `EUR` |
+  | `ShoppingItem`             | `costCents`                                        | `costMinor`                                                                                    |
+  | `ShoppingList`             | `totalCents`                                       | `totalMinor` (+ `currency`)                                                                    |
+  | Haushaltsziele (`Targets`) | `costPerServingMinCents`, `costPerServingMaxCents` | `costPerServingMinMinor`, `costPerServingMaxMinor`                                             |
+
+- KI-Budgets (`budgetCents` in den KI-Einstellungen, `GOMNOM_AI_PRICE_*`) bleiben in Euro-Cent: Sie zahlt der Betreiber an den Provider, unabhängig von der Währung des Haushalts. Ihre Namen bleiben.
 
 ### Rechte für KI-Apps
 
@@ -69,14 +87,20 @@ Viele Haushalte haben bei beidem Lücken. Über MCP verbundene KI-Apps (ADR 0013
 
 - Lücken bei Nährwerten und Preisen lassen sich von der eigenen KI-App eines Haushalts füllen, nachvollziehbar und ohne beobachtete Daten zu verfälschen.
 - Geschätzte Werte sind immer erkennbar; Behauptungen einer KI-App erscheinen als Behauptungen.
-- Migration: Nährwerte bekommen `basis` (bestehende: `official` beim Import des Betreibers, `estimated` bei Haushaltswerten ohne Referenz) und `saturated_fat_g`; Preise bekommen `currency` (`EUR`); neue Tabelle für Referenzpreise; Haushalte bekommen Währung und Altersgrenze.
-- Inkompatible Änderung der API (`priceMinor`) vor 1.0.0; PWA, MCP-Adapter und Doku ändern sich mit.
+- Migration:
+  - Nährwerte bekommen `basis` (bestehende: `official` beim Import des Betreibers, `estimated` bei Haushaltswerten ohne Referenz) und `saturated_fat_g`;
+  - aus `ingredient_prices.price_cents` wird `price_minor`, dazu `currency` (`EUR`);
+  - neue Tabelle für Referenzpreise; Haushalte bekommen Währung und die beiden Altersgrenzen;
+  - die Kostenziele in den gespeicherten Haushaltsprofilen und in den Einstellungs-Schnappschüssen der Zyklen bekommen die neuen Schlüsselnamen;
+  - gespeicherte Einkaufslisten werden bei ihrer nächsten Änderung neu berechnet; bis dahin übersetzt die API die alten Schlüssel.
+- Inkompatible Änderungen der API (siehe Tabelle oben) vor 1.0.0: PWA, MCP-Tools, der Skill für die Essensplanung, die Beispiele und die Doku ändern sich mit. Externe Integrationen, die Preise oder Kosten über die API lesen, müssen nachziehen; die Release Notes nennen die umbenannten Felder.
+- Der Haushaltsexport ändert seine Spaltennamen; seine Formatversion steigt von 1 auf 2.
 - Neue Angriffsfläche: schreibende Tools für KI-Apps. Grenzen, Protokoll mit alten und neuen Werten und Tests auf allen Ebenen; Teil des Sicherheitsreviews vor 1.0.0.
 - Ziel: 1.0.0, davor ein weiterer Release Candidate und eine Prüfung der neuen Teile.
 
 ## Verworfene Alternativen
 
-- **Referenzpreise für die ganze Instanz:** verworfen. Preise hängen von Region und Laden ab; jeder Haushalt entscheidet über seine Quellen.
+- **Referenzpreise für die ganze Instanz** (vom Betreiber gepflegt, als dritte Stufe nach dem Referenzpreis des Haushalts): verworfen. Preise hängen von Region, Laden und der Währung des Haushalts ab, und jeder Haushalt entscheidet über seine Quellen. Ein vorbefüllter Katalog für neue Haushalte auf öffentlichen Instanzen bräuchte eine eigene ADR.
 - **Geschätzte Preise als Beobachtungen:** verworfen; sie würden den Preisverlauf und den Anteil beobachteter Preise verfälschen.
 - **Eigene Lese-Scopes (`nutrition:read`, `prices:read`):** verworfen; bestehende Verbindungen verlören Zugriff, und Kosten und Nährwerte sind ohnehin an jedem Rezept sichtbar.
 - **Ein Schalter pro MCP-Tool:** verworfen zugunsten von Scopes, die auch für die REST-API gelten.
