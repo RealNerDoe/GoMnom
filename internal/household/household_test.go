@@ -79,7 +79,7 @@ func TestProfileValidation(t *testing.T) {
 		"unknown diet":         {mod(func(p *Profile) { p.DietTags = []string{"carnivore"} }), "/profile/dietTags"},
 		"servings":             {mod(func(p *Profile) { p.DefaultServings = 0 }), "/profile/defaultServings"},
 		"total below active":   {mod(func(p *Profile) { p.Targets.TotalMinutesMax = 5 }), "/profile/targets/totalMinutesMax"},
-		"cost range":           {mod(func(p *Profile) { p.Targets.CostPerServingMinCents = 500 }), "/profile/targets"},
+		"cost range":           {mod(func(p *Profile) { p.Targets.CostPerServingMinMinor = 500 }), "/profile/targets"},
 		"overlap":              {mod(func(p *Profile) { p.SlotTemplate[1].Weekday = "tuesday" }), "/profile/slotTemplate/1"},
 		"batch beyond sunday":  {mod(func(p *Profile) { p.SlotTemplate = []Slot{{Weekday: "sunday", Class: SlotBatch, MealsCovered: 2}} }), "/profile/slotTemplate/0"},
 		"single covers two":    {mod(func(p *Profile) { p.SlotTemplate[1].MealsCovered = 2 }), "/profile/slotTemplate/1/mealsCovered"},

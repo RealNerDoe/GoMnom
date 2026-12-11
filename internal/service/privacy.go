@@ -14,7 +14,7 @@ import (
 )
 
 // DataExportVersion versions the account and household exports.
-const DataExportVersion = 1
+const DataExportVersion = 2
 
 // rowsToMaps runs a query and returns its rows as JSON-ready maps; JSON
 // columns (named in jsonCols) are embedded, times stay epoch millis.
@@ -141,7 +141,12 @@ func (s *Service) ExportHousehold(ctx context.Context, userID, hh string) (map[s
 			WHERE r.household_id = ?`},
 		{"recurrences", nil, `SELECT rr.recipe_id, rr.every_weeks, rr.created_at, rr.updated_at FROM recipe_recurrences rr
 			JOIN recipes r ON r.id = rr.recipe_id WHERE r.household_id = ?`},
-		{"prices", nil, `SELECT ingredient_id, amount, unit, price_cents, store, observed_on, created_at FROM ingredient_prices WHERE household_id = ?`},
+		{"prices", nil, `SELECT ingredient_id, amount, unit, price_minor, currency, store, observed_on, source, entered_via, created_at
+			FROM ingredient_prices WHERE household_id = ?`},
+		{"referencePrices", nil, `SELECT ingredient_id, amount, unit, price_minor, currency, basis, source, source_ref, region, as_of, entered_via,
+			updated_at FROM reference_prices WHERE household_id = ?`},
+		{"nutrition", nil, `SELECT ingredient_id, kcal, protein_g, fat_g, saturated_fat_g, carbs_g, sugar_g, fiber_g, salt_g, basis, source,
+			source_ref, as_of, entered_via, updated_at FROM ingredient_nutrition WHERE household_id = ?`},
 		{"cycles", js, `SELECT id, week, status, settings, attention, fallback, created_at FROM cycles WHERE household_id = ?`},
 		{"proposals", nil, `SELECT p.cycle_id, p.class, p.recipe_id, p.recipe_version, p.source, p.marked, p.removed_at, p.removed_reason
 			FROM cycle_proposals p JOIN cycles c ON c.id = p.cycle_id WHERE c.household_id = ?`},

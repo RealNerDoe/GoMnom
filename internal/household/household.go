@@ -132,10 +132,12 @@ type Schedule struct {
 
 // Targets are soft goals for suggested recipes; estimates, not guarantees.
 type Targets struct {
-	ActiveMinutesMax       int `json:"activeMinutesMax"`
-	TotalMinutesMax        int `json:"totalMinutesMax"`
-	CostPerServingMinCents int `json:"costPerServingMinCents"`
-	CostPerServingMaxCents int `json:"costPerServingMaxCents"`
+	ActiveMinutesMax int `json:"activeMinutesMax"`
+	TotalMinutesMax  int `json:"totalMinutesMax"`
+	// Amounts in the smallest unit of the household's currency (ADR 0018).
+	// The stored JSON keeps its original key names.
+	CostPerServingMinMinor int `json:"costPerServingMinCents"`
+	CostPerServingMaxMinor int `json:"costPerServingMaxCents"`
 }
 
 // DayRules are wishes and limits for one weekday of the plan.
@@ -156,6 +158,48 @@ type Profile struct {
 	Days map[string]DayRules `json:"days,omitempty"`
 	// LeftoverCapDays caps how long leftovers are planned (0: 2 days).
 	LeftoverCapDays int `json:"leftoverCapDays,omitempty"`
+	// Currency of the household's prices (ISO 4217; empty: EUR). Amounts are
+	// integers in its smallest unit (ADR 0018).
+	Currency string `json:"currency,omitempty"`
+	// PriceCurrentDays: observations up to this age are current (0: 90).
+	PriceCurrentDays int `json:"priceCurrentDays,omitempty"`
+	// PriceOutdatedDays: older observations up to this age are still used,
+	// marked as outdated; beyond it the reference price applies (0: 365).
+	PriceOutdatedDays int `json:"priceOutdatedDays,omitempty"`
+}
+
+// Price age limits (ADR 0018).
+const (
+	DefaultCurrency          = "EUR"
+	DefaultPriceCurrentDays  = 90
+	DefaultPriceOutdatedDays = 365
+	MinPriceCurrentDays      = 7
+	MaxPriceCurrentDays      = 365
+	MaxPriceOutdatedDays     = 1825
+)
+
+// CurrencyCode returns the household's currency.
+func (p Profile) CurrencyCode() string {
+	if p.Currency == "" {
+		return DefaultCurrency
+	}
+	return p.Currency
+}
+
+// PriceCurrent returns the age in days up to which observations are current.
+func (p Profile) PriceCurrent() int {
+	if p.PriceCurrentDays <= 0 {
+		return DefaultPriceCurrentDays
+	}
+	return p.PriceCurrentDays
+}
+
+// PriceOutdated returns the age in days up to which observations are used.
+func (p Profile) PriceOutdated() int {
+	if p.PriceOutdatedDays <= 0 {
+		return max(DefaultPriceOutdatedDays, p.PriceCurrent())
+	}
+	return p.PriceOutdatedDays
 }
 
 // DefaultLeftoverCapDays is used when the profile sets no cap.
@@ -176,7 +220,7 @@ func DefaultProfile() Profile {
 		DietTags:        []string{},
 		Devices:         []string{"stove", "microwave"},
 		DefaultServings: 2,
-		Targets:         Targets{ActiveMinutesMax: 15, TotalMinutesMax: 30, CostPerServingMinCents: 150, CostPerServingMaxCents: 300},
+		Targets:         Targets{ActiveMinutesMax: 15, TotalMinutesMax: 30, CostPerServingMinMinor: 150, CostPerServingMaxMinor: 300},
 		SlotTemplate: []Slot{
 			{Weekday: "monday", Class: SlotBatch, MealsCovered: 2},
 			{Weekday: "wednesday", Class: SlotSingle, MealsCovered: 1},
@@ -266,8 +310,20 @@ func (p *Profile) Validate() error {
 	if t.TotalMinutesMax < t.ActiveMinutesMax || t.TotalMinutesMax > 1440 {
 		add("/targets/totalMinutesMax", "must be at least activeMinutesMax and at most 1440")
 	}
-	if t.CostPerServingMinCents < 0 || t.CostPerServingMaxCents < t.CostPerServingMinCents || t.CostPerServingMaxCents > 100000 {
-		add("/targets", "cost range must satisfy 0 <= min <= max <= 100000 cents")
+	if t.CostPerServingMinMinor < 0 || t.CostPerServingMaxMinor < t.CostPerServingMinMinor || t.CostPerServingMaxMinor > 10_000_000 {
+		add("/targets", "cost range must satisfy 0 <= min <= max <= 10000000 in the smallest currency unit")
+	}
+
+	if p.Currency != "" {
+		if !ValidCurrency(p.Currency) {
+			add("/currency", "must be an ISO 4217 currency code such as EUR")
+		}
+	}
+	if p.PriceCurrentDays != 0 && (p.PriceCurrentDays < MinPriceCurrentDays || p.PriceCurrentDays > MaxPriceCurrentDays) {
+		add("/priceCurrentDays", "must be between %d and %d", MinPriceCurrentDays, MaxPriceCurrentDays)
+	}
+	if p.PriceOutdatedDays != 0 && (p.PriceOutdatedDays < p.PriceCurrent() || p.PriceOutdatedDays > MaxPriceOutdatedDays) {
+		add("/priceOutdatedDays", "must be at least priceCurrentDays and at most %d", MaxPriceOutdatedDays)
 	}
 
 	if len(p.SlotTemplate) == 0 {

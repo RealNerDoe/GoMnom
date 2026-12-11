@@ -91,8 +91,7 @@ Many households have gaps in both. AI apps connected through MCP (ADR 0013) coul
   - nutrition values get `basis` (existing ones: `official` for the operator import, `estimated` for household values without a reference) and `saturated_fat_g`;
   - `ingredient_prices.price_cents` becomes `price_minor`, plus `currency` (`EUR`);
   - new table for reference prices; households get currency and the two age limits;
-  - the cost targets in the stored household profiles and in the settings snapshots of cycles get the new key names;
-  - stored shopping lists are recomputed on their next change; until then the API maps the old keys.
+  - stored JSON (cost targets in household profiles and cycle snapshots, shopping list items and summaries) keeps its key names; only the API names change, and the API maps them. Values stored so far are euro cents, which is the smallest unit of the default currency, so no data has to be rewritten.
 - Breaking API changes (see the table above) before 1.0.0: the PWA, the MCP tools, the meal planning skill, the examples and the docs change with them. External integrations that read prices or costs through the API have to follow; the release notes list the renamed fields.
 - The household export changes its column names; its format version goes from 1 to 2.
 - New attack surface: write tools for AI apps. Limits, audit with old and new values, and tests at every level; part of the security review before 1.0.0.

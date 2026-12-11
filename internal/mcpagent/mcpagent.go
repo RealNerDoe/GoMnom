@@ -87,6 +87,7 @@ var (
 	str        = map[string]any{"type": "string"}
 	limitParam = map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "At most this many results (default 20)."}
 	jobKinds   = map[string]any{"type": "string", "enum": []string{"recipe.generate", "mealplan.suggest_order", "ingredient.suggest_mapping"}}
+	priceUnit  = map[string]any{"type": "string", "enum": []string{"g", "kg", "ml", "l", "piece", "can", "pack", "bunch"}}
 	tools      = []tool{
 		{Name: "claim_job", Title: "Claim a job", scope: "jobs:claim", Annotations: additive,
 			Description: "Lease the oldest waiting GoMnom job of the household. Returns the job with its input and a " +
@@ -116,6 +117,49 @@ var (
 			Description: "Find catalog ingredients by German or English name or synonym. Every line of a new recipe needs " +
 				"an ingredientId from this catalog, so look up each ingredient before add_recipe.",
 			InputSchema: object(map[string]any{"query": str, "limit": limitParam}, "query")},
+		{Name: "list_ingredients", Title: "List ingredients with gaps", scope: "recipes:read", Annotations: readOnly,
+			Description: "Ingredients of the household with their nutrition values (with basis and source), the newest price " +
+				"observation and the reference price. Filter missing=nutrition (no values or some nutrient unknown), price (no " +
+				"usable price at all), observation (no current observation) or reference (no reference price). Page with cursor.",
+			InputSchema: object(map[string]any{"missing": map[string]any{"type": "string", "enum": []string{"nutrition", "price", "observation", "reference"}},
+				"cursor": str, "limit": limitParam})},
+		{Name: "get_ingredient_data", Title: "Nutrition and prices of an ingredient", scope: "recipes:read", Annotations: readOnly,
+			Description: "Nutrition values with basis, source and who entered them, recent price observations and the reference " +
+				"price of one ingredient, plus which price a calculation uses now (current, outdated, reference or unknown).",
+			InputSchema: object(map[string]any{"ingredientId": str}, "ingredientId")},
+		{Name: "set_ingredient_nutrition", Title: "Set nutrition values", scope: "nutrition:write", Annotations: additive,
+			Description: "Set the household's nutrition values per 100 g of an ingredient. Only the nutrients you give change; " +
+				"if the household has no own values yet, they replace the instance's values for this household, so give every " +
+				"nutrient you know. basis: official (a food composition database, sourceRef required, e.g. an FDC ID), " +
+				"manufacturer (a product label, sourceRef required) or estimated (an average without a checkable source). " +
+				"Never present an estimate as official.",
+			InputSchema: object(map[string]any{"ingredientId": str,
+				"per100g": map[string]any{"type": "object", "description": "Values per 100 g: kcal and grams of protein, fat, saturatedFat, carbs, sugar, fiber, salt.",
+					"properties": nutrientProps(), "additionalProperties": false},
+				"basis":     map[string]any{"type": "string", "enum": []string{"official", "manufacturer", "estimated"}},
+				"source":    map[string]any{"type": "string", "maxLength": 80, "description": "E.g. USDA FoodData Central, a product name, or estimate."},
+				"sourceRef": map[string]any{"type": "string", "maxLength": 200, "description": "Checkable reference: database ID, product, URL."},
+				"asOf":      map[string]any{"type": "string", "description": "YYYY-MM-DD or YYYY-MM of the data."}},
+				"ingredientId", "per100g", "basis", "source")},
+		{Name: "add_price_observation", Title: "Record a purchase", scope: "prices:write", Annotations: additive,
+			Description: "Record what the household actually paid, e.g. from a receipt, in the household's currency (smallest " +
+				"unit, e.g. cents). Only real purchases: for researched or estimated prices use set_reference_price.",
+			InputSchema: object(map[string]any{"ingredientId": str, "priceMinor": map[string]any{"type": "integer", "minimum": 0},
+				"amount": map[string]any{"type": "string", "description": "E.g. 500 for 500 g."}, "unit": priceUnit,
+				"store": str, "observedOn": map[string]any{"type": "string", "description": "YYYY-MM-DD; default today."},
+				"source": map[string]any{"type": "string", "description": "E.g. receipt."}}, "ingredientId", "priceMinor", "amount", "unit")},
+		{Name: "set_reference_price", Title: "Set a reference price", scope: "prices:estimate", Annotations: additive,
+			Description: "Set or replace the household's reference price of an ingredient: a researched or estimated price used " +
+				"when there is no usable observation. It never enters the price history. basis: researched (with source and, " +
+				"if possible, sourceRef) or estimated.",
+			InputSchema: object(map[string]any{"ingredientId": str, "priceMinor": map[string]any{"type": "integer", "minimum": 0},
+				"amount": map[string]any{"type": "string"}, "unit": priceUnit,
+				"basis":     map[string]any{"type": "string", "enum": []string{"researched", "estimated"}},
+				"source":    map[string]any{"type": "string", "maxLength": 80},
+				"sourceRef": map[string]any{"type": "string", "maxLength": 200},
+				"region":    map[string]any{"type": "string", "maxLength": 60},
+				"asOf":      map[string]any{"type": "string", "description": "YYYY-MM-DD of the data; default today."}},
+				"ingredientId", "priceMinor", "amount", "unit", "basis", "source")},
 		{Name: "add_recipe", Title: "Add a recipe", scope: "recipes:write", Annotations: additive,
 			Description: "Add a new recipe to the household's collection. It is marked as added by an agent and can be " +
 				"proposed from the next weekly vote on; a running vote does not change. GoMnom validates it and derives " +
@@ -125,6 +169,17 @@ var (
 				"description": "Optional single-line note, e.g. where the idea came from."}}, "recipe")},
 	}
 )
+
+// nutrients are the per-100-g values of set_ingredient_nutrition.
+var nutrients = []string{"kcal", "protein", "fat", "saturatedFat", "carbs", "sugar", "fiber", "salt"}
+
+func nutrientProps() map[string]any {
+	out := map[string]any{}
+	for _, k := range nutrients {
+		out[k] = map[string]any{"type": "number", "minimum": 0}
+	}
+	return out
+}
 
 // recipeSchema is the recipe object of the recipe.generate result schema,
 // which already requires catalog ingredient IDs.
@@ -288,6 +343,21 @@ type args struct {
 	RecipeID   string         `json:"recipeId"`
 	Recipe     map[string]any `json:"recipe"`
 	Note       string         `json:"note"`
+	// Catalog data (ADR 0018).
+	IngredientID string             `json:"ingredientId"`
+	Missing      string             `json:"missing"`
+	Cursor       string             `json:"cursor"`
+	Per100g      map[string]float64 `json:"per100g"`
+	Basis        string             `json:"basis"`
+	Source       string             `json:"source"`
+	SourceRef    string             `json:"sourceRef"`
+	AsOf         string             `json:"asOf"`
+	PriceMinor   *int64             `json:"priceMinor"`
+	Amount       string             `json:"amount"`
+	Unit         string             `json:"unit"`
+	Store        string             `json:"store"`
+	ObservedOn   string             `json:"observedOn"`
+	Region       string             `json:"region"`
 }
 
 func (a args) limit() int {
@@ -341,6 +411,8 @@ func (s *Server) call(ctx context.Context, name string, raw json.RawMessage) (st
 		return s.searchIngredients(ctx, a)
 	case "add_recipe":
 		return s.addRecipe(ctx, a)
+	case "list_ingredients", "get_ingredient_data", "set_ingredient_nutrition", "add_price_observation", "set_reference_price":
+		return s.catalogTool(ctx, name, a)
 	}
 	return "", fmt.Errorf("%w %q", errUnknownTool, name)
 }
