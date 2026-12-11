@@ -859,6 +859,12 @@ fieldset:disabled .chip {
   flex-wrap: wrap;
 }
 
+/* Next to a labelled input, the buttons line up with the input, not with
+   label and input together. */
+.savebar:has(> .field) {
+  align-items: flex-end;
+}
+
 /* ---- buttons, badges, alerts -------------------------------------------- */
 /* Zero specificity, so component classes (menus, chips, tabs) override it. */
 :where(button, .button) {
