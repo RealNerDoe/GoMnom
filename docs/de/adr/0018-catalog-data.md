@@ -91,8 +91,7 @@ Viele Haushalte haben bei beidem Lücken. Über MCP verbundene KI-Apps (ADR 0013
   - Nährwerte bekommen `basis` (bestehende: `official` beim Import des Betreibers, `estimated` bei Haushaltswerten ohne Referenz) und `saturated_fat_g`;
   - aus `ingredient_prices.price_cents` wird `price_minor`, dazu `currency` (`EUR`);
   - neue Tabelle für Referenzpreise; Haushalte bekommen Währung und die beiden Altersgrenzen;
-  - die Kostenziele in den gespeicherten Haushaltsprofilen und in den Einstellungs-Schnappschüssen der Zyklen bekommen die neuen Schlüsselnamen;
-  - gespeicherte Einkaufslisten werden bei ihrer nächsten Änderung neu berechnet; bis dahin übersetzt die API die alten Schlüssel.
+  - gespeichertes JSON (Kostenziele in Haushaltsprofilen und Zyklus-Schnappschüssen, Positionen und Summen der Einkaufslisten) behält seine Schlüsselnamen; nur die Namen in der API ändern sich, die API übersetzt sie. Bisher gespeicherte Werte sind Euro-Cent, also die kleinste Einheit der Standardwährung; es müssen keine Daten umgeschrieben werden.
 - Inkompatible Änderungen der API (siehe Tabelle oben) vor 1.0.0: PWA, MCP-Tools, der Skill für die Essensplanung, die Beispiele und die Doku ändern sich mit. Externe Integrationen, die Preise oder Kosten über die API lesen, müssen nachziehen; die Release Notes nennen die umbenannten Felder.
 - Der Haushaltsexport ändert seine Spaltennamen; seine Formatversion steigt von 1 auf 2.
 - Neue Angriffsfläche: schreibende Tools für KI-Apps. Grenzen, Protokoll mit alten und neuen Werten und Tests auf allen Ebenen; Teil des Sicherheitsreviews vor 1.0.0.

@@ -34,7 +34,7 @@ Server-Logs enthalten IP-Adressen, Pfade und Request-IDs, aber nie Tokens, Passw
 ## Export
 
 - **Konto** (*Konto → Deine Daten*, `GET /api/v1/me/export`): alles über das Mitglied als JSON: Konto mit Allergenen und ausgeschlossenen Zutaten, Mitgliedschaften, Sitzungen, Passkey-Namen, ob und seit wann eine Authenticator-App eingerichtet ist, Stimmen, Abwesenheiten, Favoriten, Bewertungen mit Kommentaren, Vorlieben, Benachrichtigungseinstellungen, Geräte und Zustellungen, Kalender-Feeds, verbundene Apps, Aktivität. Geheimnisse (Hashes, Tokens, Schlüssel) bleiben draußen.
-- **Haushalt** (Owner und Admins, *Haushaltsverwaltung → Allgemein → Haushaltsdaten*, `GET /api/v1/households/{id}/export`): Rezepte mit allen Versionen, Zyklen, Entscheidungen, Pläne, Einkaufslisten, Vorrat, Preise und Einstellungen; Mitglieder nur mit Name und Rolle; Bewertungen nur zusammengefasst. Keine E-Mail-Adressen, Stimmen, Kommentare oder Vorlieben der Mitglieder.
+- **Haushalt** (Owner und Admins, *Haushaltsverwaltung → Allgemein → Haushaltsdaten*, `GET /api/v1/households/{id}/export`): Rezepte mit allen Versionen, Zyklen, Entscheidungen, Pläne, Einkaufslisten, Vorrat, Preise, Referenzpreise, eigene Nährwerte und Einstellungen; Mitglieder nur mit Name und Rolle; Bewertungen nur zusammengefasst. Keine E-Mail-Adressen, Stimmen, Kommentare oder Vorlieben der Mitglieder.
 
 ## Löschen
 

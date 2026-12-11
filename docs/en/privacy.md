@@ -34,7 +34,7 @@ Server logs contain IP addresses, paths and request IDs, but never tokens, passw
 ## Export
 
 - **Account** (*Account → Your data*, `GET /api/v1/me/export`): everything stored about the member as JSON: account with allergens and excluded ingredients, memberships, sessions, passkey names, whether and since when an authenticator app is set up, votes and ballots, absences, favorites, ratings with comments, preferences, notification settings, devices and deliveries, calendar feeds, connected apps, activity. Secrets (hashes, tokens, keys) are left out.
-- **Household** (owners and admins, *Manage household → General → Household data*, `GET /api/v1/households/{id}/export`): recipes with all versions, cycles, decisions, plans, shopping lists, pantry, prices and settings; members only with name and role; ratings only as aggregates. No e-mail addresses, votes, comments or preferences of members.
+- **Household** (owners and admins, *Manage household → General → Household data*, `GET /api/v1/households/{id}/export`): recipes with all versions, cycles, decisions, plans, shopping lists, pantry, prices, reference prices, own nutrition data and settings; members only with name and role; ratings only as aggregates. No e-mail addresses, votes, comments or preferences of members.
 
 ## Deletion
 
