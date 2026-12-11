@@ -859,6 +859,12 @@ fieldset:disabled .chip {
   flex-wrap: wrap;
 }
 
+/* Next to a labelled input, the buttons line up with the input, not with
+   label and input together. */
+.savebar:has(> .field) {
+  align-items: flex-end;
+}
+
 /* ---- buttons, badges, alerts -------------------------------------------- */
 /* Zero specificity, so component classes (menus, chips, tabs) override it. */
 :where(button, .button) {
@@ -1450,21 +1456,28 @@ input.compact {
   gap: 0.6rem;
 }
 
+/* The layout follows the width of the card, not of the window: next to the
+   sidebar the card is much narrower than the screen. */
+.editor-lines {
+  container-type: inline-size;
+}
+
 .editor-line {
   display: grid;
-  grid-template-columns: 5.5rem 9.5rem minmax(10rem, 2fr) minmax(7rem, 1fr) auto auto;
+  grid-template-columns: 4.5rem 9.5rem minmax(8rem, 2fr) minmax(5rem, 1fr) auto auto;
   gap: 0.4rem;
   align-items: center;
 }
 
-@media (max-width: 760px) {
+/* Medium width (e.g. next to the sidebar): amount, unit and ingredient in
+   the first row, note, optional and the buttons in the second. */
+@container (max-width: 46rem) {
   .editor-line {
-    grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+    grid-template-columns: 4.5rem 9.5rem minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'amount unit unit unit'
-      'name name name name'
-      'note note opt tools'
-      'status status status status';
+      'amount unit name name name'
+      'note note note opt tools'
+      'status status status status status';
     padding-bottom: 0.6rem;
     border-bottom: 1px solid var(--border);
   }
@@ -1478,10 +1491,27 @@ input.compact {
   .editor-line > .line-status { grid-area: status; }
 }
 
+/* Narrow (phones): the ingredient gets a row of its own. */
+@container (max-width: 30rem) {
+  .editor-line {
+    grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'amount unit unit unit'
+      'name name name name'
+      'note note opt tools'
+      'status status status status';
+  }
+}
+
 /* Grid children may shrink below their content's width on small screens. */
 .stack > *,
 .editor-line > * {
   min-width: 0;
+}
+
+/* Except the buttons: they would slide under their neighbours. */
+.editor-line > .line-tools {
+  min-width: max-content;
 }
 
 .line-status {
