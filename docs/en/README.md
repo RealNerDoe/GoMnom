@@ -301,22 +301,22 @@ docs/                documentation (en/de), ADRs
 
 ## Architecture decisions
 
-| ADR                                                       | Topic                                                                             |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [0001](adr/0001-names-and-conventions.md)                 | Names and conventions                                                             |
-| [0002](adr/0002-sqlite-storage.md)                        | SQLite storage with writer and reader pools                                       |
-| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI with code generation                                           |
-| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk branch `canon` and releases                                                 |
-| [0005](adr/0005-license-headers.md)                       | License, SPDX headers, content licenses                                           |
-| [0006](adr/0006-voting-rules.md)                          | Voting and selection rules                                                        |
-| [0007](adr/0007-delivery-phases.md)                       | Delivery in phases, image publishing                                              |
-| [0008](adr/0008-notification-channels.md)                 | Notification channels: Web Push and e-mail                                        |
-| [0009](adr/0009-authentication.md)                        | Authentication                                                                    |
-| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade test against published releases only                                      |
-| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Deleting recipes and exporting the household                                      |
-| [0012](adr/0012-personal-ingredient-exclusions.md)        | Personal ingredient exclusions                                                    |
-| [0013](adr/0013-remote-mcp-endpoint.md)                   | Remote MCP endpoint                                                               |
-| [0014](adr/0014-system-maintainer.md)                     | System maintainer on a separate port                                              |
-| [0015](adr/0015-recipe-sharing.md)                        | Sharing recipes by invitation                                                     |
-| [0016](adr/0016-two-factor-authentication.md)             | Two-factor authentication                                                         |
-| [0018](adr/0018-catalog-data.md)                          | Nutrition provenance, reference prices, catalog maintenance by AI apps (proposed) |
+| ADR                                                       | Topic                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [0001](adr/0001-names-and-conventions.md)                 | Names and conventions                                                  |
+| [0002](adr/0002-sqlite-storage.md)                        | SQLite storage with writer and reader pools                            |
+| [0003](adr/0003-spec-first-openapi.md)                    | Spec-first OpenAPI with code generation                                |
+| [0004](adr/0004-trunk-branch-canon.md)                    | Trunk branch `canon` and releases                                      |
+| [0005](adr/0005-license-headers.md)                       | License, SPDX headers, content licenses                                |
+| [0006](adr/0006-voting-rules.md)                          | Voting and selection rules                                             |
+| [0007](adr/0007-delivery-phases.md)                       | Delivery in phases, image publishing                                   |
+| [0008](adr/0008-notification-channels.md)                 | Notification channels: Web Push and e-mail                             |
+| [0009](adr/0009-authentication.md)                        | Authentication                                                         |
+| [0010](adr/0010-upgrade-test-published-releases.md)       | Upgrade test against published releases only                           |
+| [0011](adr/0011-recipe-deletion-and-export-permission.md) | Deleting recipes and exporting the household                           |
+| [0012](adr/0012-personal-ingredient-exclusions.md)        | Personal ingredient exclusions                                         |
+| [0013](adr/0013-remote-mcp-endpoint.md)                   | Remote MCP endpoint                                                    |
+| [0014](adr/0014-system-maintainer.md)                     | System maintainer on a separate port                                   |
+| [0015](adr/0015-recipe-sharing.md)                        | Sharing recipes by invitation                                          |
+| [0016](adr/0016-two-factor-authentication.md)             | Two-factor authentication                                              |
+| [0018](adr/0018-catalog-data.md)                          | Nutrition provenance, reference prices, catalog maintenance by AI apps |

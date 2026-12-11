@@ -1,6 +1,6 @@
 # ADR 0018: Provenance of nutrition data, reference prices and catalog maintenance by AI apps
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

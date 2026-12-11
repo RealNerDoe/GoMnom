@@ -1,6 +1,6 @@
 # ADR 0018: Herkunft von Nährwerten, Referenzpreise und Katalogpflege durch KI-Apps
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-11
 
 ## Kontext
