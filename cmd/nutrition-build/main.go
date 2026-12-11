@@ -12,7 +12,9 @@
 //     CC BY 4.0: https://www.blsdb.de/download
 //
 // Matches of the kind "substitute" (another food with similar values) are
-// written with the basis estimated, all others as official.
+// written with the basis estimated, all others as official. Values from
+// package labels or averages, for ingredients no source covers, come from
+// seed/nutrition-extra.csv and are appended unchanged.
 package main
 
 import (
@@ -33,18 +35,40 @@ import (
 var nutrients = []string{"kcal", "protein", "fat", "saturated_fat", "carbs", "sugar", "fiber", "salt"}
 
 // USDA nutrient IDs per nutrient, the first one found wins. Salt is
-// computed from sodium (mg) × 2.5 / 1000.
+// computed from sodium (mg) × 2.5 / 1000. Carbohydrates are handled in
+// usdaCarbs.
 var usdaIDs = map[string][]string{
 	"kcal":          {"1008", "2048", "2047"},
 	"protein":       {"1003"},
 	"fat":           {"1004"},
 	"saturated_fat": {"1258"},
-	"carbs":         {"1005", "1050"},
 	"sugar":         {"2000", "1063"},
 	"fiber":         {"1079"},
 }
 
-const usdaSodium = "1093"
+const (
+	usdaSodium          = "1093"
+	usdaCarbsDifference = "1005" // includes dietary fiber
+	usdaCarbsSummation  = "1050" // sugars and starch, without fiber
+)
+
+// usdaCarbs returns available carbohydrates like the EU label and the BLS
+// (without dietary fiber): by summation where USDA has it, otherwise "by
+// difference" minus fiber. Without a fiber value the total is used; that
+// overstates carbohydrates by the (unknown) fiber.
+func usdaCarbs(raw map[string]float64) (float64, bool) {
+	if v, ok := raw[usdaCarbsSummation]; ok {
+		return v, true
+	}
+	total, ok := raw[usdaCarbsDifference]
+	if !ok {
+		return 0, false
+	}
+	if fiber, ok := raw["1079"]; ok {
+		return max(0, total-fiber), true
+	}
+	return total, true
+}
 
 // BLS column codes per nutrient (the header starts with the code).
 var blsCodes = map[string]string{
@@ -71,12 +95,13 @@ type food struct {
 
 func main() {
 	mapping := flag.String("mapping", "seed/nutrition-mapping.csv", "mapping of ingredients to source foods")
+	extra := flag.String("extra", "seed/nutrition-extra.csv", "rows with their own values, appended as they are")
 	out := flag.String("out", "seed/nutrition.csv", "output file")
 	sr := flag.String("usda-sr", "", "directory of the unpacked SR Legacy CSV download")
 	ff := flag.String("usda-ff", "", "directory of the unpacked Foundation Foods CSV download")
 	bls := flag.String("bls", "", "BLS 4.0 data file (BLS_4_0_Daten_2025_DE.xlsx)")
 	flag.Parse()
-	if err := run(*mapping, *out, map[string]string{"usda-sr": *sr, "usda-ff": *ff, "bls": *bls}); err != nil {
+	if err := run(*mapping, *extra, *out, map[string]string{"usda-sr": *sr, "usda-ff": *ff, "bls": *bls}); err != nil {
 		fmt.Fprintln(os.Stderr, "nutrition-build:", err)
 		os.Exit(1)
 	}
@@ -84,8 +109,12 @@ func main() {
 
 type mapRow struct{ ingredient, dataset, foodID, match string }
 
-func run(mappingPath, outPath string, paths map[string]string) error {
+func run(mappingPath, extraPath, outPath string, paths map[string]string) error {
 	rows, err := readMapping(mappingPath)
+	if err != nil {
+		return err
+	}
+	extra, err := readExtra(extraPath, rows)
 	if err != nil {
 		return err
 	}
@@ -145,12 +174,45 @@ func run(mappingPath, outPath string, paths map[string]string) error {
 			return err
 		}
 	}
+	for _, rec := range extra {
+		if err := w.Write(append(rec, "")); err != nil {
+			return err
+		}
+	}
 	w.Flush()
 	if err := w.Error(); err != nil {
 		return err
 	}
-	fmt.Printf("wrote %d ingredients to %s\n", len(rows), outPath)
+	fmt.Printf("wrote %d ingredients to %s\n", len(rows)+len(extra), outPath)
 	return fh.Close()
+}
+
+// readExtra reads rows in the column order of the output (without
+// source_name); their ingredients must not be in the mapping.
+func readExtra(path string, mapped []mapRow) ([][]string, error) {
+	fh, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fh.Close()
+	recs, err := csv.NewReader(fh).ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	want := strings.Join(append(append([]string{"ingredient_id"}, nutrients...), "basis", "source", "source_ref", "as_of"), ",")
+	if len(recs) == 0 || strings.Join(recs[0], ",") != want {
+		return nil, fmt.Errorf("%s: expected the header %s", path, want)
+	}
+	inMapping := map[string]bool{}
+	for _, m := range mapped {
+		inMapping[m.ingredient] = true
+	}
+	for i, r := range recs[1:] {
+		if inMapping[r[0]] {
+			return nil, fmt.Errorf("%s line %d: %s is also in the mapping", path, i+2, r[0])
+		}
+	}
+	return recs[1:], nil
 }
 
 func readMapping(path string) ([]mapRow, error) {
@@ -223,6 +285,9 @@ func readUSDA(dir string, ids map[string]bool) (map[string]food, error) {
 					break
 				}
 			}
+		}
+		if c, ok := usdaCarbs(raw[id]); ok {
+			f.values["carbs"] = c
 		}
 		if na, ok := raw[id][usdaSodium]; ok {
 			f.values["salt"] = na * 2.5 / 1000

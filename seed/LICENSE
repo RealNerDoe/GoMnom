@@ -1,5 +1,5 @@
-The data files in this directory (catalog.json, recipes.json and
-nutrition-mapping.csv) are dedicated to the public domain under CC0 1.0
+The data files in this directory (catalog.json, recipes.json,
+nutrition-mapping.csv and nutrition-extra.csv) are dedicated to the public domain under CC0 1.0
 Universal: https://creativecommons.org/publicdomain/zero/1.0/
 
 To the extent possible under law, The GoMnom Authors have waived all
@@ -10,7 +10,9 @@ names its source in the columns source and source_ref:
 
 - USDA, Agricultural Research Service: FoodData Central, SR Legacy (April
   2018) and Foundation Foods (October 2026). https://fdc.nal.usda.gov/
-  Public domain (CC0 1.0). Salt is computed from sodium (mg × 2.5 / 1000).
+  Public domain (CC0 1.0). Salt is computed from sodium (mg × 2.5 / 1000);
+  carbohydrates are available carbohydrates (by summation, or "by
+  difference" minus dietary fiber) like the EU label and the BLS.
 
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version
   4.0 – Deutsche Nährstoffdatenbank. Karlsruhe.
@@ -21,6 +23,10 @@ names its source in the columns source and source_ref:
   protein, fat, saturated fatty acids, available carbohydrates, sugars,
   dietary fibre and salt; values rounded to three decimals; values below
   the limit of detection or traces set to 0.
+
+nutrition-extra.csv holds values for ingredients no source covers: a
+manufacturer's package label (named in source_ref) and averages, marked as
+estimated.
 
 The selection and the assignment of foods to GoMnom's ingredients
 (nutrition-mapping.csv) are CC0 1.0 as above. cmd/nutrition-build rebuilds

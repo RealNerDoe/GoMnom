@@ -15,7 +15,7 @@ import (
 )
 
 // Built-ins without bundled nutrition data: no source has a matching food.
-var withoutBundledNutrition = map[string]bool{"curry_paste_vegan": true, "garam_masala": true, "smoked_tofu": true}
+var withoutBundledNutrition = map[string]bool{"smoked_tofu": true}
 
 func TestBundledNutrition(t *testing.T) {
 	e := newCycleEnv(t, 1, false)
@@ -52,8 +52,12 @@ func TestBundledNutrition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(mapping)-1 != len(rows) {
-		t.Fatalf("mapping has %d rows, nutrition.csv %d; run make nutrition-data", len(mapping)-1, len(rows))
+	extra, err := os.ReadFile("../../seed/nutrition-extra.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(mapping) - 1 + bytes.Count(extra, []byte("\n")) - 1; n != len(rows) {
+		t.Fatalf("mapping and extra rows: %d, nutrition.csv: %d; run make nutrition-data", n, len(rows))
 	}
 	for i, m := range mapping[1:] {
 		r := rows[i]
@@ -71,7 +75,7 @@ func TestBundledNutrition(t *testing.T) {
 	}
 	// A bundled row that is no longer in the file is removed.
 	gone := estimate.Nutrition{Per100g: map[string]float64{"kcal": 100}, Basis: estimate.BasisOfficial, Source: "old", SourceRef: "x", EnteredVia: EnteredViaBundled}
-	if err := storage.UpsertNutrition(e.ctx, e.db.W, storage.NutritionEntry{IngredientID: "garam_masala", Nutrition: gone, UpdatedAt: e.clock.Now()}); err != nil {
+	if err := storage.UpsertNutrition(e.ctx, e.db.W, storage.NutritionEntry{IngredientID: "smoked_tofu", Nutrition: gone, UpdatedAt: e.clock.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := storage.SetNutritionDigest(e.ctx, e.db.W, "outdated"); err != nil {
@@ -87,7 +91,7 @@ func TestBundledNutrition(t *testing.T) {
 	if n := nut["onion"]; n.EnteredVia != "operator" || n.Per100g["kcal"] != 41 || n.Source != "Eigene Messung" {
 		t.Fatalf("operator data replaced: %+v", n)
 	}
-	if _, ok := nut["garam_masala"]; ok {
+	if _, ok := nut["smoked_tofu"]; ok {
 		t.Fatal("stale bundled row kept")
 	}
 	if n := nut["pumpkin"]; n.EnteredVia != EnteredViaBundled || n.SourceRef != "BLS G581000" || !strings.Contains(n.Source, "CC BY 4.0") {
