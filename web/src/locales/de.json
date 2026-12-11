@@ -466,7 +466,12 @@
     "mcpHint": "Diese Adresse in ChatGPT, Claude oder Claude Code als MCP-Server eintragen. Die App meldet sich dann im Browser an und fragt, welcher Haushalt und welche Rechte.",
     "mcpOff": "Der MCP-Endpunkt ist auf dieser Instanz aus. Er braucht GOMNOM_PUBLIC_BASE_URL mit https.",
     "mcpCopy": "Adresse kopieren",
-    "mcpCopied": "Adresse kopiert."
+    "mcpCopied": "Adresse kopiert.",
+    "edit": "Bearbeiten",
+    "editHint": "Gilt sofort; das Token bleibt gleich. Für geänderte Rechte bestätigst du dich noch einmal.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "saved": "{name} gespeichert."
   },
   "scopes": {
     "household:read": "Haushaltseinstellungen lesen",

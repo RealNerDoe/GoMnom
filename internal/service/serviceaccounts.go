@@ -170,10 +170,11 @@ func (s *Service) UpdateServiceAccount(ctx context.Context, sess storage.Session
 			if err := s.RequireRecentAuth(sess); err != nil {
 				return err
 			}
+			previous := cur.Scopes
 			if cur.Scopes, err = validScopes(*scopes); err != nil {
 				return err
 			}
-			details["scopes"] = cur.Scopes
+			details["scopes"], details["previousScopes"] = cur.Scopes, previous
 		}
 		cur.UpdatedAt = now
 		if err := storage.UpdateServiceAccount(ctx, tx, cur); err != nil {
