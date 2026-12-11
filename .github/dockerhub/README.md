@@ -27,7 +27,7 @@ GoMnom runs the weekly cycle of a household:
 
 Go · SQLite · Vue 3 PWA · one container, no external database or cloud account · REST API (OpenAPI 3.1) for agents and integrations · runs on a Raspberry Pi.
 
-> **Status:** release candidate `1.0.0-rc8`. Usable; expect small changes until `1.0.0`. Database migrations only go forward and keep your data across releases.
+> **Status:** release candidate `1.0.0-rc9`. Usable; expect small changes until `1.0.0`. Database migrations only go forward and keep your data across releases.
 
 **Source code and full documentation:** [github.com/RealNerDoe/GoMnom](https://github.com/RealNerDoe/GoMnom)
 
@@ -35,7 +35,7 @@ Go · SQLite · Vue 3 PWA · one container, no external database or cloud accoun
 
 | Tag         | Content                                                         |
 | ----------- | --------------------------------------------------------------- |
-| `1.0.0-rc8` | Release candidate for 1.0. Recommended until `1.0.0` is out     |
+| `1.0.0-rc9` | Release candidate for 1.0. Recommended until `1.0.0` is out     |
 | `edge`      | Latest untested state of the main branch, for test servers only |
 
 Release candidates get only their exact tag. From `1.0.0` on there are also `1` (recommended: all releases without breaking changes), `1.0` (latest patch release of a minor version), `1.0.0` (a fixed release) and `latest`.
@@ -51,7 +51,7 @@ GoMnom needs HTTPS on a real domain for passkeys and Web Push on phones. This se
 ```yaml
 services:
   gomnom:
-    image: nerdoe/gomnom:1.0.0-rc8
+    image: nerdoe/gomnom:1.0.0-rc9
     restart: unless-stopped
     user: "1000:1000"
     env_file: .env
@@ -107,7 +107,7 @@ docker run -d --name gomnom --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges:true \
   -v "$PWD/data:/data" -p 127.0.0.1:8080:8080 \
-  nerdoe/gomnom:1.0.0-rc8
+  nerdoe/gomnom:1.0.0-rc9
 printf '%s\n' 'a-long-test-password' | docker exec -i gomnom /gomnom user create-owner \
   --email you@example.org --name You --household Home --password-stdin
 ```
