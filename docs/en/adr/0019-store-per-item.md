@@ -1,6 +1,6 @@
 # ADR 0019: Where to buy: a store per shopping list item
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context
@@ -13,6 +13,7 @@ Once a week, after the vote, a household wants its AI app to research where the 
 - They belong to that week's list only. Like the checked state they survive recomputations of the list and disappear with it; nothing is kept beyond the week.
 - The shopping list in the PWA shows the items grouped by store as soon as one item has a store; items without one form a group of their own. Members can change or clear store and note of an item.
 - AI apps set them with one MCP tool for the whole list, `assign_stores` (week, and per item ID store and note). It needs the new scope `shopping:write`, which also allows nothing else.
+- The tool can be called again at any time, e.g. a day later with other offers: it overwrites store and note. Checked items stay unchanged, since they are already bought; the answer lists them as skipped.
 - GoMnom does not compare prices, optimize or fetch websites. Which store is cheapest is the app's research; GoMnom stores the answer and shows it.
 
 ## Consequences
