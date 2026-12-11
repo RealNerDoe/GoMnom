@@ -88,6 +88,12 @@ test('own ingredient with a price', async ({ page }) => {
   const form = page.getByTestId('ingredient-form')
   await form.locator('#i-de').fill(name)
   await form.locator('#i-cat').selectOption('chilled')
+  // An impossible density is marked at the field, not only in a general message.
+  await form.locator('#i-dens').fill('250')
+  await form.getByRole('button', { name: /Speichern|Save/ }).click()
+  await expect(form.locator('#i-dens')).toHaveAttribute('aria-invalid', 'true')
+  await expect(form.locator('.field-error')).toContainText(/25/)
+  await form.locator('#i-dens').fill('')
   await form.getByRole('button', { name: /Speichern|Save/ }).click()
 
   await page.getByTestId('catalog-search').fill(name)
@@ -119,5 +125,7 @@ test('own ingredient with a price', async ({ page }) => {
   await nutForm.locator('select[name="basis"]').selectOption('estimated')
   await nutForm.getByRole('button', { name: /eintragen|Enter own/ }).click()
   await expect(row.getByTestId('nutrition-meta')).toContainText(/Schätzung|estimate/)
-  expect(problems, problems.join('\n')).toEqual([])
+  // The 422 of the impossible density above is expected.
+  const unexpected = problems.filter((p) => !p.includes('422'))
+  expect(unexpected, unexpected.join('\n')).toEqual([])
 })

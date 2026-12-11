@@ -803,7 +803,7 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 	// (ADR 0019), in walking order within each store.
 	byStore := slices.ContainsFunc(v.Items, func(it storage.ShoppingItem) bool { return !it.Checked && !it.Obsolete && it.Store != "" })
 	groups := map[string][]string{}
-	rank := map[string]int{}
+	inStore := map[string]map[string][]string{} // store key → section → lines
 	for _, it := range v.Items {
 		if it.Checked || it.Obsolete {
 			continue
@@ -846,37 +846,45 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 			if it.ProductNote != "" {
 				line += " (" + it.ProductNote + ")"
 			}
-			rank[line] = slices.Index(append(slices.Clone(catalog.Categories), "restock"), section)
-			section = "store:" + it.Store
+			key := "store:" + it.Store
+			if inStore[key] == nil {
+				inStore[key] = map[string][]string{}
+			}
+			inStore[key][section] = append(inStore[key][section], line)
+			continue
 		}
 		groups[section] = append(groups[section], line)
 	}
 	if byStore {
+		// Per store the sections in walking order, indented below it.
 		var stores []string
-		for k := range groups {
-			if st, ok := strings.CutPrefix(k, "store:"); ok && st != "" {
+		for k := range inStore {
+			if st := strings.TrimPrefix(k, "store:"); st != "" {
 				stores = append(stores, st)
 			}
 		}
 		slices.Sort(stores)
 		var b strings.Builder
-		for _, key := range append(append(withPrefix("store:", stores), "store:"), "review") {
-			lines := groups[key]
-			if len(lines) == 0 {
+		for _, key := range append(withPrefix("store:", stores), "store:") {
+			if len(inStore[key]) == 0 {
 				continue
 			}
-			slices.SortStableFunc(lines, func(x, y string) int { return rank[x] - rank[y] })
 			title := strings.TrimPrefix(key, "store:")
-			switch key {
-			case "store:":
+			if title == "" {
 				title = names["nostore"]
-			case "review":
-				title = names["review"]
 			}
 			if b.Len() > 0 {
 				b.WriteString("\n")
 			}
-			b.WriteString(title + "\n" + strings.Join(lines, "\n") + "\n")
+			b.WriteString(title + "\n")
+			for _, section := range append(slices.Clone(catalog.Categories), "restock") {
+				if lines := inStore[key][section]; len(lines) > 0 {
+					b.WriteString("  " + names[section] + "\n  " + strings.Join(lines, "\n  ") + "\n")
+				}
+			}
+		}
+		if lines := groups["review"]; len(lines) > 0 {
+			b.WriteString("\n" + names["review"] + "\n" + strings.Join(lines, "\n") + "\n")
 		}
 		return b.String(), nil
 	}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -704,7 +705,7 @@ func TestMCPExistingAppGetsNewScopes(t *testing.T) {
 					}
 				}
 			}
-			if rr := tc.person.do("GET", "/api/v1/households/"+hh+"/shopping/2026-W51/text?lang=de", nil, nil); !strings.Contains(rr.Body.String(), "ALDI Nord "+tc.name+"\n") ||
+			if rr := tc.person.do("GET", "/api/v1/households/"+hh+"/shopping/2026-W51/text?lang=de", nil, nil); !regexp.MustCompile(`ALDI Nord `+tc.name+`\n  [^- \n][^\n]*\n  - `).MatchString(rr.Body.String()) ||
 				!strings.Contains(rr.Body.String(), "(1 kg, 1.99 €)") || !strings.Contains(rr.Body.String(), "Ohne Markt\n") {
 				t.Errorf("text grouped by store:\n%s", rr.Body)
 			}

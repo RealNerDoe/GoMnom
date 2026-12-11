@@ -130,11 +130,14 @@ func (s *Service) UpdateHousehold(ctx context.Context, userID, householdID strin
 			}
 			h.Timezone, changed = *patch.Timezone, append(changed, "timezone")
 		}
+		pricesChanged := false
 		if patch.Profile != nil {
 			p := *patch.Profile
 			if err := p.Validate(); err != nil {
 				return toValidation(err)
 			}
+			old := cur.Profile
+			pricesChanged = old.CurrencyCode() != p.CurrencyCode() || old.PriceCurrent() != p.PriceCurrent() || old.PriceOutdated() != p.PriceOutdated()
 			cur.Profile, changed = p, append(changed, "profile")
 		}
 		h.Profile = mustJSON(cur.Profile)
@@ -149,8 +152,15 @@ func (s *Service) UpdateHousehold(ctx context.Context, userID, householdID strin
 		if out, err = decodeHousehold(h); err != nil {
 			return err
 		}
-		return storage.InsertAudit(ctx, tx, storage.AuditEvent{HouseholdID: householdID, ActorUserID: userID, Action: "household.updated",
-			TargetType: "household", TargetID: householdID, Details: map[string]any{"fields": changed}, CreatedAt: now})
+		if err := storage.InsertAudit(ctx, tx, storage.AuditEvent{HouseholdID: householdID, ActorUserID: userID, Action: "household.updated",
+			TargetType: "household", TargetID: householdID, Details: map[string]any{"fields": changed}, CreatedAt: now}); err != nil {
+			return err
+		}
+		if pricesChanged {
+			// Costs in the shopping lists depend on currency and price age.
+			return s.recomputeUpcoming(ctx, tx, householdID, now)
+		}
+		return nil
 	})
 	return out, err
 }

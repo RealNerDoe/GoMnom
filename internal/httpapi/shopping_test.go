@@ -211,3 +211,56 @@ func TestShoppingEventsStreamEndsAfterSignOut(t *testing.T) {
 		t.Fatal("stream outlived the session")
 	}
 }
+
+// Prices are part of the list's costs: a new reference price or purchase
+// shows in the stored list at once, not only after the next plan or pantry
+// change (reported by an AI app after set_reference_price).
+func TestShoppingCostsFollowPrices(t *testing.T) {
+	_, hh, anna, _ := publishedWeek(t)
+	base := "/api/v1/households/" + hh
+	list := func() ShoppingList {
+		t.Helper()
+		return decodeJSON[ShoppingList](t, anna.do("GET", base+"/shopping/2026-W51", nil, nil))
+	}
+	before := list()
+	var target ShoppingItem
+	for _, it := range before.Items {
+		if it.IngredientId != nil && it.CostMinor == nil && it.Unit != nil && (*it.Unit == "g" || *it.Unit == "piece" || *it.Unit == "ml") {
+			target = it
+			break
+		}
+	}
+	if target.Id == "" {
+		t.Fatal("no unpriced item on the list")
+	}
+	unit := *target.Unit
+	ref := base + "/ingredients/" + *target.IngredientId + "/reference-price"
+	if rr := anna.do("PUT", ref, map[string]any{"priceMinor": 1000, "amount": "1", "unit": unit, "basis": "estimated", "source": "test"}, nil); rr.Code != 200 {
+		t.Fatalf("reference price: %d %s", rr.Code, rr.Body)
+	}
+	costOf := func(l ShoppingList) *int64 {
+		for _, it := range l.Items {
+			if it.Id == target.Id {
+				return it.CostMinor
+			}
+		}
+		t.Fatal("item gone")
+		return nil
+	}
+	after := list()
+	if c := costOf(after); c == nil || *c <= 0 || after.KnownMinor <= before.KnownMinor {
+		t.Fatalf("reference price not in the list: cost %v, known %d → %d", c, before.KnownMinor, after.KnownMinor)
+	}
+	if rr := anna.do("DELETE", ref, nil, nil); rr.Code != 204 {
+		t.Fatalf("remove reference price: %d", rr.Code)
+	}
+	if c := costOf(list()); c != nil {
+		t.Fatalf("removed reference price still counted: %d", *c)
+	}
+	if rr := anna.do("POST", base+"/ingredients/"+*target.IngredientId+"/prices", map[string]any{"priceMinor": 500, "amount": "1", "unit": unit}, nil); rr.Code != 201 {
+		t.Fatalf("price: %d %s", rr.Code, rr.Body)
+	}
+	if c := costOf(list()); c == nil || *c <= 0 {
+		t.Fatal("purchase not in the list")
+	}
+}

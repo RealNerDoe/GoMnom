@@ -124,10 +124,14 @@ function amount(a: string | undefined, unit: string): string {
           :key="i"
         >
           <span class="amount">{{ amount(l.amount, l.unit) }}</span>
-          <span>{{ l.name }}<small
+          <!-- The comma sticks to the name, so a wrapped note never starts with it. -->
+          <span>{{ l.name }}<span
+            v-if="l.note"
+            class="hint sep"
+          >, </span><small
             v-if="l.note"
             class="hint note"
-          >, {{ l.note }}</small></span>
+          >{{ l.note }}</small></span>
         </li>
       </ul>
     </details>

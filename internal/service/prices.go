@@ -224,8 +224,11 @@ func (s *Service) AddPrice(ctx context.Context, a Actor, householdID, ingredient
 		if err := storage.InsertPrice(ctx, tx, out); err != nil {
 			return err
 		}
-		return storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "price.added", TargetType: "ingredient",
-			TargetID: ingredientID, Details: map[string]any{"new": priceDetails(p), "via": a.enteredVia()}, CreatedAt: out.CreatedAt}))
+		if err := storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "price.added", TargetType: "ingredient",
+			TargetID: ingredientID, Details: map[string]any{"new": priceDetails(p), "via": a.enteredVia()}, CreatedAt: out.CreatedAt})); err != nil {
+			return err
+		}
+		return s.recomputeUpcoming(ctx, tx, householdID, out.CreatedAt)
 	})
 	return out, err
 }
@@ -268,8 +271,11 @@ func (s *Service) DeletePrice(ctx context.Context, a Actor, householdID, priceID
 		if err := storage.DeletePrice(ctx, tx, householdID, priceID); err != nil {
 			return err
 		}
-		return storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "price.removed", TargetType: "ingredient",
-			TargetID: old.IngredientID, Details: map[string]any{"old": priceDetails(old.Price), "via": a.enteredVia()}, CreatedAt: s.now()}))
+		if err := storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "price.removed", TargetType: "ingredient",
+			TargetID: old.IngredientID, Details: map[string]any{"old": priceDetails(old.Price), "via": a.enteredVia()}, CreatedAt: s.now()})); err != nil {
+			return err
+		}
+		return s.recomputeUpcoming(ctx, tx, householdID, s.now())
 	})
 }
 
@@ -338,8 +344,11 @@ func (s *Service) SetReferencePrice(ctx context.Context, a Actor, householdID, i
 		if err := storage.UpsertReferencePrice(ctx, tx, out); err != nil {
 			return err
 		}
-		return storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "reference_price.set",
-			TargetType: "ingredient", TargetID: ingredientID, Details: details, CreatedAt: out.UpdatedAt}))
+		if err := storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "reference_price.set",
+			TargetType: "ingredient", TargetID: ingredientID, Details: details, CreatedAt: out.UpdatedAt})); err != nil {
+			return err
+		}
+		return s.recomputeUpcoming(ctx, tx, householdID, out.UpdatedAt)
 	})
 	return out, err
 }
@@ -357,9 +366,12 @@ func (s *Service) DeleteReferencePrice(ctx context.Context, a Actor, householdID
 		if err := storage.DeleteReferencePrice(ctx, tx, householdID, ingredientID); err != nil {
 			return err
 		}
-		return storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "reference_price.removed",
+		if err := storage.InsertAudit(ctx, tx, a.audit(storage.AuditEvent{HouseholdID: householdID, Action: "reference_price.removed",
 			TargetType: "ingredient", TargetID: ingredientID, Details: map[string]any{"old": priceDetails(old.Price), "via": a.enteredVia()},
-			CreatedAt: s.now()}))
+			CreatedAt: s.now()})); err != nil {
+			return err
+		}
+		return s.recomputeUpcoming(ctx, tx, householdID, s.now())
 	})
 }
 
