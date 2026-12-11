@@ -4,7 +4,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IssuedTokenCard from '@/components/IssuedTokenCard.vue'
 import ConnectedAppsSection from '@/components/ConnectedAppsSection.vue'
-import { api, call, type ServiceAccount } from '@/api/client'
+import ScopeChecklist from '@/components/ScopeChecklist.vue'
+import { api, call, type Scope, type ServiceAccount } from '@/api/client'
 import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { withReauth } from '@/composables/reauth'
@@ -78,6 +79,36 @@ const remove = (a: ServiceAccount) =>
     await call(api.DELETE('/households/{householdId}/service-accounts/{serviceAccountId}', {
       params: { path: { householdId: session.current!.id, serviceAccountId: a.id } },
     }))
+  })
+
+// ---- editing name and scopes ----------------------------------------------
+const editing = ref<{ id: string; name: string; scopes: Scope[] } | null>(null)
+
+function startEdit(a: ServiceAccount): void {
+  editing.value = { id: a.id, name: a.name, scopes: [...a.scopes] }
+}
+
+/** Saves only what changed: a scope change needs a recent sign-in, a new name does not. */
+const saveEdit = (a: ServiceAccount) =>
+  run(async () => {
+    const e = editing.value
+    if (!e) return
+    const name = e.name.trim()
+    const scopesChanged = e.scopes.length !== a.scopes.length || e.scopes.some((s) => !a.scopes.includes(s))
+    const body: { name?: string; scopes?: Scope[] } = {}
+    if (name !== a.name) body.name = name
+    if (scopesChanged) body.scopes = e.scopes
+    if (body.name !== undefined || body.scopes) {
+      const res = await withReauth(() =>
+        call(api.PATCH('/households/{householdId}/service-accounts/{serviceAccountId}', {
+          params: { path: { householdId: session.current!.id, serviceAccountId: a.id } },
+          body,
+        })),
+      )
+      if (!res) return
+    }
+    editing.value = null
+    message.value = t('integrations.saved', { name: name || a.name })
   })
 
 function expired(a: ServiceAccount): boolean {
@@ -197,6 +228,15 @@ function expired(a: ServiceAccount): boolean {
           </div>
           <div class="list-end stacked">
             <button
+              v-if="editing?.id !== a.id"
+              type="button"
+              class="ghost"
+              data-testid="edit-service-account"
+              @click="startEdit(a)"
+            >
+              {{ t('integrations.edit') }}
+            </button>
+            <button
               type="button"
               class="ghost"
               @click="rotate(a)"
@@ -211,6 +251,41 @@ function expired(a: ServiceAccount): boolean {
               {{ t('integrations.delete') }}
             </button>
           </div>
+          <form
+            v-if="editing?.id === a.id"
+            class="account-edit"
+            data-testid="service-account-edit"
+            @submit.prevent="saveEdit(a)"
+          >
+            <div class="field">
+              <label :for="`sa-name-${a.id}`">{{ t('integrations.name') }}</label>
+              <input
+                :id="`sa-name-${a.id}`"
+                v-model="editing.name"
+                maxlength="60"
+                required
+              >
+            </div>
+            <ScopeChecklist v-model="editing.scopes" />
+            <p class="hint">
+              {{ t('integrations.editHint') }}
+            </p>
+            <div class="actions">
+              <button
+                type="submit"
+                :disabled="!editing.scopes.length || !editing.name.trim()"
+              >
+                {{ t('integrations.save') }}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                @click="editing = null"
+              >
+                {{ t('integrations.cancel') }}
+              </button>
+            </div>
+          </form>
         </li>
       </ul>
       <p
@@ -233,5 +308,11 @@ function expired(a: ServiceAccount): boolean {
 }
 .mcp-url {
   font-size: 1rem;
+}
+.account-edit {
+  flex-basis: 100%;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 0 0.25rem;
 }
 </style>

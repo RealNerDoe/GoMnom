@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import IssuedTokenCard from '@/components/IssuedTokenCard.vue'
+import ScopeChecklist from '@/components/ScopeChecklist.vue'
 import { api, call, type Scope } from '@/api/client'
 import { useErrorText } from '@/composables/errors'
 import { withReauth } from '@/composables/reauth'
@@ -14,7 +15,6 @@ const session = useSessionStore()
 const router = useRouter()
 const errorText = useErrorText()
 
-const SCOPES: Scope[] = ['household:read', 'recipes:read', 'recipes:write', 'jobs:claim', 'jobs:complete', 'calendar:read', 'shopping:read']
 const VALIDITY = [30, 90, 365]
 
 const name = ref('')
@@ -30,12 +30,6 @@ const isManager = computed(() => session.current?.role === 'owner' || session.cu
 
 // A token belongs to one household; switching households starts over.
 watch(() => session.current?.id, () => { issued.value = null })
-
-function toggle(s: Scope): void {
-  const i = scopes.value.indexOf(s)
-  if (i >= 0) scopes.value.splice(i, 1)
-  else scopes.value.push(s)
-}
 
 async function create(): Promise<void> {
   if (!session.current) return
@@ -131,27 +125,7 @@ async function create(): Promise<void> {
           </select>
         </div>
       </div>
-      <fieldset class="plain field">
-        <legend class="label">
-          {{ t('integrations.scopes') }}
-        </legend>
-        <div class="scope-grid">
-          <label
-            v-for="s in SCOPES"
-            :key="s"
-            class="check-row"
-          >
-            <input
-              type="checkbox"
-              name="scopes"
-              :value="s"
-              :checked="scopes.includes(s)"
-              @change="toggle(s)"
-            >
-            <span>{{ t(`scopes.${s}`) }}<code class="hint">{{ s }}</code></span>
-          </label>
-        </div>
-      </fieldset>
+      <ScopeChecklist v-model="scopes" />
       <p
         v-if="error"
         class="alert error"
@@ -177,10 +151,3 @@ async function create(): Promise<void> {
   </section>
 </template>
 
-<style scoped>
-.scope-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 0.5rem 1.5rem;
-}
-</style>
