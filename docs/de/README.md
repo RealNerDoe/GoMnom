@@ -323,4 +323,5 @@ docs/                Dokumentation (en/de), ADRs
 | [0014](adr/0014-system-maintainer.md)                     | System-Maintainer auf eigenem Port                                   |
 | [0015](adr/0015-recipe-sharing.md)                        | Rezepte per Einladung teilen                                         |
 | [0016](adr/0016-two-factor-authentication.md)             | Zwei-Faktor-Anmeldung                                                |
+| [0017](adr/0017-recipe-platform.md)                       | Anbindung an eine Rezeptplattform                                    |
 | [0018](adr/0018-catalog-data.md)                          | Herkunft von Nährwerten, Referenzpreise, Katalogpflege durch KI-Apps |
