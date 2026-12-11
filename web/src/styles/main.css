@@ -961,6 +961,11 @@ button.ghost.danger:hover {
   margin-top: 1rem;
 }
 
+/* ... and the content below them keeps clear as well. */
+:where(.card, form, section, main, .manage-content, fieldset) > .alert + * {
+  margin-top: 1rem;
+}
+
 :where(.form-grid, .actions, .savebar, .field-row, .chips) > .alert {
   margin-top: 0;
 }
