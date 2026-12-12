@@ -1579,7 +1579,8 @@ export interface paths {
          * Record what the household paid (any member).
          * @description A real purchase, in the household's currency. Bearer scope:
          *     `prices:write` (ADR 0018); at most 500 writes of nutrition values and
-         *     prices per day and token (429 beyond).
+         *     prices per day and token (429 beyond). Send an `Idempotency-Key`
+         *     when the request may be retried, e.g. from an offline queue.
          */
         post: operations["addPrice"];
         delete?: never;
@@ -7263,7 +7264,10 @@ export interface operations {
     addPrice: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-chosen key (1–255 printable ASCII characters) that makes a write safe to retry for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 householdId: components["parameters"]["HouseholdId"];
                 ingredientId: components["parameters"]["IngredientId"];

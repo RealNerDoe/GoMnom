@@ -1472,5 +1472,22 @@
       "outdated": "veraltet",
       "reference": "Referenzpreis"
     }
+  },
+  "priceCapture": {
+    "title": "Was hat {name} gekostet?",
+    "price": "Preis ({currency})",
+    "amount": "Menge",
+    "unit": "Einheit",
+    "store": "Laden",
+    "save": "Preis speichern",
+    "skip": "Überspringen",
+    "off": "Nicht mehr fragen",
+    "invalid": "Bitte Preis und Menge als Zahl eingeben, z. B. 2,49 und 500.",
+    "saved": "Preis für {name} gespeichert.",
+    "queued": "Preis für {name} wird gesendet, sobald du wieder online bist.",
+    "failed": "Diese Preise konnten nicht gespeichert werden:",
+    "toggle": "Preise beim Abhaken erfassen",
+    "source": "Einkaufsliste",
+    "stores": "Märkte"
   }
 }

@@ -1472,5 +1472,22 @@
       "outdated": "outdated",
       "reference": "reference price"
     }
+  },
+  "priceCapture": {
+    "title": "What did {name} cost?",
+    "price": "Price ({currency})",
+    "amount": "Amount",
+    "unit": "Unit",
+    "store": "Store",
+    "save": "Save price",
+    "skip": "Skip",
+    "off": "Stop asking",
+    "invalid": "Please enter price and amount as numbers, e.g. 2.49 and 500.",
+    "saved": "Price for {name} saved.",
+    "queued": "Price for {name} will be sent once you are back online.",
+    "failed": "These prices could not be saved:",
+    "toggle": "Note prices when checking off",
+    "source": "shopping list",
+    "stores": "Stores"
   }
 }

@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, ApiError, call, type ShoppingItem } from '@/api/client'
+import { api, ApiError, call, type PriceInput, type ShoppingItem } from '@/api/client'
 import { promptDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { formatMinor, shoppingQuantity } from '@/lib/amount'
@@ -13,6 +13,7 @@ import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
 import { useShoppingStore, type OpConflict } from '@/stores/shopping'
 import PantryCheck from '@/components/PantryCheck.vue'
+import PriceCapture from '@/components/PriceCapture.vue'
 
 const CATEGORIES = ['produce', 'bakery', 'chilled', 'frozen', 'dry', 'canned', 'spices', 'other'] as const
 
@@ -130,14 +131,25 @@ function sections(list: ShoppingItem[], prefix = ''): Section[] {
 /** Groups (stores or categories) folded away on this device, per household and week. */
 const collapsed = ref(new Set<string>())
 const collapseKey = computed(() => `gomnom.shopping.collapsed.${hh.value}.${week.value}`)
+// Until someone folds a group here, a list with several stores starts with
+// all of them folded: open the store you are in.
+const folded = ref(false)
 watch(collapseKey, (k) => {
+  let saved: string | null = null
   try {
-    collapsed.value = new Set(JSON.parse(localStorage.getItem(k) ?? '[]') as string[])
+    saved = localStorage.getItem(k)
+  } catch {
+    // storage blocked: the default applies
+  }
+  folded.value = saved !== null
+  try {
+    collapsed.value = new Set(JSON.parse(saved ?? '[]') as string[])
   } catch {
     collapsed.value = new Set()
   }
 }, { immediate: true })
 function toggleStore(key: string): void {
+  folded.value = true
   const next = new Set(collapsed.value)
   if (next.has(key)) next.delete(key)
   else next.add(key)
@@ -164,6 +176,9 @@ const groups = computed(() => {
   }
   return sections(rest).map((sec) => ({ key: sec.key, title: sec.title, sections: [{ ...sec, title: '' }] }))
 })
+watch(groups, (gs) => {
+  if (!folded.value && byStore.value && gs.length > 1) collapsed.value = new Set(gs.map((g) => g.key))
+}, { immediate: true })
 const openCount = computed(() => items.value.filter((i) => !i.checked && !i.obsolete && !covered.value.includes(i)).length)
 
 const money = (minor: number) => formatMinor(minor, shop.list?.currency ?? 'EUR', locale.value)
@@ -176,9 +191,73 @@ const cost = computed(() => {
   return ''
 })
 
-async function toggle(it: ShoppingItem): Promise<void> {
+// ---- prices while shopping ----------------------------------------------
+// Offered after checking an item off; this device remembers the switch.
+const CAPTURE_KEY = 'gomnom.priceCapture'
+const LAST_STORE_KEY = 'gomnom.shopping.lastStore' // cleared on logout with the lists
+/** A store used this recently is where the person stands now. */
+const CURRENT_STORE_MS = 60 * 60 * 1000
+function stored(key: string): string | null {
   try {
-    await shop.change({ kind: it.checked ? 'uncheck' : 'check', itemId: it.id })
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // storage blocked: the setting lasts for this page only
+  }
+}
+const capturePrices = ref(stored(CAPTURE_KEY) !== 'off')
+watch(capturePrices, (on) => {
+  store(CAPTURE_KEY, on ? 'on' : 'off')
+  if (!on) capture.value = null
+})
+const capture = ref<ShoppingItem | null>(null)
+function readLastStore(): { store: string; at: number } {
+  try {
+    const v = JSON.parse(stored(LAST_STORE_KEY) ?? 'null') as { store?: unknown; at?: unknown } | null
+    return { store: typeof v?.store === 'string' ? v.store : '', at: typeof v?.at === 'number' ? v.at : 0 }
+  } catch {
+    return { store: '', at: 0 }
+  }
+}
+const lastStore = ref(readLastStore())
+const currentStore = computed(() => (capture.value && Date.now() - lastStore.value.at < CURRENT_STORE_MS ? lastStore.value.store : ''))
+/** The week's stores and the last one used, for one-tap choice. */
+const captureStores = computed(() => {
+  const names = new Set<string>()
+  for (const it of shop.list?.items ?? []) if (it.store) names.add(it.store)
+  if (lastStore.value.store) names.add(lastStore.value.store)
+  return [...names].sort((a, b) => a.localeCompare(b, locale.value))
+})
+
+async function savePrice(body: PriceInput): Promise<void> {
+  const it = capture.value
+  if (!it?.ingredientId) return
+  capture.value = null
+  if (body.store) {
+    lastStore.value = { store: body.store, at: Date.now() }
+    store(LAST_STORE_KEY, JSON.stringify(lastStore.value))
+  }
+  try {
+    await shop.recordPrice(it.ingredientId, name(it), body)
+    message.value = shop.offline ? t('priceCapture.queued', { name: name(it) }) : t('priceCapture.saved', { name: name(it) })
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function toggle(it: ShoppingItem): Promise<void> {
+  const checking = !it.checked
+  // Only catalog ingredients have prices; manual items have none.
+  if (checking && capturePrices.value && it.ingredientId && !it.manual && !it.obsolete) capture.value = { ...it }
+  else if (!checking && capture.value?.id === it.id) capture.value = null
+  try {
+    await shop.change({ kind: checking ? 'check' : 'uncheck', itemId: it.id })
   } catch (e) {
     error.value = errorText(e)
   }
@@ -344,8 +423,31 @@ function go(delta: number): void {
     role="status"
     data-testid="shopping-offline"
   >
-    {{ shop.pending.length ? t('shopping.offlinePending', { n: shop.pending.length }) : t('shopping.offline') }}
+    {{ shop.pending.length + shop.prices.length ? t('shopping.offlinePending', { n: shop.pending.length + shop.prices.length }) : t('shopping.offline') }}
   </p>
+  <div
+    v-if="shop.priceErrors.length"
+    class="alert error"
+    role="alert"
+    data-testid="price-errors"
+  >
+    <p>{{ t('priceCapture.failed') }}</p>
+    <ul>
+      <li
+        v-for="(pe, k) in shop.priceErrors"
+        :key="k"
+      >
+        {{ pe.name }}: {{ pe.error }}
+      </li>
+    </ul>
+    <button
+      type="button"
+      class="secondary"
+      @click="shop.priceErrors.splice(0)"
+    >
+      {{ t('shopping.conflicts.ok') }}
+    </button>
+  </div>
 
   <section
     v-if="shop.conflicts.length"
@@ -430,6 +532,16 @@ function go(delta: number): void {
   </form>
 
   <template v-if="shop.list">
+    <div class="list-tools">
+      <label class="chip">
+        <input
+          v-model="capturePrices"
+          type="checkbox"
+          data-testid="capture-toggle"
+        >
+        <span>{{ t('priceCapture.toggle') }}</span>
+      </label>
+    </div>
     <section
       v-for="g in groups"
       :key="g.key"
@@ -472,6 +584,7 @@ function go(delta: number): void {
               v-for="it in sec.items"
               :key="it.id"
               :class="{ checked: it.checked, obsolete: it.obsolete }"
+              :data-ingredient="it.ingredientId"
               data-testid="shopping-item"
             >
               <label class="check">
@@ -634,6 +747,24 @@ function go(delta: number): void {
         :title="shop.live ? t('shopping.liveHint') : t('shopping.pollingHint')"
       >{{ shop.live ? t('shopping.live') : t('shopping.polling') }}</span>
     </div>
+
+    <div
+      v-if="capture"
+      class="price-capture-spacer"
+      aria-hidden="true"
+    />
+    <PriceCapture
+      v-if="capture"
+      :item="capture"
+      :name="name(capture)"
+      :currency="shop.list.currency"
+      :last-store="lastStore.store"
+      :current-store="currentStore"
+      :stores="captureStores"
+      @save="savePrice"
+      @skip="capture = null"
+      @off="capturePrices = false"
+    />
   </template>
 </template>
 

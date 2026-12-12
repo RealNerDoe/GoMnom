@@ -4535,6 +4535,12 @@ type UpdateIngredientParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// AddPriceParams defines parameters for AddPrice.
+type AddPriceParams struct {
+	// IdempotencyKey Client-chosen key (1–255 printable ASCII characters) that makes a write safe to retry for 24 hours.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SetHouseholdNotificationsParams defines parameters for SetHouseholdNotifications.
 type SetHouseholdNotificationsParams struct {
 	IfMatch *string `json:"If-Match,omitempty"`
@@ -5034,7 +5040,7 @@ type ServerInterface interface {
 	ListIngredientPrices(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
 	// AddPrice Record what the household paid (any member).
 	// (POST /households/{householdId}/ingredients/{ingredientId}/prices)
-	AddPrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
+	AddPrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId, params AddPriceParams)
 	// DeleteReferencePrice Remove the household's reference price.
 	// (DELETE /households/{householdId}/ingredients/{ingredientId}/reference-price)
 	DeleteReferencePrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId)
@@ -7359,8 +7365,32 @@ func (siw *ServerInterfaceWrapper) AddPrice(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddPriceParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddPrice(w, r, householdId, ingredientId)
+		siw.Handler.AddPrice(w, r, householdId, ingredientId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14126,6 +14156,7 @@ func (response ListIngredientPricesdefaultApplicationProblemPlusJSONResponse) Vi
 type AddPriceRequestObject struct {
 	HouseholdId  HouseholdId  `json:"householdId"`
 	IngredientId IngredientId `json:"ingredientId"`
+	Params       AddPriceParams
 	Body         *AddPriceJSONRequestBody
 }
 
@@ -21919,11 +21950,12 @@ func (sh *strictHandler) ListIngredientPrices(w http.ResponseWriter, r *http.Req
 }
 
 // AddPrice operation middleware
-func (sh *strictHandler) AddPrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId) {
+func (sh *strictHandler) AddPrice(w http.ResponseWriter, r *http.Request, householdId HouseholdId, ingredientId IngredientId, params AddPriceParams) {
 	var request AddPriceRequestObject
 
 	request.HouseholdId = householdId
 	request.IngredientId = ingredientId
+	request.Params = params
 
 	var body AddPriceJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {

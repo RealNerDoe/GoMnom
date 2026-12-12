@@ -891,6 +891,75 @@ fieldset:disabled .chip {
   flex-wrap: wrap;
 }
 
+/* Offered after checking an item off; fixed at the bottom of the screen
+   while the list scrolls. The spacer keeps the last items reachable. */
+.price-capture {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100% - 1rem, 52rem);
+  z-index: 20;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 25%);
+}
+
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.store-chips .chip {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Buttons, not checkboxes: no box in front. */
+.store-chips .chip::before {
+  content: none;
+}
+
+.store-chips .chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+/* Settings of the list for this device, above the groups. */
+.list-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 1rem 0;
+}
+
+.price-capture-spacer {
+  height: 22rem;
+}
+
+.price-capture-title {
+  margin: 0 0 0.5rem;
+  font-weight: 650;
+}
+
+.price-capture-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(5rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* The store takes a row of its own: chips of the week's stores, then the
+   text field for any other. */
+.price-capture-fields .store {
+  grid-column: 1 / -1;
+}
+
 /* Next to a labelled input, the buttons line up with the input, not with
    label and input together. */
 .savebar:has(> .field) {
