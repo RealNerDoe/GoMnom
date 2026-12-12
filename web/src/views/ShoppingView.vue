@@ -127,7 +127,7 @@ function sections(list: ShoppingItem[], prefix = ''): Section[] {
   return out.filter((sec) => sec.items.length)
 }
 
-/** Stores folded away on this device, per household and week. */
+/** Groups (stores or categories) folded away on this device, per household and week. */
 const collapsed = ref(new Set<string>())
 const collapseKey = computed(() => `gomnom.shopping.collapsed.${hh.value}.${week.value}`)
 watch(collapseKey, (k) => {
@@ -436,23 +436,17 @@ function go(delta: number): void {
       class="card group"
       :data-testid="byStore ? 'store-group' : undefined"
     >
-      <h2 v-if="!byStore">
-        {{ g.title }}
-      </h2>
-      <h2
-        v-else
-        class="store-head"
-      >
+      <h2 class="group-head">
         <button
           type="button"
-          class="store-toggle"
+          class="band"
           :aria-expanded="!collapsed.has(g.key)"
-          :aria-controls="`store-${g.key}`"
-          data-testid="store-toggle"
+          :aria-controls="`group-${g.key}`"
+          :data-testid="byStore ? 'store-toggle' : 'group-toggle'"
           @click="toggleStore(g.key)"
         >
-          <span class="store-name">{{ g.title }}</span>
-          <span class="store-count">{{ t('shopping.openCount', { n: openIn(g) }) }}</span>
+          <span class="band-title">{{ g.title }}</span>
+          <span class="band-meta">{{ t('shopping.openCount', { n: openIn(g) }) }}</span>
           <span
             class="chevron"
             aria-hidden="true"
@@ -460,8 +454,8 @@ function go(delta: number): void {
         </button>
       </h2>
       <div
-        v-show="!byStore || !collapsed.has(g.key)"
-        :id="`store-${g.key}`"
+        v-show="!collapsed.has(g.key)"
+        :id="`group-${g.key}`"
       >
         <template
           v-for="sec in g.sections"
@@ -568,7 +562,12 @@ function go(delta: number): void {
       v-if="review.length"
       class="card group review"
     >
-      <h2>{{ t('shopping.review') }}</h2>
+      <div class="band">
+        <h2 class="band-title">
+          {{ t('shopping.review') }}
+        </h2>
+        <span class="band-meta">{{ review.length }}</span>
+      </div>
       <p class="hint">
         {{ t('shopping.reviewHint') }}
       </p>
@@ -595,13 +594,19 @@ function go(delta: number): void {
       v-if="covered.length"
       class="card"
     >
-      <summary>{{ t('shopping.covered', { n: covered.length }) }}</summary>
+      <summary class="band">
+        <span class="band-title">{{ t('shopping.covered', { n: covered.length }) }}</span>
+        <span
+          class="chevron"
+          aria-hidden="true"
+        />
+      </summary>
       <ul class="plain-list covered">
         <li
           v-for="it in covered"
           :key="it.id"
         >
-          {{ name(it) }} <span class="hint">{{ needText(it) }}</span>
+          {{ name(it) }} <span class="hint">{{ it.toTaste ? t('units.to_taste') : needText(it) }}</span>
         </li>
       </ul>
     </details>
@@ -654,38 +659,8 @@ function go(delta: number): void {
   margin: 0;
   padding: 0;
 }
-/* Stores: a tinted band with an accent that folds the store away. */
-.store-head {
-  margin: 0;
-}
-.store-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.6rem 0.9rem;
-  border: 0;
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-}
-.store-name {
-  flex: 1;
-}
-.store-count {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-.store-toggle .chevron {
-  border-color: var(--text);
-}
-.store-toggle[aria-expanded='false'] .chevron {
-  transform: translateY(1px) rotate(-45deg);
+.group-head {
+  margin: 0 0 0.35rem;
 }
 /* Categories inside a store: just bold. */
 .section-title {

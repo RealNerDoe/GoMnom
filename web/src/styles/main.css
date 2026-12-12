@@ -1978,15 +1978,64 @@ a.button.secondary {
   border-style: dashed;
 }
 
-.plan-day-head {
+/* Band: the head of a group the eye looks for (a store, a category of
+   the shopping list, a day of the plan, a class of the vote). Tinted with
+   an accent on the left; as a button or summary it folds the group. */
+.band {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
 }
 
-.plan-day-head h2 {
+.band-title {
+  flex: 1;
+  margin: 0;
   font-size: 1rem;
+  font-weight: 700;
+}
+
+.band-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+button.band,
+summary.band {
+  cursor: pointer;
+}
+
+summary.band {
+  list-style: none;
+}
+
+summary.band::-webkit-details-marker {
+  display: none;
+}
+
+.band .chevron {
+  flex-shrink: 0;
+  border-color: var(--text);
+}
+
+button.band[aria-expanded='false'] .chevron,
+details:not([open]) > summary.band .chevron {
+  transform: translateY(1px) rotate(-45deg);
+}
+
+.band + * {
+  margin-top: 0.75rem;
 }
 
 .plan-meal {

@@ -308,9 +308,11 @@ function go(delta: number): void {
         class="card plan-day"
         :class="{ away: isAway(day) }"
       >
-        <div class="plan-day-head">
-          <h2>{{ dayName(day.date) }}</h2>
-          <span class="hint">{{ day.eaters ? t('plan.eaters', day.eaters) : t('plan.nobody') }}</span>
+        <div class="band">
+          <h2 class="band-title">
+            {{ dayName(day.date) }}
+          </h2>
+          <span class="band-meta">{{ day.eaters ? t('plan.eaters', day.eaters) : t('plan.nobody') }}</span>
         </div>
         <ul class="plain-list">
           <li

@@ -348,9 +348,11 @@ async function skipAhead(): Promise<void> {
       class="card"
       :data-testid="`class-${cls}`"
     >
-      <div class="card-head row">
-        <h2>{{ cls === 'single' ? t('vote.classSingle') : t('vote.classBatch') }}</h2>
-        <span class="hint">{{ t('vote.classHint', cycle.slots[cls]) }}</span>
+      <div class="band">
+        <h2 class="band-title">
+          {{ cls === 'single' ? t('vote.classSingle') : t('vote.classBatch') }}
+        </h2>
+        <span class="band-meta">{{ t('vote.classHint', cycle.slots[cls]) }}</span>
       </div>
       <p
         v-if="decided && cycle.decisions[cls]"
