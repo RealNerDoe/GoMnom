@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, ApiError, call, type ShoppingItem } from '@/api/client'
+import { api, ApiError, call, type PriceInput, type ShoppingItem } from '@/api/client'
 import { promptDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
 import { formatMinor, shoppingQuantity } from '@/lib/amount'
@@ -13,6 +13,7 @@ import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
 import { useShoppingStore, type OpConflict } from '@/stores/shopping'
 import PantryCheck from '@/components/PantryCheck.vue'
+import PriceCapture from '@/components/PriceCapture.vue'
 
 const CATEGORIES = ['produce', 'bakery', 'chilled', 'frozen', 'dry', 'canned', 'spices', 'other'] as const
 
@@ -176,9 +177,55 @@ const cost = computed(() => {
   return ''
 })
 
-async function toggle(it: ShoppingItem): Promise<void> {
+// ---- prices while shopping ----------------------------------------------
+// Offered after checking an item off; this device remembers the switch.
+const CAPTURE_KEY = 'gomnom.priceCapture'
+const LAST_STORE_KEY = 'gomnom.shopping.lastStore' // cleared on logout with the lists
+function stored(key: string): string | null {
   try {
-    await shop.change({ kind: it.checked ? 'uncheck' : 'check', itemId: it.id })
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // storage blocked: the setting lasts for this page only
+  }
+}
+const capturePrices = ref(stored(CAPTURE_KEY) !== 'off')
+watch(capturePrices, (on) => {
+  store(CAPTURE_KEY, on ? 'on' : 'off')
+  if (!on) capture.value = null
+})
+const capture = ref<ShoppingItem | null>(null)
+const lastStore = ref(stored(LAST_STORE_KEY) ?? '')
+
+async function savePrice(body: PriceInput): Promise<void> {
+  const it = capture.value
+  if (!it?.ingredientId) return
+  capture.value = null
+  if (body.store) {
+    lastStore.value = body.store
+    store(LAST_STORE_KEY, body.store)
+  }
+  try {
+    await shop.recordPrice(it.ingredientId, name(it), body)
+    message.value = shop.offline ? t('priceCapture.queued', { name: name(it) }) : t('priceCapture.saved', { name: name(it) })
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function toggle(it: ShoppingItem): Promise<void> {
+  const checking = !it.checked
+  // Only catalog ingredients have prices; manual items have none.
+  if (checking && capturePrices.value && it.ingredientId && !it.manual && !it.obsolete) capture.value = { ...it }
+  else if (!checking && capture.value?.id === it.id) capture.value = null
+  try {
+    await shop.change({ kind: checking ? 'check' : 'uncheck', itemId: it.id })
   } catch (e) {
     error.value = errorText(e)
   }
@@ -344,8 +391,31 @@ function go(delta: number): void {
     role="status"
     data-testid="shopping-offline"
   >
-    {{ shop.pending.length ? t('shopping.offlinePending', { n: shop.pending.length }) : t('shopping.offline') }}
+    {{ shop.pending.length + shop.prices.length ? t('shopping.offlinePending', { n: shop.pending.length + shop.prices.length }) : t('shopping.offline') }}
   </p>
+  <div
+    v-if="shop.priceErrors.length"
+    class="alert error"
+    role="alert"
+    data-testid="price-errors"
+  >
+    <p>{{ t('priceCapture.failed') }}</p>
+    <ul>
+      <li
+        v-for="(pe, k) in shop.priceErrors"
+        :key="k"
+      >
+        {{ pe.name }}: {{ pe.error }}
+      </li>
+    </ul>
+    <button
+      type="button"
+      class="secondary"
+      @click="shop.priceErrors.splice(0)"
+    >
+      {{ t('shopping.conflicts.ok') }}
+    </button>
+  </div>
 
   <section
     v-if="shop.conflicts.length"
@@ -472,6 +542,7 @@ function go(delta: number): void {
               v-for="it in sec.items"
               :key="it.id"
               :class="{ checked: it.checked, obsolete: it.obsolete }"
+              :data-ingredient="it.ingredientId"
               data-testid="shopping-item"
             >
               <label class="check">
@@ -627,6 +698,14 @@ function go(delta: number): void {
       >
         {{ t('shopping.toPantry') }}
       </RouterLink>
+      <label class="chip">
+        <input
+          v-model="capturePrices"
+          type="checkbox"
+          data-testid="capture-toggle"
+        >
+        <span>{{ t('priceCapture.toggle') }}</span>
+      </label>
       <span
         class="hint live"
         :class="{ polling: !shop.live }"
@@ -634,6 +713,22 @@ function go(delta: number): void {
         :title="shop.live ? t('shopping.liveHint') : t('shopping.pollingHint')"
       >{{ shop.live ? t('shopping.live') : t('shopping.polling') }}</span>
     </div>
+
+    <div
+      v-if="capture"
+      class="price-capture-spacer"
+      aria-hidden="true"
+    />
+    <PriceCapture
+      v-if="capture"
+      :item="capture"
+      :name="name(capture)"
+      :currency="shop.list.currency"
+      :last-store="lastStore"
+      @save="savePrice"
+      @skip="capture = null"
+      @off="capturePrices = false"
+    />
   </template>
 </template>
 

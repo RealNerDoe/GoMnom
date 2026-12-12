@@ -2015,7 +2015,10 @@ paths:
       description: |
         A real purchase, in the household's currency. Bearer scope:
         `prices:write` (ADR 0018); at most 500 writes of nutrition values and
-        prices per day and token (429 beyond).
+        prices per day and token (429 beyond). Send an `Idempotency-Key`
+        when the request may be retried, e.g. from an offline queue.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:

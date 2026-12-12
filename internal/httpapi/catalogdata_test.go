@@ -243,3 +243,22 @@ func TestCatalogWriteScopes(t *testing.T) {
 		t.Fatalf("member after the token's limit: %d", rr.Code)
 	}
 }
+
+// A price noted while shopping offline is sent again after a lost
+// response: the same Idempotency-Key records it once.
+func TestPriceRetryWithIdempotencyKey(t *testing.T) {
+	e := newEnv(t)
+	_, h := e.owner("anna@example.org")
+	c := e.signedIn("anna@example.org")
+	hh := "/api/v1/households/" + h.ID
+	body := map[string]any{"priceMinor": 249, "amount": "500", "unit": "g", "store": "Markt", "source": "Einkaufsliste"}
+	key := map[string]string{"Idempotency-Key": "price-abc"}
+	first := decodeJSON[Price](t, c.do("POST", hh+"/ingredients/red_lentils/prices", body, key))
+	again := decodeJSON[Price](t, c.do("POST", hh+"/ingredients/red_lentils/prices", body, key))
+	if first.Id != again.Id {
+		t.Fatalf("retry recorded a second price: %s, %s", first.Id, again.Id)
+	}
+	if hist := decodeJSON[PriceList](t, c.do("GET", hh+"/ingredients/red_lentils/prices", nil, nil)).Items; len(hist) != 1 || hist[0].Store != "Markt" {
+		t.Fatalf("history: %+v", hist)
+	}
+}

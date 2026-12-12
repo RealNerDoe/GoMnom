@@ -891,6 +891,49 @@ fieldset:disabled .chip {
   flex-wrap: wrap;
 }
 
+/* Offered after checking an item off; fixed at the bottom of the screen
+   while the list scrolls. The spacer keeps the last items reachable. */
+.price-capture {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100% - 1rem, 52rem);
+  z-index: 20;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 25%);
+}
+
+.price-capture-spacer {
+  height: 18rem;
+}
+
+.price-capture-title {
+  margin: 0 0 0.5rem;
+  font-weight: 650;
+}
+
+.price-capture-fields {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(5rem, 1fr) minmax(5rem, 1fr) minmax(8rem, 2fr);
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .price-capture-fields {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .price-capture-fields .store {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Next to a labelled input, the buttons line up with the input, not with
    label and input together. */
 .savebar:has(> .field) {

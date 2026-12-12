@@ -10,13 +10,21 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, ApiError, call, type ShoppingItem, type ShoppingList, type ShoppingOp } from '@/api/client'
+import { api, ApiError, call, type PriceInput, type ShoppingItem, type ShoppingList, type ShoppingOp } from '@/api/client'
 
 const PREFIX = 'gomnom.shopping.'
 const POLL_MS = 30_000
 
 /** A change the user made, as sent to POST /shopping/{week}/ops. */
 export type PendingOp = ShoppingOp & { name?: string }
+
+/** A price noted while shopping, sent once the server is reachable. */
+export interface PendingPrice {
+  id: string
+  ingredientId: string
+  name: string
+  body: PriceInput
+}
 
 /** An offline change the server did not apply. */
 export interface OpConflict {
@@ -86,6 +94,9 @@ export const useShoppingStore = defineStore('shopping', () => {
   const week = ref('')
   const list = ref<ShoppingList | null>(null)
   const pending = ref<PendingOp[]>([])
+  // Prices belong to the household, not to a week's list.
+  const prices = ref<PendingPrice[]>([])
+  const priceErrors = ref<{ name: string; error: string }[]>([])
   const conflicts = ref<OpConflict[]>([])
   const offline = ref(false)
   const live = ref(false)
@@ -148,6 +159,7 @@ export const useShoppingStore = defineStore('shopping', () => {
       week.value = w
       list.value = read<ShoppingList>(`list.${cacheKey.value}`)
       pending.value = read<PendingOp[]>(`ops.${cacheKey.value}`) ?? []
+      prices.value = read<PendingPrice[]>(`prices.${hh}`) ?? []
       conflicts.value = []
     }
     loading.value = true
@@ -195,11 +207,49 @@ export const useShoppingStore = defineStore('shopping', () => {
         pending.value = pending.value.slice(batch.length)
         persist()
       }
+      if (!(await flushPrices())) return
       offline.value = false
     })().finally(() => {
       flushing = null
     })
     return flushing
+  }
+
+  function persistPrices(): void {
+    write(`prices.${householdId.value}`, prices.value.length ? prices.value : null)
+  }
+
+  /**
+   * Sends queued prices. The queue id is the Idempotency-Key, so a retry
+   * after a lost response never records a purchase twice. Returns false
+   * while offline.
+   */
+  async function flushPrices(): Promise<boolean> {
+    while (prices.value.length) {
+      const p = prices.value[0]!
+      try {
+        await call(api.POST('/households/{householdId}/ingredients/{ingredientId}/prices', {
+          params: { path: { householdId: householdId.value, ingredientId: p.ingredientId }, header: { 'Idempotency-Key': `price-${p.id}` } },
+          body: p.body,
+        }))
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0) {
+          offline.value = true
+          return false
+        }
+        priceErrors.value.push({ name: p.name, error: e instanceof Error ? e.message : String(e) })
+      }
+      prices.value = prices.value.slice(1)
+      persistPrices()
+    }
+    return true
+  }
+
+  /** Notes what an item cost; sent now or once back online. */
+  async function recordPrice(ingredientId: string, name: string, body: PriceInput): Promise<void> {
+    prices.value.push({ id: opId(), ingredientId, name, body })
+    persistPrices()
+    await flush()
   }
 
   /** Records a change, shows it at once and sends it when possible. */
@@ -252,7 +302,7 @@ export const useShoppingStore = defineStore('shopping', () => {
 
   function startPolling(): void {
     poll ??= setInterval(() => {
-      if (pending.value.length) void flush()
+      if (pending.value.length || prices.value.length) void flush()
       else void fetchList().catch(() => (offline.value = true))
     }, POLL_MS)
   }
@@ -303,12 +353,14 @@ export const useShoppingStore = defineStore('shopping', () => {
     week.value = ''
     list.value = null
     pending.value = []
+    prices.value = []
+    priceErrors.value = []
     conflicts.value = []
     clearShoppingStorage()
   }
 
   return {
-    householdId, week, list, pending, conflicts, offline, live, loading, missing,
-    open, flush, change, acknowledge, keepMine, dismiss, close, reset,
+    householdId, week, list, pending, prices, priceErrors, conflicts, offline, live, loading, missing,
+    open, flush, change, recordPrice, acknowledge, keepMine, dismiss, close, reset,
   }
 })
