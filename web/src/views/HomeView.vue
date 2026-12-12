@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
 import { createHousehold } from '@/composables/households'
+import { loadVoteBlockers, type BlockedRecipe } from '@/composables/voteBlockers'
 import { weekNumber, weekOf } from '@/lib/weeks'
 import { useHouseholdStore } from '@/stores/household'
 import { useSessionStore } from '@/stores/session'
@@ -36,6 +37,15 @@ async function loadShopping(id: string): Promise<void> {
   shopping.value = { week, open: list.items.filter((i) => !i.checked && !i.obsolete && i.toBuy !== '0').length }
 }
 
+/** Recipes that cannot take part in votes until someone adds what is missing. */
+const incomplete = ref<BlockedRecipe[]>([])
+
+async function loadIncomplete(id: string): Promise<void> {
+  const b = await loadVoteBlockers(id)
+  if (session.current?.id !== id) return
+  incomplete.value = [...b.byRecipe.values()].filter((r) => r.kind === 'incomplete').sort((x, y) => x.title.localeCompare(y.title))
+}
+
 watch(
   () => session.current?.id,
   (id) => {
@@ -43,6 +53,8 @@ watch(
     void household.load(id).catch(() => undefined)
     void household.loadMembers(id).catch(() => undefined)
     void loadShopping(id).catch(() => undefined)
+    incomplete.value = []
+    void loadIncomplete(id).catch(() => undefined)
   },
   { immediate: true },
 )
@@ -56,6 +68,27 @@ watch(
 
   <div class="layout-split">
     <div>
+      <section
+        v-if="incomplete.length"
+        class="card action-needed"
+        data-testid="home-action"
+      >
+        <div class="card-head">
+          <h2>{{ t('home.action.title') }}</h2>
+          <p>{{ t('home.action.hint') }}</p>
+        </div>
+        <ul class="action-list">
+          <li
+            v-for="r in incomplete"
+            :key="r.recipeId"
+          >
+            <RouterLink :to="{ name: 'recipe', params: { id: r.recipeId } }">
+              {{ r.title }}
+            </RouterLink>
+            <span class="badge warn">{{ t('home.action.unmapped', { n: r.unmappedCount }, r.unmappedCount) }}</span>
+          </li>
+        </ul>
+      </section>
       <section
         v-if="shopping"
         class="card"

@@ -21,7 +21,7 @@ GoMnom brachte einen MCP-Server nur als `gomnom mcp --url <Instanz>` mit. Er spr
   - Aufträge wie bisher: `claim_job`, `get_result_schema`, `heartbeat_job`, `complete_job`, `fail_job`;
   - Rezepte und Katalog: `search_recipes`, `get_recipe`, `search_ingredients`, `add_recipe`.
 - `tools/list` zeigt nur die Werkzeuge, die die Rechte des Tokens erlauben.
-- Jedes Werkzeug läuft als interner Aufruf der REST-API mit dem Token des Aufrufers. Rechte, Rollen, Prüfungen und Protokoll sind damit genau die der API; die MCP-Schicht hat keine eigenen Regeln, außer dass `add_recipe` für jede Zeile eine Katalogzutat verlangt.
+- Jedes Werkzeug läuft als interner Aufruf der REST-API mit dem Token des Aufrufers. Rechte, Rollen, Prüfungen und Protokoll sind damit genau die der API; die MCP-Schicht hat keine eigenen Regeln, außer dass `add_recipe` für jede Zeile eine Katalogzutat verlangt. (Seit 1.0.0-rc13 nimmt `add_recipe` wie der URL-Import auch Zeilen außerhalb des Katalogs an; sie bleiben nicht zugeordnet, und das Ergebnis des Werkzeugs nennt sie.)
 - Über MCP angelegte Rezepte landen in der Rezeptsammlung des Haushalts, markiert als vom Agenten angelegt (Herkunft `agent`), und kommen ab der nächsten Abstimmung in Frage. Eine laufende Abstimmung ändert sich nicht.
 - Der stdio-Server `gomnom mcp` bleibt und bietet dieselben Werkzeuge.
 

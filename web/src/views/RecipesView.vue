@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, call, ApiError, type RecipeSummary } from '@/api/client'
 import { useErrorText } from '@/composables/errors'
+import { loadVoteBlockers, VOTE_BLOCKERS, type BlockedRecipe, type VoteBlockers } from '@/composables/voteBlockers'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
@@ -23,6 +24,9 @@ const batch = ref(false)
 const maxTime = ref(0)
 const tag = ref('')
 const tags = ref<{ tag: string; count: number }[]>([])
+const blockers = ref<VoteBlockers | null>(null)
+// Recipes a rule excludes from votes are hidden unless asked for.
+const showExcluded = ref(false)
 
 const importOpen = ref(false)
 const importUrl = ref('')
@@ -31,7 +35,20 @@ const importError = ref('')
 
 const sortedTags = computed(() => [...tags.value].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)))
 const isManager = computed(() => session.current?.role === 'owner' || session.current?.role === 'admin')
-const filtered = computed(() => q.value.trim() !== '' || favorites.value || batch.value || maxTime.value > 0 || tag.value !== '')
+const excluded = computed(() => [...(blockers.value?.byRecipe.values() ?? [])].filter((b) => b.kind === 'excluded'))
+/** The rules behind the excluded recipes, in a fixed order. */
+const excludedReasons = computed(() => VOTE_BLOCKERS.filter((r) => r !== 'unmapped' && excluded.value.some((b) => b.reasons.includes(r))))
+
+function blocked(r: RecipeSummary): BlockedRecipe | undefined {
+  return blockers.value?.byRecipe.get(r.id)
+}
+
+function shortReasons(b: BlockedRecipe): string {
+  return b.reasons.filter((x) => x !== 'unmapped').map((x) => t(`recipes.blocked.short.${x}`)).join(', ')
+}
+
+const filtered = computed(() => q.value.trim() !== '' || favorites.value || batch.value || maxTime.value > 0 || tag.value !== '' ||
+  (excluded.value.length > 0 && !showExcluded.value))
 
 async function load(append = false): Promise<void> {
   const householdId = session.current?.id
@@ -47,6 +64,7 @@ async function load(append = false): Promise<void> {
           favorites: favorites.value || undefined,
           batch: batch.value || undefined,
           maxTotalMinutes: maxTime.value || undefined,
+          hideExcluded: !showExcluded.value || undefined,
           tag: tag.value ? [tag.value] : undefined,
           cursor: append ? (next.value ?? undefined) : undefined,
           limit: 30,
@@ -59,6 +77,16 @@ async function load(append = false): Promise<void> {
     error.value = errorText(e)
   } finally {
     loading.value = false
+  }
+}
+
+async function loadBlockers(): Promise<void> {
+  const householdId = session.current?.id
+  if (!householdId) return
+  try {
+    blockers.value = await loadVoteBlockers(householdId)
+  } catch {
+    blockers.value = null
   }
 }
 
@@ -77,13 +105,14 @@ watch(q, () => {
   clearTimeout(timer)
   timer = setTimeout(() => void load(), 250)
 })
-watch([favorites, batch, maxTime, tag], () => void load())
+watch([favorites, batch, maxTime, tag, showExcluded], () => void load())
 watch(
   () => session.current?.id,
   () => {
     tag.value = ''
     void load()
     void loadTags()
+    void loadBlockers()
   },
   { immediate: true },
 )
@@ -93,7 +122,7 @@ async function addStarters(): Promise<void> {
   try {
     const res = await call(api.POST('/households/{householdId}/recipes/starter', { params: { path: { householdId: session.current!.id } } }))
     message.value = t('recipes.startersAdded', res)
-    await Promise.all([load(), loadTags()])
+    await Promise.all([load(), loadTags(), loadBlockers()])
   } catch (e) {
     error.value = errorText(e)
   }
@@ -205,6 +234,31 @@ async function importFromUrl(): Promise<void> {
     </p>
   </section>
 
+  <div
+    v-if="excluded.length"
+    class="excluded-hint"
+    data-testid="excluded-hint"
+  >
+    <span>
+      {{ t('recipes.blocked.excludedHint', { n: excluded.length, reasons: excludedReasons.map((r) => t(`recipes.blocked.short.${r}`)).join(', ') }, excluded.length) }}
+      <template v-if="excludedReasons.includes('appliance')">
+        <br>
+        <RouterLink
+          class="appliance-hint"
+          to="/household"
+        >{{ t('recipes.blocked.applianceHint') }}</RouterLink>
+      </template>
+    </span>
+    <label class="chip">
+      <input
+        v-model="showExcluded"
+        type="checkbox"
+        data-testid="show-excluded"
+      >
+      <span>{{ t('recipes.blocked.showExcluded') }}</span>
+    </label>
+  </div>
+
   <section class="card filters">
     <div class="field grow">
       <label
@@ -304,6 +358,7 @@ async function importFromUrl(): Promise<void> {
     >
       <RouterLink
         class="recipe-card"
+        :class="blocked(r)?.kind"
         :to="{ name: 'recipe', params: { id: r.id } }"
       >
         <span class="recipe-card-title">
@@ -327,6 +382,13 @@ async function importFromUrl(): Promise<void> {
             v-if="r.unmappedCount"
             class="badge warn"
           >{{ t('recipes.unmapped', r.unmappedCount) }}</span>
+        </span>
+        <span
+          v-if="blocked(r)"
+          class="blocked-note"
+          data-testid="blocked-note"
+        >
+          {{ blocked(r)!.kind === 'excluded' ? t('recipes.blocked.excludedNote', { reasons: shortReasons(blocked(r)!) }) : t('recipes.blocked.incompleteNote') }}
         </span>
       </RouterLink>
     </li>

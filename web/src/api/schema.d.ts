@@ -1234,6 +1234,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/recipes/vote-blockers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Recipes the weekly vote leaves out, and why.
+         * @description The same hard rules as the weekly vote: household diets, members'
+         *     allergens and excluded ingredients, appliances, and unmapped lines
+         *     where those cannot be checked. A member rule is
+         *     reported as `member_rules` without naming the member or the rule.
+         *     Bearer scope: `recipes:read`.
+         */
+        get: operations["listVoteBlockers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/recipes/{recipeId}": {
         parameters: {
             query?: never;
@@ -3796,6 +3822,23 @@ export interface components {
             items: {
                 tag: string;
                 count: number;
+            }[];
+        };
+        VoteBlockerList: {
+            /** @description Recipes in the archive. */
+            recipeCount: number;
+            items: {
+                recipeId: string;
+                title: string;
+                /**
+                 * @description `excluded`: a rule keeps the recipe out (diet, member rules,
+                 *     appliance), even once every line is mapped. `incomplete`:
+                 *     only unmapped lines keep it out; mapping them fixes it.
+                 * @enum {string}
+                 */
+                kind: "excluded" | "incomplete";
+                unmappedCount: number;
+                reasons: ("unmapped" | "diet" | "member_rules" | "appliance")[];
             }[];
         };
         RecipeVersionInfo: {
@@ -6557,6 +6600,12 @@ export interface operations {
                 /** @description Only recipes suitable for batch cooking. */
                 batch?: boolean;
                 maxTotalMinutes?: number;
+                /**
+                 * @description Leave out recipes the weekly vote excludes by rule (household
+                 *     diet, a member's allergens or excluded ingredients, a missing
+                 *     appliance). Incomplete recipes (unmapped lines only) stay.
+                 */
+                hideExcluded?: boolean;
                 /** @description Opaque cursor from a previous page's `nextCursor`. */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. */
@@ -6740,6 +6789,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeTagList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listVoteBlockers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked recipes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoteBlockerList"];
                 };
             };
             default: components["responses"]["Problem"];

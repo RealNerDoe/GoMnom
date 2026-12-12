@@ -7,6 +7,7 @@ import { api, call, ApiError, type AIJob, type ApplianceSetting, type Recipe, ty
 import { contextNumber, openSuggestions, resolveSuggestion } from '@/composables/aiSuggestions'
 import { confirmDialog } from '@/composables/dialog'
 import { useErrorText } from '@/composables/errors'
+import { loadVoteBlockers, type BlockedRecipe } from '@/composables/voteBlockers'
 import { formatAmount, formatMinor } from '@/lib/amount'
 import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
@@ -28,6 +29,7 @@ const showVersions = ref(false)
 const servings = ref(0)
 const error = ref('')
 const notFound = ref(false)
+const blockedBy = ref<BlockedRecipe | null>(null)
 
 const id = computed(() => String(route.params.id))
 const versionParam = computed(() => (route.query.version ? Number(route.query.version) : 0))
@@ -69,7 +71,9 @@ async function load(): Promise<void> {
         params: { path: { householdId, recipeId: id.value }, query },
       })).catch(() => null)
       await loadMapping(householdId)
+      blockedBy.value = await loadVoteBlockers(householdId).then((b) => b.byRecipe.get(id.value) ?? null).catch(() => null)
     } else {
+      blockedBy.value = null
       estimate.value = null
       mapping.value = null
     }
@@ -270,6 +274,23 @@ function amountText(amount: string | undefined, unit: string): string {
         {{ t('recipes.showCurrent') }}
       </RouterLink>
     </p>
+
+    <div
+      v-if="blockedBy"
+      class="alert vote-blockers"
+      :class="blockedBy.kind === 'incomplete' ? 'error' : 'info'"
+      data-testid="recipe-blocked"
+    >
+      <p>{{ t(`recipes.blocked.${blockedBy.kind}`) }}</p>
+      <ul>
+        <li
+          v-for="b in blockedBy.reasons.filter((r) => blockedBy!.kind === 'incomplete' || r !== 'unmapped')"
+          :key="b"
+        >
+          {{ t(`recipes.blocked.reasons.${b}`) }}
+        </li>
+      </ul>
+    </div>
 
     <header class="page-head with-actions">
       <div>

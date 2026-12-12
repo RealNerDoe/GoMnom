@@ -155,9 +155,24 @@ func TestRecipeTools(t *testing.T) {
 		t.Errorf("search_recipes query %q", query)
 	}
 
-	if text, isErr = call("add_recipe", `{"recipe":{"title":"X","ingredients":[{"name":"Mehl","amount":"1","unit":"g"}]}}`); !isErr || !strings.Contains(text, "search_ingredients") || posted != nil {
-		t.Errorf("unmapped line accepted: %s", text)
+	// Lines outside the catalog stay unmapped, as after a URL import.
+	if text, isErr = call("add_recipe", `{"recipe":{"title":"X","ingredients":[{"name":"Mehl","amount":"1","unit":"g"}]}}`); isErr || posted == nil {
+		t.Errorf("unmapped line rejected: %s", text)
 	}
+	var schema struct {
+		Properties struct {
+			Ingredients struct {
+				Items struct {
+					Required []string `json:"required"`
+				} `json:"items"`
+			} `json:"ingredients"`
+		} `json:"properties"`
+	}
+	if b, _ := json.Marshal(recipeSchema()); json.Unmarshal(b, &schema) != nil || slices.Contains(schema.Properties.Ingredients.Items.Required, "ingredientId") ||
+		!slices.Contains(schema.Properties.Ingredients.Items.Required, "name") {
+		t.Errorf("add_recipe schema still requires ingredientId: %+v", schema)
+	}
+	posted = nil
 	text, isErr = call("add_recipe", `{"recipe":{"title":"Kirschmichel","ingredients":[{"ingredientId":"cherry","name":"Kirschen","amount":"300","unit":"g"}]},"note":"from chat"}`)
 	if isErr || !strings.Contains(text, `"id":"r1"`) || posted["note"] != "from chat" || posted["content"] == nil {
 		t.Errorf("add_recipe: %s %v", text, posted)

@@ -185,8 +185,10 @@ var (
 		{Name: "add_recipe", Title: "Add a recipe", scope: "recipes:write", Annotations: additive,
 			Description: "Add a new recipe to the household's collection. It is marked as added by an agent and can be " +
 				"proposed from the next weekly vote on; a running vote does not change. GoMnom validates it and derives " +
-				"allergens and diets from the catalog. Search first so you do not add duplicates. Every ingredient line " +
-				"needs an ingredientId from search_ingredients.",
+				"allergens and diets from the catalog. Search first so you do not add duplicates. Look up every ingredient " +
+				"with search_ingredients and use its ingredientId. Only if nothing in the catalog is that ingredient, omit " +
+				"ingredientId: the line stays unmapped until a member maps it, and until then the recipe may be held back " +
+				"from votes because diets and allergens cannot be checked. Never pick a merely similar ingredient instead.",
 			InputSchema: object(map[string]any{"recipe": recipeSchema(), "note": map[string]any{"type": "string", "maxLength": 200,
 				"description": "Optional single-line note, e.g. where the idea came from."}}, "recipe")},
 	}
@@ -224,7 +226,23 @@ func recipeSchema() map[string]any {
 	if err := json.Unmarshal(raw, &doc); err != nil || doc.Properties.Recipes.Items.Properties.Recipe == nil {
 		return map[string]any{"type": "object"}
 	}
-	return doc.Properties.Recipes.Items.Properties.Recipe
+	r := doc.Properties.Recipes.Items.Properties.Recipe
+	// Unlike a generation job, an agent may add lines outside the catalog.
+	if ings, ok := r["properties"].(map[string]any)["ingredients"].(map[string]any); ok {
+		if line, ok := ings["items"].(map[string]any); ok {
+			line["required"] = slices.DeleteFunc(slices.Clone(anySlice(line["required"])), func(v any) bool { return v == "ingredientId" })
+			if props, ok := line["properties"].(map[string]any); ok {
+				props["ingredientId"] = map[string]any{"type": "string",
+					"description": "An id from search_ingredients. Omit only if the catalog has no such ingredient."}
+			}
+		}
+	}
+	return r
+}
+
+func anySlice(v any) []any {
+	s, _ := v.([]any)
+	return s
 }
 
 // Serve reads newline-delimited JSON-RPC messages from r and writes the
@@ -546,13 +564,6 @@ func (s *Server) addRecipe(ctx context.Context, a args) (string, error) {
 	if a.Recipe == nil {
 		return "", errors.New("recipe is required")
 	}
-	lines, _ := a.Recipe["ingredients"].([]any)
-	for i, l := range lines {
-		m, _ := l.(map[string]any)
-		if id, _ := m["ingredientId"].(string); strings.TrimSpace(id) == "" {
-			return "", fmt.Errorf("ingredients/%d has no ingredientId: look it up with search_ingredients first", i)
-		}
-	}
 	hh, err := s.household(ctx)
 	if err != nil {
 		return "", err
@@ -568,7 +579,11 @@ func (s *Server) addRecipe(ctx context.Context, a args) (string, error) {
 	var created struct {
 		ID      string `json:"id"`
 		Content struct {
-			Title string `json:"title"`
+			Title       string `json:"title"`
+			Ingredients []struct {
+				IngredientID string `json:"ingredientId"`
+				Name         string `json:"name"`
+			} `json:"ingredients"`
 		} `json:"content"`
 		Derived map[string]any `json:"derived"`
 	}
@@ -578,8 +593,21 @@ func (s *Server) addRecipe(ctx context.Context, a args) (string, error) {
 	if created.ID == "" {
 		return out, nil
 	}
-	b, err := json.Marshal(map[string]any{"id": created.ID, "title": created.Content.Title, "derived": created.Derived,
-		"message": "Added to the recipe collection. It can be proposed from the next weekly vote on."})
+	res := map[string]any{"id": created.ID, "title": created.Content.Title, "derived": created.Derived,
+		"message": "Added to the recipe collection. It can be proposed from the next weekly vote on."}
+	var unmapped []string
+	for _, l := range created.Content.Ingredients {
+		if l.IngredientID == "" {
+			unmapped = append(unmapped, l.Name)
+		}
+	}
+	if len(unmapped) > 0 {
+		res["unmappedLines"] = unmapped
+		res["message"] = "Added to the recipe collection. Some lines are not in the catalog (unmappedLines): until a member " +
+			"maps them in the recipe editor, diets and allergens cannot be checked and the recipe may not be proposed for votes. " +
+			"Tell the user which lines to map."
+	}
+	b, err := json.Marshal(res)
 	return string(b), err
 }
 

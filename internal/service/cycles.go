@@ -398,7 +398,123 @@ func countActive(ps []storage.Proposal, class string) int {
 // no member's allergen may be in it (unmapped lines make that unknown),
 // and every appliance must be in the household.
 func eligible(c recipe.Content, d recipe.Derived, profile household.Profile, rules dietRules) bool {
-	return len(ineligibility(c, d, profile, rules)) == 0
+	return len(voteBlockers(c, d, profile, rules)) == 0
+}
+
+// Why a recipe cannot be proposed for a vote, as shown in the archive.
+// member_rules never says which member or which rule.
+const (
+	BlockUnmapped    = "unmapped"     // lines outside the catalog: diets or allergens unknown
+	BlockDiet        = "diet"         // does not meet a household diet
+	BlockMemberRules = "member_rules" // an allergen or ingredient a member excludes
+	BlockAppliance   = "appliance"    // needs an appliance the household lacks
+)
+
+// voteBlockers is ineligibility as codes, for people.
+func voteBlockers(c recipe.Content, d recipe.Derived, profile household.Profile, rules dietRules) []string {
+	var out []string
+	add := func(code string) {
+		if !slices.Contains(out, code) {
+			out = append(out, code)
+		}
+	}
+	unmapped := slices.ContainsFunc(d.Issues, func(i recipe.Issue) bool { return i.Code == "unmapped" })
+	for _, diet := range profile.DietTags {
+		switch d.Diets[diet] {
+		case recipe.Yes:
+		case recipe.Unknown:
+			add(BlockUnmapped)
+		default:
+			add(BlockDiet)
+		}
+	}
+	if (len(rules.Allergens) > 0 || len(rules.Excluded) > 0) && unmapped {
+		add(BlockUnmapped)
+	}
+	for _, a := range d.Allergens {
+		if rules.Allergens[a] {
+			add(BlockMemberRules)
+		}
+	}
+	for _, l := range c.Ingredients {
+		if l.IngredientID != "" && rules.Excluded[l.IngredientID] {
+			add(BlockMemberRules)
+		}
+	}
+	for _, dev := range c.Devices {
+		if !slices.Contains(profile.Devices, dev) {
+			add(BlockAppliance)
+		}
+	}
+	return out
+}
+
+// Kinds of blocked recipes: excluded by the household's or a member's
+// rules on purpose, or incomplete until someone adds what is missing.
+const (
+	BlockedExcluded   = "excluded"
+	BlockedIncomplete = "incomplete"
+)
+
+// VoteBlocked is a recipe the weekly vote leaves out, with the reasons.
+type VoteBlocked struct {
+	RecipeID string
+	Title    string
+	Kind     string
+	Reasons  []string
+	Unmapped int
+}
+
+// blockedKind: a rule excludes a recipe whatever is missing, so mapping
+// its lines would not bring it into a vote.
+func blockedKind(reasons []string) string {
+	for _, r := range reasons {
+		if r != BlockUnmapped {
+			return BlockedExcluded
+		}
+	}
+	return BlockedIncomplete
+}
+
+// VoteBlockers lists the household's recipes that cannot be proposed for
+// a vote, and how many recipes the archive has.
+func (s *Service) VoteBlockers(ctx context.Context, a Actor, householdID string) (int, []VoteBlocked, error) {
+	if err := s.access(ctx, s.db.R, a, householdID, household.PermRead, ScopeRecipesRead); err != nil {
+		return 0, nil, err
+	}
+	return s.voteBlocked(ctx, s.db.R, householdID)
+}
+
+func (s *Service) voteBlocked(ctx context.Context, q storage.Querier, householdID string) (int, []VoteBlocked, error) {
+	h, _, err := s.loadHousehold(ctx, q, householdID)
+	if err != nil {
+		return 0, nil, err
+	}
+	members, err := storage.ListMembers(ctx, q, householdID)
+	if err != nil {
+		return 0, nil, err
+	}
+	rules := memberRules(members)
+	lookup, err := lookupFor(ctx, q, householdID)
+	if err != nil {
+		return 0, nil, err
+	}
+	archive, err := storage.ArchiveRecipes(ctx, q, householdID)
+	if err != nil {
+		return 0, nil, err
+	}
+	out := []VoteBlocked{}
+	for _, r := range archive {
+		var content recipe.Content
+		if err := json.Unmarshal(r.Content, &content); err != nil {
+			return 0, nil, err
+		}
+		if reasons := voteBlockers(content, recipe.Derive(content, lookup), h.Profile, rules); len(reasons) > 0 {
+			out = append(out, VoteBlocked{RecipeID: r.ID, Title: content.Title, Kind: blockedKind(reasons), Reasons: reasons,
+				Unmapped: countUnmapped(content)})
+		}
+	}
+	return len(archive), out, nil
 }
 
 // dietRules are the members' personal hard rules, merged over the

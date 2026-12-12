@@ -1692,6 +1692,48 @@ func (e Vote) Valid() bool {
 	}
 }
 
+// Defines values for VoteBlockerListItemsKind.
+const (
+	Excluded   VoteBlockerListItemsKind = "excluded"
+	Incomplete VoteBlockerListItemsKind = "incomplete"
+)
+
+// Valid indicates whether the value is a known member of the VoteBlockerListItemsKind enum.
+func (e VoteBlockerListItemsKind) Valid() bool {
+	switch e {
+	case Excluded:
+		return true
+	case Incomplete:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoteBlockerListItemsReasons.
+const (
+	VoteBlockerListItemsReasonsAppliance   VoteBlockerListItemsReasons = "appliance"
+	VoteBlockerListItemsReasonsDiet        VoteBlockerListItemsReasons = "diet"
+	VoteBlockerListItemsReasonsMemberRules VoteBlockerListItemsReasons = "member_rules"
+	VoteBlockerListItemsReasonsUnmapped    VoteBlockerListItemsReasons = "unmapped"
+)
+
+// Valid indicates whether the value is a known member of the VoteBlockerListItemsReasons enum.
+func (e VoteBlockerListItemsReasons) Valid() bool {
+	switch e {
+	case VoteBlockerListItemsReasonsAppliance:
+		return true
+	case VoteBlockerListItemsReasonsDiet:
+		return true
+	case VoteBlockerListItemsReasonsMemberRules:
+		return true
+	case VoteBlockerListItemsReasonsUnmapped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VotesInputVotes.
 const (
 	VotesInputVotesDislike VotesInputVotes = "dislike"
@@ -4320,6 +4362,31 @@ type User struct {
 // Vote defines model for Vote.
 type Vote string
 
+// VoteBlockerList defines model for VoteBlockerList.
+type VoteBlockerList struct {
+	Items []struct {
+		// Kind `excluded`: a rule keeps the recipe out (diet, member rules,
+		// appliance), even once every line is mapped. `incomplete`:
+		// only unmapped lines keep it out; mapping them fixes it.
+		Kind          VoteBlockerListItemsKind      `json:"kind"`
+		Reasons       []VoteBlockerListItemsReasons `json:"reasons"`
+		RecipeId      string                        `json:"recipeId"`
+		Title         string                        `json:"title"`
+		UnmappedCount int                           `json:"unmappedCount"`
+	} `json:"items"`
+
+	// RecipeCount Recipes in the archive.
+	RecipeCount int `json:"recipeCount"`
+}
+
+// VoteBlockerListItemsKind `excluded`: a rule keeps the recipe out (diet, member rules,
+// appliance), even once every line is mapped. `incomplete`:
+// only unmapped lines keep it out; mapping them fixes it.
+type VoteBlockerListItemsKind string
+
+// VoteBlockerListItemsReasons defines model for VoteBlockerList.Items.Reasons.
+type VoteBlockerListItemsReasons string
+
 // VotesInput defines model for VotesInput.
 type VotesInput struct {
 	// Votes Proposal ID → vote; "" removes the vote.
@@ -4503,6 +4570,11 @@ type ListRecipesParams struct {
 	// Batch Only recipes suitable for batch cooking.
 	Batch           *bool `form:"batch,omitempty" json:"batch,omitempty"`
 	MaxTotalMinutes *int  `form:"maxTotalMinutes,omitempty" json:"maxTotalMinutes,omitempty"`
+
+	// HideExcluded Leave out recipes the weekly vote excludes by rule (household
+	// diet, a member's allergens or excluded ingredients, a missing
+	// appliance). Incomplete recipes (unmapped lines only) stay.
+	HideExcluded *bool `form:"hideExcluded,omitempty" json:"hideExcluded,omitempty"`
 
 	// Cursor Opaque cursor from a previous page's `nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -5059,6 +5131,9 @@ type ServerInterface interface {
 	// ListRecipeTags Tags used in the archive, with counts.
 	// (GET /households/{householdId}/recipes/tags)
 	ListRecipeTags(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
+	// ListVoteBlockers Recipes the weekly vote leaves out, and why.
+	// (GET /households/{householdId}/recipes/vote-blockers)
+	ListVoteBlockers(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
 	// DeleteRecipe Remove a recipe from the archive (owners and admins).
 	// (DELETE /households/{householdId}/recipes/{recipeId})
 	DeleteRecipe(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
@@ -8273,6 +8348,19 @@ func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "hideExcluded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hideExcluded", r.URL.Query(), &params.HideExcluded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hideExcluded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hideExcluded", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -8529,6 +8617,32 @@ func (siw *ServerInterfaceWrapper) ListRecipeTags(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListRecipeTags(w, r, householdId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListVoteBlockers operation middleware
+func (siw *ServerInterfaceWrapper) ListVoteBlockers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVoteBlockers(w, r, householdId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10568,6 +10682,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/recipes/import-url", wrapper.ImportRecipeFromUrl)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/export", wrapper.ExportRecipes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/tags", wrapper.ListRecipeTags)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/vote-blockers", wrapper.ListVoteBlockers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}", wrapper.DeleteRecipe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}", wrapper.GetRecipe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}", wrapper.UpdateRecipe)
@@ -15775,6 +15890,55 @@ func (response ListRecipeTagsdefaultApplicationProblemPlusJSONResponse) VisitLis
 	return err
 }
 
+type ListVoteBlockersRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+}
+
+type ListVoteBlockersResponseObject interface {
+	VisitListVoteBlockersResponse(w http.ResponseWriter) error
+}
+
+type ListVoteBlockers200JSONResponse VoteBlockerList
+
+func (response ListVoteBlockers200JSONResponse) VisitListVoteBlockersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoteBlockersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListVoteBlockersdefaultApplicationProblemPlusJSONResponse) VisitListVoteBlockersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteRecipeRequestObject struct {
 	HouseholdId HouseholdId `json:"householdId"`
 	RecipeId    RecipeId    `json:"recipeId"`
@@ -19639,6 +19803,9 @@ type StrictServerInterface interface {
 	// ListRecipeTags Tags used in the archive, with counts.
 	// (GET /households/{householdId}/recipes/tags)
 	ListRecipeTags(ctx context.Context, request ListRecipeTagsRequestObject) (ListRecipeTagsResponseObject, error)
+	// ListVoteBlockers Recipes the weekly vote leaves out, and why.
+	// (GET /households/{householdId}/recipes/vote-blockers)
+	ListVoteBlockers(ctx context.Context, request ListVoteBlockersRequestObject) (ListVoteBlockersResponseObject, error)
 	// DeleteRecipe Remove a recipe from the archive (owners and admins).
 	// (DELETE /households/{householdId}/recipes/{recipeId})
 	DeleteRecipe(ctx context.Context, request DeleteRecipeRequestObject) (DeleteRecipeResponseObject, error)
@@ -22718,6 +22885,32 @@ func (sh *strictHandler) ListRecipeTags(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRecipeTagsResponseObject); ok {
 		if err := validResponse.VisitListRecipeTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVoteBlockers operation middleware
+func (sh *strictHandler) ListVoteBlockers(w http.ResponseWriter, r *http.Request, householdId HouseholdId) {
+	var request ListVoteBlockersRequestObject
+
+	request.HouseholdId = householdId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVoteBlockers(ctx, request.(ListVoteBlockersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVoteBlockers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVoteBlockersResponseObject); ok {
+		if err := validResponse.VisitListVoteBlockersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

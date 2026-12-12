@@ -293,6 +293,14 @@ func TestMCPOAuthFlowActsAsThePerson(t *testing.T) {
 	if isErr || json.Unmarshal([]byte(text), &added) != nil || added.ID == "" {
 		t.Fatalf("add_recipe: %s", text)
 	}
+	// A line outside the catalog stays unmapped, and the agent is told so.
+	recipe["title"] = "Zwiebelkuchen mit Schwarzkümmel"
+	recipe["ingredients"] = []map[string]any{{"ingredientId": "onion", "name": "Zwiebeln", "amount": "4", "unit": "piece"},
+		{"name": "Schwarzkümmel", "amount": "1", "unit": "tsp"}}
+	text, isErr = toolText(t, rpc(mcp, "tools/call", map[string]any{"name": "add_recipe", "arguments": map[string]any{"recipe": recipe}}))
+	if isErr || !strings.Contains(text, `"unmappedLines":["Schwarzkümmel"]`) {
+		t.Fatalf("add_recipe with an unmapped line: %s", text)
+	}
 	// The recipe is the member's, marked as added by an agent, and the
 	// audit names the person and the app.
 	r := decodeJSON[Recipe](t, anna.do("GET", "/api/v1/households/"+h.ID+"/recipes/"+added.ID, nil, nil))

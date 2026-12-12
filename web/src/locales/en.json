@@ -90,7 +90,12 @@
     "shoppingTitle": "Shopping · week {n}",
     "shoppingOpen": "{n} items to buy",
     "shoppingHint": "The plan is set. Check the pantry first and the list gets shorter.",
-    "toShopping": "Open shopping list"
+    "toShopping": "Open shopping list",
+    "action": {
+      "title": "Action needed",
+      "hint": "These recipes cannot take part in the vote because information is missing. Map the marked ingredients in the recipe to a catalog ingredient.",
+      "unmapped": "Map {n} ingredient | Map {n} ingredients"
+    }
   },
   "household": {
     "title": "General settings",
@@ -624,7 +629,28 @@
     "missingCount": "{n} of {total} ingredients",
     "coverage": "{n} of {of}",
     "pricesKnown": "Ingredients with a price",
-    "costSplit": "Of which: {split}"
+    "costSplit": "Of which: {split}",
+    "blocked": {
+      "excludedHint": "One recipe is not put to the vote because of your rules ({reasons}). | {n} recipes are not put to the vote because of your rules ({reasons}).",
+      "applianceHint": "If you do have an appliance, add it in the household settings.",
+      "showExcluded": "Show",
+      "excludedNote": "Excluded: {reasons}",
+      "incompleteNote": "Cannot take part in the vote: information missing",
+      "excluded": "Because of your rules, this recipe is not put to the vote:",
+      "incomplete": "This recipe cannot take part in the vote because information is missing:",
+      "reasons": {
+        "unmapped": "ingredients outside the catalog. Map them in the recipe so diets and allergens can be checked.",
+        "diet": "does not meet the household's diet",
+        "member_rules": "contains an allergen or ingredient a member excludes",
+        "appliance": "needs an appliance missing from the household settings"
+      },
+      "short": {
+        "unmapped": "ingredients not mapped",
+        "diet": "diet",
+        "member_rules": "a member's dietary rule",
+        "appliance": "missing appliance"
+      }
+    }
   },
   "editor": {
     "newTitle": "New recipe",

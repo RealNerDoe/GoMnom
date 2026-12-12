@@ -121,6 +121,9 @@ func (s *apiServer) ListRecipes(ctx context.Context, req ListRecipesRequestObjec
 	if p.Batch != nil {
 		q.BatchOnly = *p.Batch
 	}
+	if p.HideExcluded != nil {
+		q.HideExcluded = *p.HideExcluded
+	}
 	if p.MaxTotalMinutes != nil {
 		q.MaxTotalMinutes = *p.MaxTotalMinutes
 	}
@@ -423,4 +426,32 @@ func (s *apiServer) ImportRecipeFromUrl(ctx context.Context, req ImportRecipeFro
 	etag, loc := ETag(int64(res.View.Recipe.CurrentVersion)), APIBasePath+"/households/"+req.HouseholdId+"/recipes/"+res.View.Recipe.ID
 	return ImportRecipeFromUrl201JSONResponse{Body: UrlImportResult{Recipe: r, Warnings: warnings, Remapped: res.Remapped},
 		Headers: ImportRecipeFromUrl201ResponseHeaders{ETag: &etag, Location: &loc}}, nil
+}
+
+func (s *apiServer) ListVoteBlockers(ctx context.Context, req ListVoteBlockersRequestObject) (ListVoteBlockersResponseObject, error) {
+	a, err := actorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	total, blocked, err := s.deps.Service.VoteBlockers(ctx, a, req.HouseholdId)
+	if err != nil {
+		return nil, err
+	}
+	type item = struct {
+		Kind          VoteBlockerListItemsKind      `json:"kind"`
+		Reasons       []VoteBlockerListItemsReasons `json:"reasons"`
+		RecipeId      string                        `json:"recipeId"`
+		Title         string                        `json:"title"`
+		UnmappedCount int                           `json:"unmappedCount"`
+	}
+	out := VoteBlockerList{RecipeCount: total, Items: make([]item, 0, len(blocked))}
+	for _, b := range blocked {
+		it := item{RecipeId: b.RecipeID, Title: b.Title, Kind: VoteBlockerListItemsKind(b.Kind), UnmappedCount: b.Unmapped,
+			Reasons: make([]VoteBlockerListItemsReasons, 0, len(b.Reasons))}
+		for _, r := range b.Reasons {
+			it.Reasons = append(it.Reasons, VoteBlockerListItemsReasons(r))
+		}
+		out.Items = append(out.Items, it)
+	}
+	return ListVoteBlockers200JSONResponse(out), nil
 }
