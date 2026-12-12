@@ -1530,6 +1530,11 @@ input.compact {
   color: var(--muted);
 }
 
+/* Notification settings: room after the button rows (push, save/test). */
+.notifications-section .actions {
+  margin-bottom: 1rem;
+}
+
 .steps {
   margin: 0;
   padding-left: 1.25rem;
