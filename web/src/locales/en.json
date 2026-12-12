@@ -1487,6 +1487,7 @@
     "queued": "Price for {name} will be sent once you are back online.",
     "failed": "These prices could not be saved:",
     "toggle": "Note prices when checking off",
-    "source": "shopping list"
+    "source": "shopping list",
+    "stores": "Stores"
   }
 }

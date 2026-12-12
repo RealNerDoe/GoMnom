@@ -1487,6 +1487,7 @@
     "queued": "Preis für {name} wird gesendet, sobald du wieder online bist.",
     "failed": "Diese Preise konnten nicht gespeichert werden:",
     "toggle": "Preise beim Abhaken erfassen",
-    "source": "Einkaufsliste"
+    "source": "Einkaufsliste",
+    "stores": "Märkte"
   }
 }

@@ -181,6 +181,8 @@ const cost = computed(() => {
 // Offered after checking an item off; this device remembers the switch.
 const CAPTURE_KEY = 'gomnom.priceCapture'
 const LAST_STORE_KEY = 'gomnom.shopping.lastStore' // cleared on logout with the lists
+/** A store used this recently is where the person stands now. */
+const CURRENT_STORE_MS = 60 * 60 * 1000
 function stored(key: string): string | null {
   try {
     return localStorage.getItem(key)
@@ -201,15 +203,31 @@ watch(capturePrices, (on) => {
   if (!on) capture.value = null
 })
 const capture = ref<ShoppingItem | null>(null)
-const lastStore = ref(stored(LAST_STORE_KEY) ?? '')
+function readLastStore(): { store: string; at: number } {
+  try {
+    const v = JSON.parse(stored(LAST_STORE_KEY) ?? 'null') as { store?: unknown; at?: unknown } | null
+    return { store: typeof v?.store === 'string' ? v.store : '', at: typeof v?.at === 'number' ? v.at : 0 }
+  } catch {
+    return { store: '', at: 0 }
+  }
+}
+const lastStore = ref(readLastStore())
+const currentStore = computed(() => (capture.value && Date.now() - lastStore.value.at < CURRENT_STORE_MS ? lastStore.value.store : ''))
+/** The week's stores and the last one used, for one-tap choice. */
+const captureStores = computed(() => {
+  const names = new Set<string>()
+  for (const it of shop.list?.items ?? []) if (it.store) names.add(it.store)
+  if (lastStore.value.store) names.add(lastStore.value.store)
+  return [...names].sort((a, b) => a.localeCompare(b, locale.value))
+})
 
 async function savePrice(body: PriceInput): Promise<void> {
   const it = capture.value
   if (!it?.ingredientId) return
   capture.value = null
   if (body.store) {
-    lastStore.value = body.store
-    store(LAST_STORE_KEY, body.store)
+    lastStore.value = { store: body.store, at: Date.now() }
+    store(LAST_STORE_KEY, JSON.stringify(lastStore.value))
   }
   try {
     await shop.recordPrice(it.ingredientId, name(it), body)
@@ -724,7 +742,9 @@ function go(delta: number): void {
       :item="capture"
       :name="name(capture)"
       :currency="shop.list.currency"
-      :last-store="lastStore"
+      :last-store="lastStore.store"
+      :current-store="currentStore"
+      :stores="captureStores"
       @save="savePrice"
       @skip="capture = null"
       @off="capturePrices = false"

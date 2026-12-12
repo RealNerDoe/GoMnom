@@ -115,7 +115,9 @@ test('a price noted when checking off, online and offline', async ({ page }) => 
   // Offline: the price waits in the queue and is sent once back online.
   await page.context().setOffline(true)
   await row(second).getByRole('checkbox').check()
+  // The store of a price saved within the hour is where one stands now.
   await expect(capture.getByTestId('capture-store')).toHaveValue('E2E-Markt')
+  await expect(capture.getByTestId('capture-store-chip').filter({ hasText: 'E2E-Markt' })).toHaveAttribute('aria-pressed', 'true')
   await capture.getByTestId('capture-price').fill('1,19')
   await capture.getByTestId('capture-save').click()
   await expect(page.getByTestId('shopping-offline')).toContainText(/2/)
