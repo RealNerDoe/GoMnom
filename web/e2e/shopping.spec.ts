@@ -135,3 +135,25 @@ test('a price noted when checking off, online and offline', async ({ page }) => 
   await expect(capture).toHaveCount(0)
   expect(problems.filter((p) => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(p)), problems.join('\n')).toEqual([])
 })
+
+test('with several stores, all start folded until one is opened', async ({ page }) => {
+  await signIn(page)
+  const planned = await plannedHousehold(page)
+  test.skip(planned === null, 'vote not open at this time of the week')
+  const { id, week } = planned!
+  await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), id)
+  await expect.poll(async () => (await page.request.get(`/api/v1/households/${id}/shopping/${week}`)).status(), { timeout: 15000 }).toBe(200)
+  const { body: list } = await apiCall(page, 'GET', `/households/${id}/shopping/${week}`)
+  const [a, b] = (list.items as { id: string; ingredientId?: string }[]).filter((i) => i.ingredientId)
+  await apiCall(page, 'POST', `/households/${id}/shopping/${week}/stores`, { items: [{ itemId: a!.id, store: 'E2E-Markt A' }, { itemId: b!.id, store: 'E2E-Markt B' }] })
+
+  await page.goto(`/shopping/${week}`)
+  const toggles = page.getByTestId('store-toggle')
+  await expect(toggles).toHaveCount(3) // two stores and "no store"
+  for (const tg of await toggles.all()) await expect(tg).toHaveAttribute('aria-expanded', 'false')
+  // Opening one is remembered on this device.
+  await toggles.filter({ hasText: 'E2E-Markt A' }).click()
+  await page.reload()
+  await expect(toggles.filter({ hasText: 'E2E-Markt A' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggles.filter({ hasText: 'E2E-Markt B' })).toHaveAttribute('aria-expanded', 'false')
+})

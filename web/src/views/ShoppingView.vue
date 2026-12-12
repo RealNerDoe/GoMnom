@@ -131,14 +131,25 @@ function sections(list: ShoppingItem[], prefix = ''): Section[] {
 /** Groups (stores or categories) folded away on this device, per household and week. */
 const collapsed = ref(new Set<string>())
 const collapseKey = computed(() => `gomnom.shopping.collapsed.${hh.value}.${week.value}`)
+// Until someone folds a group here, a list with several stores starts with
+// all of them folded: open the store you are in.
+const folded = ref(false)
 watch(collapseKey, (k) => {
+  let saved: string | null = null
   try {
-    collapsed.value = new Set(JSON.parse(localStorage.getItem(k) ?? '[]') as string[])
+    saved = localStorage.getItem(k)
+  } catch {
+    // storage blocked: the default applies
+  }
+  folded.value = saved !== null
+  try {
+    collapsed.value = new Set(JSON.parse(saved ?? '[]') as string[])
   } catch {
     collapsed.value = new Set()
   }
 }, { immediate: true })
 function toggleStore(key: string): void {
+  folded.value = true
   const next = new Set(collapsed.value)
   if (next.has(key)) next.delete(key)
   else next.add(key)
@@ -165,6 +176,9 @@ const groups = computed(() => {
   }
   return sections(rest).map((sec) => ({ key: sec.key, title: sec.title, sections: [{ ...sec, title: '' }] }))
 })
+watch(groups, (gs) => {
+  if (!folded.value && byStore.value && gs.length > 1) collapsed.value = new Set(gs.map((g) => g.key))
+}, { immediate: true })
 const openCount = computed(() => items.value.filter((i) => !i.checked && !i.obsolete && !covered.value.includes(i)).length)
 
 const money = (minor: number) => formatMinor(minor, shop.list?.currency ?? 'EUR', locale.value)
