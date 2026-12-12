@@ -222,10 +222,29 @@ const removeNutrition = (i: Ingredient) =>
 
 // ---- own ingredients -----------------------------------------------------
 const editing = ref<{ id?: string; version?: number } | null>(null)
+type PackageRow = { unit: Ingredient['packages'][number]['unit']; amount: string; contentUnit: Ingredient['packages'][number]['contentUnit'] }
+const PACKAGE_UNITS = ['pack', 'can', 'bunch'] as const
+const CONTENT_UNITS = ['g', 'ml', 'piece'] as const
+/** At most this many sizes per ingredient (catalog rule). */
+const MAX_PACKAGES = 4
 const form = reactive({
   nameDe: '', nameEn: '', synonyms: '', category: 'other' as IngredientCategory, dimension: 'mass' as Ingredient['dimension'],
   gramsPerPiece: '', density: '', allergens: [] as Allergen[], excludes: [] as string[], purchased: true,
+  packages: [] as PackageRow[],
 })
+
+/** A new size starts in the unit the ingredient is measured in. */
+function addPackage(): void {
+  const contentUnit = form.dimension === 'volume' ? 'ml' : form.dimension === 'count' ? 'piece' : 'g'
+  form.packages.push({ unit: 'pack', amount: '', contentUnit })
+}
+
+/** The error of one size row, in own words for the amount. */
+function packageError(k: number): string | undefined {
+  const entry = Object.entries(fieldErrors.value).find(([f]) => f === `/packages/${k}` || f.startsWith(`/packages/${k}/`))
+  if (!entry) return undefined
+  return entry[0].endsWith('/amount') ? t('catalog.packageAmountInvalid') : entry[0] === `/packages/${k}` ? t('catalog.packageDuplicate') : entry[1]
+}
 
 function startEdit(i?: Ingredient): void {
   editing.value = i ? { id: i.id, version: i.version } : {}
@@ -233,6 +252,7 @@ function startEdit(i?: Ingredient): void {
     nameDe: i?.name.de ?? '', nameEn: i?.name.en ?? '', synonyms: i?.synonyms.join(', ') ?? '', category: i?.category ?? 'other',
     dimension: i?.dimension ?? 'mass', gramsPerPiece: i?.gramsPerPiece ?? '', density: i?.densityGPerMl ?? '',
     allergens: [...(i?.allergens ?? [])], excludes: [...(i?.excludesDiets ?? [])], purchased: i?.purchased ?? true,
+    packages: (i?.packages ?? []).map((p) => ({ ...p })),
   })
 }
 
@@ -244,6 +264,10 @@ const saveIngredient = () =>
       synonyms: form.synonyms.split(',').map((s) => s.trim()).filter(Boolean),
       category: form.category, dimension: form.dimension, allergens: form.allergens,
       excludesDiets: form.excludes as Ingredient['excludesDiets'], purchased: form.purchased,
+      // Rows left empty are dropped; the first size is the default for "1 pack".
+      packages: form.packages
+        .filter((p) => p.amount.trim() !== '')
+        .map((p) => ({ unit: p.unit, amount: p.amount.trim().replace(',', '.'), contentUnit: p.contentUnit })),
     }
     const gpp = form.gramsPerPiece.trim().replace(',', '.')
     const dens = form.density.trim().replace(',', '.')
@@ -435,6 +459,81 @@ function toggleIn<T>(list: T[], v: T): void {
           >{{ fieldError('/densityGPerMl') }}</small>
         </div>
       </div>
+      <fieldset
+        class="plain field"
+        data-testid="package-sizes"
+      >
+        <legend class="label">
+          {{ t('catalog.packages') }}
+        </legend>
+        <small class="hint">{{ t('catalog.packagesHint') }}</small>
+        <ul
+          v-if="form.packages.length"
+          class="package-rows"
+        >
+          <li
+            v-for="(p, k) in form.packages"
+            :key="k"
+          >
+            <div class="package-row">
+              <span aria-hidden="true">1</span>
+              <select
+                v-model="p.unit"
+                :aria-label="t('catalog.packageUnit', { n: k + 1 })"
+              >
+                <option
+                  v-for="u in PACKAGE_UNITS"
+                  :key="u"
+                  :value="u"
+                >
+                  {{ t(`units.${u}`) }}
+                </option>
+              </select>
+              <span aria-hidden="true">=</span>
+              <input
+                v-model="p.amount"
+                inputmode="decimal"
+                :aria-label="t('catalog.packageAmount', { n: k + 1 })"
+                :aria-invalid="!!packageError(k)"
+              >
+              <select
+                v-model="p.contentUnit"
+                :aria-label="t('catalog.packageContent', { n: k + 1 })"
+              >
+                <option
+                  v-for="u in CONTENT_UNITS"
+                  :key="u"
+                  :value="u"
+                >
+                  {{ t(`units.${u}`) }}
+                </option>
+              </select>
+              <button
+                type="button"
+                class="ghost danger"
+                @click="form.packages.splice(k, 1)"
+              >
+                {{ t('catalog.packageRemove') }}
+              </button>
+            </div>
+            <small
+              v-if="packageError(k)"
+              class="field-error"
+            >{{ packageError(k) }}</small>
+          </li>
+        </ul>
+        <div>
+          <button
+            v-if="form.packages.length < MAX_PACKAGES"
+            type="button"
+            class="secondary"
+            data-testid="add-package"
+            @click="addPackage"
+          >
+            {{ t('catalog.packageAdd') }}
+          </button>
+        </div>
+      </fieldset>
       <div class="field">
         <label for="i-syn">{{ t('catalog.synonyms') }}</label>
         <input

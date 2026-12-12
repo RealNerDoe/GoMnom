@@ -783,7 +783,15 @@
     "gramsPerPieceHint": "Only for counted ingredients: what one piece weighs, e.g. 110 for an onion.",
     "densityHint": "Only for liquids: grams per milliliter, e.g. 1 for water, 1.2 for soy sauce. Not the package size.",
     "gramsPerPieceInvalid": "Please enter a number above 0 and at most 10 (grams per piece).",
-    "densityInvalid": "Please enter a number above 0 and at most 25 (grams per milliliter). This field is not for the package size."
+    "densityInvalid": "Please enter a number above 0 and at most 25 (grams per milliliter). This field is not for the package size.",
+    "packagesHint": "How the ingredient is sold, e.g. 1 pack = 500 g. The shopping list rounds up to these sizes; the first one applies when a recipe says “1 pack”.",
+    "packageUnit": "Sales unit {n}",
+    "packageAmount": "Content {n}",
+    "packageContent": "Content unit {n}",
+    "packageAdd": "+ Package size",
+    "packageRemove": "Remove",
+    "packageAmountInvalid": "Please enter an amount above 0, e.g. 500 or 1.5.",
+    "packageDuplicate": "This package size is already listed."
   },
   "vote": {
     "title": "Vote",

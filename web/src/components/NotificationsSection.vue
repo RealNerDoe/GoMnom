@@ -99,7 +99,7 @@ function deliveryText(x: Delivery): string {
 
 <template>
   <section
-    class="card"
+    class="card notifications-section"
     data-testid="notifications"
   >
     <div class="card-head">
