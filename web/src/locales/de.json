@@ -783,7 +783,15 @@
     "gramsPerPieceHint": "Nur bei Stück-Zutaten: wie viel ein Stück wiegt, z. B. 110 für eine Zwiebel.",
     "densityHint": "Nur bei flüssigen Zutaten: Gramm pro Milliliter, z. B. 1 für Wasser, 1,2 für Sojasauce. Nicht die Packungsgröße.",
     "gramsPerPieceInvalid": "Bitte eine Zahl größer 0 und höchstens 10 (Gramm pro Stück).",
-    "densityInvalid": "Bitte eine Zahl größer 0 und höchstens 25 (Gramm pro Milliliter). Für die Packungsgröße ist dieses Feld nicht gedacht."
+    "densityInvalid": "Bitte eine Zahl größer 0 und höchstens 25 (Gramm pro Milliliter). Für die Packungsgröße ist dieses Feld nicht gedacht.",
+    "packagesHint": "Wie die Zutat verkauft wird, z. B. 1 Packung = 500 g. Die Einkaufsliste rundet auf diese Größen auf; die erste gilt, wenn ein Rezept „1 Packung“ sagt.",
+    "packageUnit": "Verkaufseinheit {n}",
+    "packageAmount": "Inhalt {n}",
+    "packageContent": "Einheit des Inhalts {n}",
+    "packageAdd": "+ Packungsgröße",
+    "packageRemove": "Entfernen",
+    "packageAmountInvalid": "Bitte eine Menge größer 0 eingeben, z. B. 500 oder 1,5.",
+    "packageDuplicate": "Diese Packungsgröße gibt es schon."
   },
   "vote": {
     "title": "Abstimmung",
