@@ -931,6 +931,13 @@ fieldset:disabled .chip {
   font-weight: 600;
 }
 
+/* Settings of the list for this device, above the groups. */
+.list-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 1rem 0;
+}
+
 .price-capture-spacer {
   height: 22rem;
 }

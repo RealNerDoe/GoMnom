@@ -532,6 +532,16 @@ function go(delta: number): void {
   </form>
 
   <template v-if="shop.list">
+    <div class="list-tools">
+      <label class="chip">
+        <input
+          v-model="capturePrices"
+          type="checkbox"
+          data-testid="capture-toggle"
+        >
+        <span>{{ t('priceCapture.toggle') }}</span>
+      </label>
+    </div>
     <section
       v-for="g in groups"
       :key="g.key"
@@ -730,14 +740,6 @@ function go(delta: number): void {
       >
         {{ t('shopping.toPantry') }}
       </RouterLink>
-      <label class="chip">
-        <input
-          v-model="capturePrices"
-          type="checkbox"
-          data-testid="capture-toggle"
-        >
-        <span>{{ t('priceCapture.toggle') }}</span>
-      </label>
       <span
         class="hint live"
         :class="{ polling: !shop.live }"
