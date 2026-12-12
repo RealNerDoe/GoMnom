@@ -107,7 +107,8 @@ function metaText(it: ShoppingItem): string {
 }
 
 const items = computed(() => shop.list?.items ?? [])
-const covered = computed(() => items.value.filter((i) => !i.manual && !i.review && !i.toTaste && i.toBuy === '0' && !i.checked))
+// Covered by the pantry, also seasonings "to taste" that are at home.
+const covered = computed(() => items.value.filter((i) => !i.manual && !i.review && i.toBuy === '0' && !i.checked))
 const review = computed(() => items.value.filter((i) => i.review && !i.manual))
 /** As soon as one item has a store, the list is grouped by store (ADR 0019). */
 const byStore = computed(() => items.value.some((i) => !!i.store))

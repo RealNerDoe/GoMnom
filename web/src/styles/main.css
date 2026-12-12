@@ -2263,6 +2263,12 @@ ul.alert.plain-list {
     display: contents;
   }
 
+  /* Seasonings to taste have no amount field: their buttons stay in the
+     columns of "enough" and "none". */
+  .pantry-check-list li.taste .actions > :first-child {
+    grid-column: 5;
+  }
+
   .pantry-check-form label {
     justify-self: end;
     padding-right: 0.25rem;

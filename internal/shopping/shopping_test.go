@@ -151,8 +151,16 @@ func TestReviewToTasteAndWater(t *testing.T) {
 	if it := find(t, l, "review:curryblätter"); !it.Review || len(it.Sources) != 1 || it.Sources[0].Title != "Dal" {
 		t.Fatalf("review: %+v", it)
 	}
-	if it := find(t, l, "salt:to-taste"); !it.ToTaste {
-		t.Fatalf("salt: %+v", it)
+	if it := find(t, l, "salt:to-taste"); !it.ToTaste || it.ToBuy != nil || it.Unit != quantity.Gram {
+		t.Fatalf("salt without stock is to buy, in grams for the pantry: %+v", it)
+	}
+	// Any stock of it is enough to season by taste.
+	at := Build(cooks, lookup(t), Pantry{"salt": {quantity.Gram: r("1")}}, nil)
+	if it := find(t, at, "salt:to-taste"); it.ToBuy == nil || it.ToBuy.Sign() != 0 || it.Buy.Sign() != 0 {
+		t.Fatalf("salt at home: %+v", it)
+	}
+	if it := find(t, Build(cooks, lookup(t), Pantry{"salt": {quantity.Gram: r("0")}}, nil), "salt:to-taste"); it.ToBuy != nil {
+		t.Fatalf("salt with zero stock: %+v", it)
 	}
 	for _, k := range keys(l) {
 		if strings.HasPrefix(k, "water") {

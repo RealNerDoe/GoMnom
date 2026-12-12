@@ -1385,7 +1385,10 @@
     "enoughFor": "{name}: reicht",
     "none": "Nichts da",
     "noneFor": "{name}: nichts da",
-    "done": "geprüft"
+    "done": "geprüft",
+    "toTaste": "Nach Geschmack: reicht es, wenn etwas da ist?",
+    "atHome": "Habe ich da",
+    "atHomeFor": "{name}: habe ich da"
   },
   "connectedApps": {
     "title": "Verbundene Apps",

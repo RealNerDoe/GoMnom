@@ -56,7 +56,7 @@ type Item struct {
 	IngredientID string        // empty for review items
 	Name         string        // catalog name, or the text as written
 	Category     string        // shopping section
-	Unit         quantity.Unit // g, ml or piece; empty for to-taste and review items
+	Unit         quantity.Unit // g, ml or piece (to-taste: the pantry unit); empty for review items
 	Need         *big.Rat      // what the plan needs
 	Stock        *big.Rat      // taken from the pantry (≤ Need)
 	ToBuy        *big.Rat      // Need - Stock, never negative
@@ -64,7 +64,7 @@ type Item struct {
 	Buy          *big.Rat      // what is actually bought (package contents or ToBuy)
 	CostMinor    *int64        // nil: unknown, never 0 for "no price"
 	PriceBasis   *estimate.Price
-	ToTaste      bool // only "to taste" or "a pinch": buy if missing
+	ToTaste      bool // only "to taste" or "a pinch": buy if the pantry has none (ToBuy 0 when it has some)
 	Review       bool // unknown ingredient or unit: check by hand
 	Optional     bool // every use is optional
 	Sources      []Source
@@ -166,7 +166,7 @@ func Build(cookings []Cooking, lookup recipe.Lookup, pantry Pantry, prices map[s
 			}
 			name := ing.Name.For("de")
 			if l.Unit == quantity.ToTaste || l.Unit == quantity.Pinch {
-				it := get(ing.ID+":to-taste", Item{IngredientID: ing.ID, Name: name, Category: ing.Category, ToTaste: true})
+				it := get(ing.ID+":to-taste", Item{IngredientID: ing.ID, Name: name, Category: ing.Category, Unit: shoppingUnit(ing), ToTaste: true})
 				it.Sources = append(it.Sources, src)
 				it.Optional = it.Optional && l.Optional
 				continue
@@ -200,6 +200,10 @@ func Build(cookings []Cooking, lookup recipe.Lookup, pantry Pantry, prices map[s
 	var list List
 	for _, key := range order {
 		it := items[key]
+		if it.ToTaste && inStock(pantry[it.IngredientID]) {
+			// Any stock is enough to season by taste: nothing to buy.
+			it.ToBuy, it.Buy = new(big.Rat), new(big.Rat)
+		}
 		if it.Need != nil {
 			ing, _ := lookup(it.IngredientID)
 			finish(it, ing, pantry, prices[it.IngredientID])
@@ -396,4 +400,14 @@ func Text(l List, section func(string) string, format func(*big.Rat, quantity.Un
 		b.WriteString("\n" + section("review") + "\n" + strings.Join(review, "\n") + "\n")
 	}
 	return b.String()
+}
+
+// inStock reports whether the pantry holds any of an ingredient.
+func inStock(units map[quantity.Unit]*big.Rat) bool {
+	for _, a := range units {
+		if a != nil && a.Sign() > 0 {
+			return true
+		}
+	}
+	return false
 }

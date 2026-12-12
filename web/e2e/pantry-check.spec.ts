@@ -18,9 +18,10 @@ test('pantry check before shopping: the overview reminds, answers update pantry 
   await expect(page).toHaveURL(new RegExp(`/shopping/${week}\\?check=1$`))
 
   const check = page.getByTestId('pantry-check')
-  const rows = check.locator('li')
-  await expect(rows.first()).toBeVisible()
-  const total = await rows.count()
+  await expect(check.locator('li').first()).toBeVisible()
+  const total = await check.locator('li').count()
+  // Rows with an exact need have an amount field; seasonings to taste do not.
+  const rows = check.locator('li').filter({ has: page.getByRole('textbox') })
   const first = (await rows.first().locator('strong').textContent())!.trim()
   const openBefore = await page.locator('.page-head p').textContent()
 
@@ -38,5 +39,14 @@ test('pantry check before shopping: the overview reminds, answers update pantry 
   await expect(second.locator('.badge')).toBeVisible()
   const { body: pantry } = await apiCall(page, 'GET', `/households/${id}/pantry`)
   expect(pantry.items.length).toBeGreaterThanOrEqual(2)
+
+  // Seasonings to taste are asked too: at home means nothing to buy.
+  const tastes = check.locator('li').filter({ hasText: /Nach Geschmack|To taste/ })
+  if (await tastes.count()) {
+    const spice = (await tastes.first().locator('strong').textContent())!.trim()
+    await tastes.first().getByRole('button', { name: new RegExp(`${spice}: (habe ich da|at home)`) }).click()
+    await expect(tastes.first().locator('.badge')).toBeVisible()
+    await expect(page.locator('details').filter({ hasText: spice })).toHaveCount(1)
+  }
   expect(problems, problems.join('\n')).toEqual([])
 })

@@ -823,6 +823,9 @@ func (s *Service) ShoppingText(ctx context.Context, a Actor, hh, week, lang stri
 		case c.Review:
 			section = "review"
 		case c.ToTaste:
+			if c.ToBuy == "0" {
+				continue // at home
+			}
 		default:
 			buy, _ := new(big.Rat).SetString(c.Buy)
 			if buy == nil || buy.Sign() == 0 {

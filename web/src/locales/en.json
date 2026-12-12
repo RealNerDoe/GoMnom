@@ -1385,7 +1385,10 @@
     "enoughFor": "{name}: enough",
     "none": "None",
     "noneFor": "{name}: none",
-    "done": "checked"
+    "done": "checked",
+    "toTaste": "To taste: is there some at home?",
+    "atHome": "At home",
+    "atHomeFor": "{name}: at home"
   },
   "connectedApps": {
     "title": "Connected apps",

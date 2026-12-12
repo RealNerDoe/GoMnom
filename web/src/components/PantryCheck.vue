@@ -34,12 +34,18 @@ const error = ref('')
 const UNITS: PantryUnit[] = ['g', 'ml', 'piece']
 const key = (ingredientId: string, unit: string): string => `${ingredientId}/${unit}`
 
-/** Ingredients of the plan with an exact need in a pantry unit. */
+/**
+ * Ingredients of the plan in a pantry unit: with an exact need, or
+ * seasonings "to taste", which only need to be at home.
+ */
 const rows = computed(() =>
   props.items.filter(
-    (i) => !i.manual && !i.restock && !i.review && !i.toTaste && i.ingredientId && i.need && UNITS.includes(i.unit as PantryUnit),
+    (i) => !i.manual && !i.restock && !i.review && i.ingredientId && (i.need || i.toTaste) && UNITS.includes(i.unit as PantryUnit),
   ),
 )
+
+/** What "at home" stores for a seasoning without stock: a package-free nominal amount. */
+const NOMINAL: Record<PantryUnit, string> = { g: '100', ml: '100', piece: '1' }
 
 function stockOf(it: ShoppingItem): PantryItem | undefined {
   return pantry.value.find((p) => key(p.ingredientId, p.unit) === key(it.ingredientId!, it.unit!))
@@ -96,8 +102,16 @@ async function store(it: ShoppingItem, amount: string): Promise<void> {
   }
 }
 
-/** "Enough at home": the stock covers at least this week's need. */
-const enough = (it: ShoppingItem) => store(it, larger(stockOf(it)?.amount ?? '0', it.need!))
+/**
+ * "Enough at home": the stock covers at least this week's need. For a
+ * seasoning to taste any stock will do; without one a nominal amount is
+ * stored, which the pantry page can correct.
+ */
+function enough(it: ShoppingItem): Promise<void> {
+  const have = stockOf(it)?.amount ?? '0'
+  if (it.toTaste) return store(it, have !== '0' ? have : NOMINAL[it.unit as PantryUnit])
+  return store(it, larger(have, it.need!))
+}
 const none = (it: ShoppingItem) => store(it, '0')
 const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id]).length)
 </script>
@@ -153,7 +167,7 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
         <li
           v-for="it in rows"
           :key="it.id"
-          :class="{ done: done[it.id] }"
+          :class="{ done: done[it.id], taste: it.toTaste }"
         >
           <div class="pantry-check-what">
             <strong>
@@ -163,9 +177,10 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
                 class="badge accent"
               >{{ t('pantryCheck.done') }}</span>
             </strong>
-            <small>{{ t('shopping.need', { q: qty(it.need, it.unit) }) }}</small>
+            <small>{{ it.toTaste ? t('pantryCheck.toTaste') : t('shopping.need', { q: qty(it.need, it.unit) }) }}</small>
           </div>
           <form
+            v-if="!it.toTaste"
             class="pantry-check-form"
             @submit.prevent="store(it, drafts[it.id] ?? '')"
           >
@@ -191,10 +206,10 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
               type="button"
               class="secondary"
               :disabled="offline || saving === it.id"
-              :aria-label="t('pantryCheck.enoughFor', { name: name(it) })"
+              :aria-label="t(it.toTaste ? 'pantryCheck.atHomeFor' : 'pantryCheck.enoughFor', { name: name(it) })"
               @click="enough(it)"
             >
-              {{ t('pantryCheck.enough') }}
+              {{ it.toTaste ? t('pantryCheck.atHome') : t('pantryCheck.enough') }}
             </button>
             <button
               type="button"
