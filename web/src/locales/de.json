@@ -90,7 +90,12 @@
     "shoppingTitle": "Einkauf · KW {n}",
     "shoppingOpen": "{n} Artikel zu kaufen",
     "shoppingHint": "Der Plan steht. Prüf zuerst den Vorrat, dann wird die Liste kürzer.",
-    "toShopping": "Zur Einkaufsliste"
+    "toShopping": "Zur Einkaufsliste",
+    "action": {
+      "title": "Handlung erforderlich",
+      "hint": "Diese Rezepte können nicht an der Abstimmung teilnehmen, weil Angaben fehlen. Ordnet die markierten Zutaten im Rezept einer Katalogzutat zu.",
+      "unmapped": "{n} Zutat zuordnen | {n} Zutaten zuordnen"
+    }
   },
   "household": {
     "title": "Allgemeine Einstellungen",
@@ -624,7 +629,28 @@
     "missingCount": "{n} von {total} Zutaten",
     "coverage": "{n} von {of}",
     "pricesKnown": "Zutaten mit Preis",
-    "costSplit": "Davon: {split}"
+    "costSplit": "Davon: {split}",
+    "blocked": {
+      "excludedHint": "Ein Rezept kommt wegen eurer Regeln nicht zur Abstimmung ({reasons}). | {n} Rezepte kommen wegen eurer Regeln nicht zur Abstimmung ({reasons}).",
+      "applianceHint": "Habt ihr ein Gerät doch, ergänzt es in den Haushaltseinstellungen.",
+      "showExcluded": "Einblenden",
+      "excludedNote": "Ausgeschlossen: {reasons}",
+      "incompleteNote": "Nimmt nicht an der Abstimmung teil: Angaben fehlen",
+      "excluded": "Dieses Rezept wird wegen eurer Regeln nicht zur Abstimmung vorgeschlagen:",
+      "incomplete": "Dieses Rezept kann nicht an der Abstimmung teilnehmen, weil Angaben fehlen:",
+      "reasons": {
+        "unmapped": "Zutaten außerhalb des Katalogs. Ordnet sie im Rezept zu, damit Ernährungsweise und Allergene geprüft werden können.",
+        "diet": "passt nicht zur Ernährungsweise des Haushalts",
+        "member_rules": "enthält ein Allergen oder eine Zutat, die ein Mitglied ausschließt",
+        "appliance": "braucht ein Gerät, das in den Haushaltseinstellungen fehlt"
+      },
+      "short": {
+        "unmapped": "Zutaten nicht zugeordnet",
+        "diet": "Ernährungsweise",
+        "member_rules": "Ernährungsregel eines Mitglieds",
+        "appliance": "fehlendes Gerät"
+      }
+    }
   },
   "editor": {
     "newTitle": "Neues Rezept",

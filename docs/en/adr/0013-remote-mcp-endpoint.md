@@ -21,7 +21,7 @@ GoMnom shipped an MCP server only as `gomnom mcp --url <instance>`. It speaks st
   - jobs, as before: `claim_job`, `get_result_schema`, `heartbeat_job`, `complete_job`, `fail_job`;
   - recipes and catalog: `search_recipes`, `get_recipe`, `search_ingredients`, `add_recipe`.
 - `tools/list` shows only the tools the token's scopes allow.
-- Every tool runs as an in-process request against the REST API with the caller's token. Scopes, roles, validation and audit are therefore exactly those of the API; the MCP layer holds no rules of its own except that `add_recipe` requires a catalog ingredient on every line.
+- Every tool runs as an in-process request against the REST API with the caller's token. Scopes, roles, validation and audit are therefore exactly those of the API; the MCP layer holds no rules of its own except that `add_recipe` requires a catalog ingredient on every line. (Since 1.0.0-rc13, `add_recipe` accepts lines outside the catalog like a URL import; they stay unmapped and the tool result names them.)
 - Recipes added through MCP go into the household's collection, marked as added by an agent (origin `agent`), and can be proposed from the next weekly vote on. A running vote does not change.
 - The stdio server `gomnom mcp` stays and offers the same tools.
 

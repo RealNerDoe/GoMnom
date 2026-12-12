@@ -86,3 +86,84 @@ func TestExcludedIngredientKeepsRecipesOut(t *testing.T) {
 		t.Fatal("no proposals at all")
 	}
 }
+
+func TestVoteBlockersMatchTheVote(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	if _, err := e.svc.SetMyDiet(e.ctx, e.members[1], nil, []string{"onion"}); err != nil {
+		t.Fatal(err)
+	}
+	c := recipe.Content{Title: "Mit Schwarzkümmel", Language: "de", Servings: 2, ActiveMinutes: 10, TotalMinutes: 20,
+		Ingredients: []recipe.Line{{Name: "Schwarzkümmel", Unit: "to_taste"}}, Steps: []recipe.Step{{Text: "Rösten."}}}
+	added, err := e.svc.CreateRecipe(e.ctx, UserActor(e.members[0]), e.hh, c, OriginManual, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	total, blocked, err := e.svc.VoteBlockers(e.ctx, UserActor(e.members[1]), e.hh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string][]string{}
+	for _, b := range blocked {
+		reasons[b.RecipeID] = b.Reasons
+	}
+	if !slices.Contains(reasons[added.Recipe.ID], BlockUnmapped) {
+		t.Errorf("unmapped recipe: %v", reasons[added.Recipe.ID])
+	}
+	kinds := map[string]string{}
+	for _, b := range blocked {
+		kinds[b.RecipeID] = b.Kind
+	}
+	if kinds[added.Recipe.ID] != BlockedIncomplete {
+		t.Errorf("recipe with only unmapped lines is %q, want incomplete", kinds[added.Recipe.ID])
+	}
+	// hideExcluded leaves out exactly the recipes a rule excludes.
+	listed := map[string]bool{}
+	for after := ""; ; {
+		page, next, err := e.svc.Recipes(e.ctx, UserActor(e.members[0]), e.hh, RecipeQuery{HideExcluded: true, Limit: 10, After: after})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range page {
+			listed[r.ID] = true
+		}
+		if after = next; next == "" {
+			break
+		}
+	}
+	for _, b := range blocked {
+		if listed[b.RecipeID] != (b.Kind == BlockedIncomplete) {
+			t.Errorf("%s (%s) listed=%v", b.Title, b.Kind, listed[b.RecipeID])
+		}
+	}
+	if len(listed) != total-len(blocked)+1 {
+		t.Errorf("listed %d of %d with %d blocked", len(listed), total, len(blocked))
+	}
+	// The codes and the vote's own rules agree on every recipe.
+	h, _, _ := e.svc.loadHousehold(e.ctx, e.db.R, e.hh)
+	members, _ := storage.ListMembers(e.ctx, e.db.R, e.hh)
+	lookup, _ := lookupFor(e.ctx, e.db.R, e.hh)
+	archive, _ := storage.ArchiveRecipes(e.ctx, e.db.R, e.hh)
+	if total != len(archive) {
+		t.Errorf("recipeCount %d, archive %d", total, len(archive))
+	}
+	onion := 0
+	for _, a := range archive {
+		var content recipe.Content
+		if err := json.Unmarshal(a.Content, &content); err != nil {
+			t.Fatal(err)
+		}
+		d := recipe.Derive(content, lookup)
+		if (len(ineligibility(content, d, h.Profile, memberRules(members))) == 0) != (len(reasons[a.ID]) == 0) {
+			t.Errorf("%s: vote and blockers disagree (%v)", content.Title, reasons[a.ID])
+		}
+		if slices.ContainsFunc(content.Ingredients, func(l recipe.Line) bool { return l.IngredientID == "onion" }) {
+			onion++
+			if !slices.Contains(reasons[a.ID], BlockMemberRules) {
+				t.Errorf("%s contains the excluded onion: %v", content.Title, reasons[a.ID])
+			}
+		}
+	}
+	if onion == 0 {
+		t.Fatal("no starter recipe with onion")
+	}
+}

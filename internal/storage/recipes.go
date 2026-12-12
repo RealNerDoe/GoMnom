@@ -227,6 +227,7 @@ type RecipeFilter struct {
 	FavoritesOnly   bool
 	BatchOnly       bool
 	MaxTotalMinutes int
+	ExcludeIDs      []string // e.g. recipes the household's rules exclude from votes
 	Limit           int
 	After           string
 }
@@ -273,6 +274,14 @@ func ListRecipes(ctx context.Context, q Querier, f RecipeFilter) ([]Recipe, erro
 	if f.MaxTotalMinutes > 0 {
 		where = append(where, "r.total_minutes <= ?")
 		args = append(args, f.MaxTotalMinutes)
+	}
+	if len(f.ExcludeIDs) > 0 {
+		where = append(where, "r.id NOT IN (SELECT value FROM json_each(?))")
+		ids, err := json.Marshal(f.ExcludeIDs)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, string(ids))
 	}
 	if f.After != "" {
 		key, id, _ := strings.Cut(f.After, "\x00")

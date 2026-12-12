@@ -316,6 +316,7 @@ type RecipeQuery struct {
 	FavoritesOnly   bool
 	BatchOnly       bool
 	MaxTotalMinutes int
+	HideExcluded    bool // leave out recipes the household's rules exclude from votes
 	Limit           int
 	After           string
 }
@@ -346,6 +347,17 @@ func (s *Service) Recipes(ctx context.Context, a Actor, householdID string, q Re
 		FavoritesOnly: q.FavoritesOnly, BatchOnly: q.BatchOnly, MaxTotalMinutes: q.MaxTotalMinutes, Limit: q.Limit + 1, After: q.After}
 	if strings.TrimSpace(q.Text) != "" && f.Query == "" {
 		return []storage.Recipe{}, "", nil // only punctuation: nothing can match
+	}
+	if q.HideExcluded {
+		_, blocked, err := s.voteBlocked(ctx, s.db.R, householdID)
+		if err != nil {
+			return nil, "", err
+		}
+		for _, b := range blocked {
+			if b.Kind == BlockedExcluded {
+				f.ExcludeIDs = append(f.ExcludeIDs, b.RecipeID)
+			}
+		}
 	}
 	items, err = storage.ListRecipes(ctx, s.db.R, f)
 	if err != nil {

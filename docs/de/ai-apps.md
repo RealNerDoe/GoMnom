@@ -83,7 +83,7 @@ Für bessere Ergebnisse mit Claude Code gibt es den Skill [`skills/meal-planning
 | `search_recipes`           | `recipes:read`    | Rezepte des Haushalts nach Text und Tag suchen                                                             |
 | `get_recipe`               | `recipes:read`    | Ein Rezept mit Zutaten, Schritten, Allergenen und Ernährungsformen                                         |
 | `search_ingredients`       | `recipes:read`    | Zutaten im Katalog finden (deutsch, englisch, Synonyme)                                                    |
-| `add_recipe`               | `recipes:write`   | Neues Rezept anlegen; jede Zeile braucht eine Zutat aus dem Katalog                                        |
+| `add_recipe`               | `recipes:write`   | Neues Rezept anlegen; Zeilen ohne Katalogzutat bleiben nicht zugeordnet, bis ein Mitglied sie zuordnet     |
 | `get_mealplan`             | `calendar:read`   | Den beschlossenen Wochenplan einer Woche (per Woche oder Datum)                                            |
 | `get_shopping_list`        | `shopping:read`   | Die Einkaufsliste einer Woche: was zu kaufen ist, auf Packungen gerundet, Vorrat abgezogen, mit Preisen    |
 | `assign_stores`            | `shopping:write`  | Pro Posten eintragen, wo er gekauft wird (Markt, Produktnotiz); erneut aufrufbar, abgehakte Posten bleiben |

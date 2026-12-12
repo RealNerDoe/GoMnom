@@ -1340,6 +1340,94 @@ input.compact {
   border-color: var(--border-strong);
 }
 
+/* Recipes the weekly vote leaves out. Incomplete ones need someone to
+   act: red accent on the left, like .band. Excluded ones are muted. */
+.recipe-card.incomplete {
+  border-left: 4px solid var(--danger);
+  background: color-mix(in srgb, var(--danger-soft) 40%, var(--surface));
+}
+
+.recipe-card.excluded {
+  border-left: 4px solid var(--border-strong);
+  opacity: 0.75;
+}
+
+.blocked-note {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.recipe-card.incomplete .blocked-note {
+  color: var(--danger);
+}
+
+.recipe-card.excluded .blocked-note {
+  color: var(--muted);
+}
+
+.excluded-hint {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.excluded-hint .appliance-hint {
+  display: inline-block;
+  margin-top: 0.9rem;
+}
+
+.excluded-hint .chip {
+  flex-shrink: 0;
+}
+
+@media (max-width: 40rem) {
+  .excluded-hint {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+
+/* Overview: recipes that need someone to act. */
+.card.action-needed {
+  border-left: 4px solid var(--danger);
+}
+
+.action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.action-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.vote-blockers p {
+  margin: 0;
+}
+
+.vote-blockers ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.alert.vote-blockers {
+  margin-bottom: 1rem;
+}
+
 .recipe-card-title {
   font-weight: 650;
   font-size: 1.05rem;

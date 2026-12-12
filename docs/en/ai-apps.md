@@ -83,7 +83,7 @@ For better results with Claude Code, use the skill [`skills/meal-planning/SKILL.
 | `search_recipes`           | `recipes:read`    | Search the household's recipes by text and tag                                                    |
 | `get_recipe`               | `recipes:read`    | One recipe with ingredients, steps, allergens and diets                                           |
 | `search_ingredients`       | `recipes:read`    | Find ingredients in the catalog (German, English, synonyms)                                       |
-| `add_recipe`               | `recipes:write`   | Add a new recipe; every line needs an ingredient from the catalog                                 |
+| `add_recipe`               | `recipes:write`   | Add a new recipe; lines without a catalog ingredient stay unmapped until a member maps them       |
 | `get_mealplan`             | `calendar:read`   | The decided meal plan of a week (by week or date)                                                 |
 | `get_shopping_list`        | `shopping:read`   | The shopping list of a week: what to buy, rounded to packages, pantry deducted, with prices       |
 | `assign_stores`            | `shopping:write`  | Note per list item where to buy it (store, product note); can be called again, checked items stay |

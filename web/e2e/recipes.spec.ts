@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { expect, test } from '@playwright/test'
-import { collectErrors, signIn } from './helpers'
+import { apiCall, collectErrors, signIn } from './helpers'
 
 // All tests share the e2e household; they run one after another.
 test.describe.configure({ mode: 'serial' })
@@ -128,4 +128,46 @@ test('own ingredient with a price', async ({ page }) => {
   // The 422 of the impossible density above is expected.
   const unexpected = problems.filter((p) => !p.includes('422'))
   expect(unexpected, unexpected.join('\n')).toEqual([])
+})
+
+test('excluded recipes are hidden, incomplete ones marked and listed on the overview', async ({ page }) => {
+  const problems = collectErrors(page)
+  await signIn(page)
+  // An own household: vegetarian, only a stove.
+  const { body: h } = await apiCall(page, 'POST', '/households', { name: `E2E-Abstimmung ${Date.now()}` })
+  const { body: current, etag } = await apiCall(page, 'GET', `/households/${h.id}`)
+  await apiCall(page, 'PATCH', `/households/${h.id}`, { profile: { ...current.profile, dietTags: ['vegetarian'], devices: ['stove'] } }, { 'If-Match': etag })
+  const base = { language: 'de', servings: 2, activeMinutes: 5, totalMinutes: 15, tags: [], batchSuitable: false, shelfLifeDays: 1, steps: [{ text: 'Kochen.' }] }
+  const lentils = { ingredientId: 'red_lentils', name: 'Rote Linsen', amount: '100', unit: 'g' }
+  const add = async (title: string, devices: string[], ingredients: object[]) =>
+    (await apiCall(page, 'POST', `/households/${h.id}/recipes`, { content: { ...base, title, devices, ingredients } })).body
+  await add('E2E Linsen', ['stove'], [lentils])
+  const unmapped = await add('E2E Linsen mit Schwarzkümmel', ['stove'], [lentils, { name: 'Schwarzkümmel', amount: '1', unit: 'tsp' }])
+  await add('E2E Linsen aus dem Ofen', ['oven'], [lentils])
+  await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), h.id)
+
+  // The recipe a rule excludes is hidden until asked for.
+  await page.goto('/recipes')
+  const card = (title: RegExp) => page.getByTestId('recipe-list').getByRole('link', { name: title })
+  await expect(card(/^E2E Linsen 2/)).toBeVisible()
+  await expect(page.getByTestId('excluded-hint')).toContainText(/Ein Rezept|One recipe/)
+  await expect(page.getByTestId('excluded-hint')).toContainText(/Gerät|appliance/)
+  await expect(card(/^E2E Linsen aus dem Ofen/)).toHaveCount(0)
+  await expect(card(/^E2E Linsen 2/)).not.toHaveClass(/incomplete|excluded/)
+  await expect(card(/^E2E Linsen mit Schwarzkümmel/)).toHaveClass(/incomplete/)
+  // The checkbox of a chip is hidden; people click the chip.
+  await page.getByTestId('excluded-hint').locator('label.chip').click()
+  await expect(page.getByTestId('show-excluded')).toBeChecked()
+  await expect(card(/^E2E Linsen aus dem Ofen/)).toHaveClass(/excluded/)
+  await expect(card(/^E2E Linsen aus dem Ofen/).getByTestId('blocked-note')).toContainText(/Gerät|appliance/)
+
+  // The overview asks to act on the incomplete one only.
+  await page.goto('/overview')
+  const action = page.getByTestId('home-action')
+  await expect(action.locator('li')).toHaveCount(1)
+  await expect(action).toContainText(/1 Zutat zuordnen|Map 1 ingredient/)
+  await action.getByRole('link', { name: 'E2E Linsen mit Schwarzkümmel' }).click()
+  await expect(page).toHaveURL(new RegExp(`/recipes/${unmapped.id}$`))
+  await expect(page.getByTestId('recipe-blocked')).toContainText(/außerhalb des Katalogs|outside the catalog/)
+  expect(problems, problems.join('\n')).toEqual([])
 })

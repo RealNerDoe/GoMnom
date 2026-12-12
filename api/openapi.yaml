@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.27.0
+  version: 0.28.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -1421,6 +1421,14 @@ paths:
             type: integer
             minimum: 1
             maximum: 2880
+        - name: hideExcluded
+          in: query
+          description: |
+            Leave out recipes the weekly vote excludes by rule (household
+            diet, a member's allergens or excluded ingredients, a missing
+            appliance). Incomplete recipes (unmapped lines only) stay.
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -1596,6 +1604,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RecipeTagList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/vote-blockers:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+    get:
+      operationId: listVoteBlockers
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      tags: [recipes]
+      summary: Recipes the weekly vote leaves out, and why.
+      description: |
+        The same hard rules as the weekly vote: household diets, members'
+        allergens and excluded ingredients, appliances, and unmapped lines
+        where those cannot be checked. A member rule is
+        reported as `member_rules` without naming the member or the rule.
+        Bearer scope: `recipes:read`.
+      responses:
+        "200":
+          description: Blocked recipes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoteBlockerList"
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/recipes/{recipeId}:
@@ -5550,6 +5583,37 @@ components:
                 type: string
               count:
                 type: integer
+    VoteBlockerList:
+      type: object
+      required: [recipeCount, items]
+      properties:
+        recipeCount:
+          type: integer
+          description: Recipes in the archive.
+        items:
+          type: array
+          items:
+            type: object
+            required: [recipeId, title, kind, reasons, unmappedCount]
+            properties:
+              recipeId:
+                type: string
+              title:
+                type: string
+              kind:
+                type: string
+                enum: [excluded, incomplete]
+                description: |
+                  `excluded`: a rule keeps the recipe out (diet, member rules,
+                  appliance), even once every line is mapped. `incomplete`:
+                  only unmapped lines keep it out; mapping them fixes it.
+              unmappedCount:
+                type: integer
+              reasons:
+                type: array
+                items:
+                  type: string
+                  enum: [unmapped, diet, member_rules, appliance]
     RecipeVersionInfo:
       type: object
       required: [version, note, createdAt]
