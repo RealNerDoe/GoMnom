@@ -35,7 +35,7 @@ func toAPIMealPlan(v service.PlanView) (MealPlan, error) {
 		cookings = append(cookings, map[string]any{
 			"slotIndex": c.Slot.Index, "date": dates[c.Slot.Day], "class": c.Slot.Class, "dishId": c.Dish.ID, "recipeId": c.Dish.RecipeID,
 			"recipeVersion": c.Dish.Version, "title": c.Dish.Title, "servings": c.Servings, "covers": covers,
-			"activeMinutes": c.Dish.ActiveMinutes, "devices": devices, "hints": hints,
+			"activeMinutes": c.Dish.ActiveMinutes, "devices": devices, "hints": hints, "cooked": v.Cooked[c.Slot.Index],
 		})
 	}
 	days := make([]map[string]any, 0, planner.Days)

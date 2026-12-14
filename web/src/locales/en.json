@@ -970,7 +970,10 @@
       "done": "Cooking called off. The shopping list is updated.",
       "moved": "Cooking moved. The shopping list is updated.",
       "restored": "Cooking is back on.",
-      "canceled": "called off"
+      "canceled": "called off",
+      "cannotMove": "It does not work the next day, e.g. a needed appliance is missing that day. You can call it off entirely.",
+      "cannotChange": "This cooking cannot change any more: the day is over or the dish was already cooked.",
+      "stale": "The plan changed in the meantime. Please reload the page and try again."
     }
   },
   "cookmode": {

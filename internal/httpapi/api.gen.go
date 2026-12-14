@@ -3194,7 +3194,10 @@ type PlannedCooking struct {
 	ActiveMinutes int `json:"activeMinutes"`
 
 	// Class single = cooked for one meal, batch = cooked for several days.
-	Class   CookingClass         `json:"class"`
+	Class CookingClass `json:"class"`
+
+	// Cooked Marked as cooked (pantry booked out).
+	Cooked  *bool                `json:"cooked,omitempty"`
 	Covers  []openapi_types.Date `json:"covers"`
 	Date    openapi_types.Date   `json:"date"`
 	Devices []string             `json:"devices"`

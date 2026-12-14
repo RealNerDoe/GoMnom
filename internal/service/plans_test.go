@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/RealNerDoe/GoMnom/internal/household"
+	"github.com/RealNerDoe/GoMnom/internal/planner"
 	"github.com/RealNerDoe/GoMnom/internal/selection"
 	"github.com/RealNerDoe/GoMnom/internal/storage"
 )
@@ -267,5 +268,126 @@ func TestSkippedWinIsNotRecent(t *testing.T) {
 	}
 	if len(skipped[ck.Dish.RecipeID]) != 1 || skipped[ck.Dish.RecipeID][0] != week {
 		t.Fatalf("skipped: %v", skipped)
+	}
+}
+
+func TestCancelCookingEdgeCases(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	owner := e.members[0]
+	var verr *ValidationError
+
+	// Unknown slots and modes are rejected; a stale version too.
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 9, CancelSkip, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("unknown slot: %v", err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, -1, CancelSkip, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("negative slot: %v", err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 1, "later", Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("unknown mode: %v", err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 1, CancelSkip, Precondition{Version: 9}); !errors.Is(err, ErrVersionMismatch) {
+		t.Fatalf("stale version: %v", err)
+	}
+	if _, err := e.svc.RestoreCooking(e.ctx, owner, e.hh, week, 1, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("restore what is not called off: %v", err)
+	}
+	// Strangers do not even learn that the household exists.
+	if _, err := e.svc.CancelCooking(e.ctx, "stranger", e.hh, week, 1, CancelSkip, Precondition{Any: true}); err == nil || errors.As(err, &verr) {
+		t.Fatalf("stranger: %v", err)
+	}
+
+	// A dish marked as cooked cannot be called off.
+	e.clock.Set(at(2026, 12, 14, 19, 0)) // Monday evening
+	if err := e.svc.MarkCooked(e.ctx, owner, e.hh, week, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 0, CancelSkip, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("cooked dish called off: %v", err)
+	}
+
+	// Thursday's batch moves to Friday, and is then called off entirely;
+	// undo brings it back to Thursday.
+	thu := currentAssignment(e.plan(0).Content)[2]
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 2, CancelNextDay, Precondition{Any: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 2, CancelNextDay, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("moved twice: %v", err)
+	}
+	got, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 2, CancelSkip, Precondition{Any: true})
+	if err != nil {
+		t.Fatalf("moved, then called off: %v", err)
+	}
+	if cc := got.Content.Canceled[2]; cc.Mode != CancelSkip || cc.Day != 3 || len(cc.Covers) != 2 {
+		t.Fatalf("called off after moving: %+v", cc)
+	}
+	for _, m := range got.Content.Meals {
+		if m.DishID == thu {
+			t.Fatalf("dish still eaten on day %d", m.Day)
+		}
+	}
+	got, err = e.svc.RestoreCooking(e.ctx, owner, e.hh, week, 2, Precondition{Any: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ck := range got.Content.Cookings {
+		if ck.Dish.ID == thu && (ck.Slot.Day != 3 || ck.Servings != 4) {
+			t.Fatalf("restored to day %d, %d servings", ck.Slot.Day, ck.Servings)
+		}
+	}
+}
+
+// Moving a batch fails, with a reason, when the next day lacks its appliance.
+func TestCancelNextDayNeedsTheAppliance(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	var ck planner.Cooking
+	for _, c := range e.plan(0).Content.Cookings {
+		if c.Slot.MealsCovered > 1 && len(c.Dish.Devices) > 0 {
+			ck = c
+			break
+		}
+	}
+	if ck.Dish.ID == "" {
+		t.Fatal("no batch dish with an appliance in the starter plan")
+	}
+	h, _ := storage.GetHousehold(e.ctx, e.db.R, e.hh)
+	var p household.Profile
+	_ = json.Unmarshal(h.Profile, &p)
+	p.Days = map[string]household.DayRules{planner.WeekdayName(ck.Slot.Day + 1): {UnavailableDevices: ck.Dish.Devices}}
+	h.Profile, _ = json.Marshal(p)
+	if _, err := storage.UpdateHousehold(e.ctx, e.db.W, h, h.Version, e.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var verr *ValidationError
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, ck.Slot.Index, CancelNextDay, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("moved to a day without the appliance: %v", err)
+	}
+	if v := e.plan(0); v.Plan.Version != 1 || len(v.Content.Canceled) != 0 {
+		t.Fatal("a failed move changed the plan")
+	}
+}
+
+// The nutrition check of a plan copes with days without a meal.
+func TestCanceledDayWithNutritionTarget(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.giveNutrition()
+	tg, _, err := e.svc.NutritionTarget(e.ctx, e.members[0], e.hh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tg.Enabled = true
+	if _, _, err := e.svc.SetNutritionTarget(e.ctx, e.members[0], e.hh, Precondition{Version: 0}, tg); err != nil {
+		t.Fatal(err)
+	}
+	e.publish()
+	got, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Any: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Nutrition == nil || got.Nutrition.Result.Meals != 6 {
+		t.Fatalf("nutrition after a call-off: %+v", got.Nutrition)
 	}
 }

@@ -4293,6 +4293,8 @@ export interface components {
             nextDate?: string;
         };
         PlannedCooking: {
+            /** @description Marked as cooked (pantry booked out). */
+            cooked?: boolean;
             slotIndex: number;
             /** Format: date */
             date: string;

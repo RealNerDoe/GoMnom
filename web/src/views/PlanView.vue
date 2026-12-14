@@ -115,7 +115,18 @@ function cookingOf(b: { days: PlanDay[] }) {
   const first = b.days[0]!
   if (!isManager.value || versionParam.value || plan.value?.version !== latest.value || first.date < today()) return undefined
   if (!first.meals.length || first.meals.some((m) => m.leftover)) return undefined
-  return plan.value?.cookings.find((c) => c.date === first.date)
+  const ck = plan.value?.cookings.find((c) => c.date === first.date)
+  return ck?.cooked ? undefined : ck
+}
+
+/** The server explains in English; people get the reason in their words. */
+function cancelError(e: unknown): string {
+  if (e instanceof ApiError && e.status === 422) {
+    if (e.fields.mode) return t('plan.cancel.cannotMove')
+    if (e.fields.slot) return t('plan.cancel.cannotChange')
+  }
+  if (e instanceof ApiError && e.status === 412) return t('plan.cancel.stale')
+  return errorText(e)
 }
 
 async function cancelCooking(slot: number, mode: 'skip' | 'next_day'): Promise<void> {
@@ -130,7 +141,7 @@ async function cancelCooking(slot: number, mode: 'skip' | 'next_day'): Promise<v
     cancelling.value = null
     await load()
   } catch (e) {
-    error.value = errorText(e)
+    error.value = cancelError(e)
   } finally {
     cancelBusy.value = false
   }
@@ -147,7 +158,7 @@ async function restoreCooking(slot: number): Promise<void> {
     message.value = t('plan.cancel.restored')
     await load()
   } catch (e) {
-    error.value = errorText(e)
+    error.value = cancelError(e)
   } finally {
     cancelBusy.value = false
   }

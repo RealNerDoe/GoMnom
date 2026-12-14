@@ -79,6 +79,7 @@ type PlanView struct {
 	Content   StoredPlan
 	Versions  []storage.MealPlan
 	Nutrition *PlanNutrition // nil if the household's target is off
+	Cooked    map[int]bool   // slot index → marked as cooked
 }
 
 // winnersOf returns the final winners per class of a decided cycle.
@@ -276,6 +277,14 @@ func (s *Service) MealPlan(ctx context.Context, a Actor, householdID, week strin
 	if v.Versions, err = storage.ListMealPlanVersions(ctx, s.db.R, householdID, week); err != nil {
 		return v, err
 	}
+	cooked, err := storage.CookedSlots(ctx, s.db.R, householdID, week)
+	if err != nil {
+		return v, err
+	}
+	v.Cooked = map[int]bool{}
+	for slot := range cooked {
+		v.Cooked[slot] = true
+	}
 	// Evaluated on read, so new nutrition data and target changes show at once.
 	v.Nutrition, err = s.planNutrition(ctx, s.db.R, householdID, v.Content)
 	return v, err
@@ -469,7 +478,9 @@ func (s *Service) CancelCooking(ctx context.Context, userID, householdID, week s
 		if err != nil {
 			return err
 		}
-		if _, done := sp.Canceled[slot]; done {
+		prev, done := sp.Canceled[slot]
+		// A batch moved to the next day may still be called off entirely.
+		if done && (prev.Mode != CancelNextDay || mode != CancelSkip) {
 			return invalid("slot", "this cooking is already called off")
 		}
 		idx := slices.IndexFunc(sp.Cookings, func(ck planner.Cooking) bool { return ck.Slot.Index == slot })
@@ -504,7 +515,12 @@ func (s *Service) CancelCooking(ctx context.Context, userID, householdID, week s
 		for k, v := range sp.Canceled {
 			canceled[k] = v
 		}
-		canceled[slot] = Cancellation{DishID: ck.Dish.ID, RecipeID: ck.Dish.RecipeID, Title: ck.Dish.Title, Mode: mode, Day: ck.Slot.Day, Covers: ck.Covers, By: userID, At: now}
+		c0 := Cancellation{DishID: ck.Dish.ID, RecipeID: ck.Dish.RecipeID, Title: ck.Dish.Title, Mode: mode, Day: ck.Slot.Day, Covers: ck.Covers, By: userID, At: now}
+		if done {
+			// Keep the day and days it was first planned for: undo goes back there.
+			c0.Day, c0.Covers = prev.Day, prev.Covers
+		}
+		canceled[slot] = c0
 		winners, err := s.winnersOf(ctx, tx, c.ID)
 		if err != nil {
 			return err

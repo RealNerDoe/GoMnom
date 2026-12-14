@@ -970,7 +970,10 @@
       "done": "Kochtermin abgesagt. Die Einkaufsliste ist angepasst.",
       "moved": "Kochtermin verschoben. Die Einkaufsliste ist angepasst.",
       "restored": "Kochtermin wieder geplant.",
-      "canceled": "abgesagt"
+      "canceled": "abgesagt",
+      "cannotMove": "Am nächsten Tag geht es nicht, zum Beispiel weil dort ein nötiges Gerät fehlt. Du kannst den Termin ganz absagen.",
+      "cannotChange": "Dieser Kochtermin lässt sich nicht mehr ändern: Der Tag ist vorbei oder das Gericht wurde schon gekocht.",
+      "stale": "Der Plan wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal versuchen."
     }
   },
   "cookmode": {

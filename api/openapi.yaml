@@ -6482,6 +6482,9 @@ components:
       type: object
       required: [slotIndex, date, class, dishId, recipeId, recipeVersion, title, servings, covers, activeMinutes, devices, hints]
       properties:
+        cooked:
+          type: boolean
+          description: Marked as cooked (pantry booked out).
         slotIndex:
           type: integer
         date:
