@@ -168,56 +168,76 @@ const dateText = (s?: string) =>
             {{ x.title }}
             <small class="hint">{{ dateText(x.date) }}<template v-if="x.covers > 1"> · {{ t('ratings.leftovers', { n: x.covers }) }}</template></small>
           </h3>
-          <div
-            class="segmented stars"
-            role="group"
-            :aria-label="t('ratings.taste')"
-          >
-            <button
-              v-for="n in 5"
-              :key="n"
-              type="button"
-              :aria-pressed="drafts[keyOf(x)]!.taste === n"
-              :aria-label="t('ratings.stars', { n })"
-              :data-testid="`taste-${n}`"
-              @click="drafts[keyOf(x)]!.taste = n"
-            >
-              {{ n <= drafts[keyOf(x)]!.taste ? '★' : '☆' }}
-            </button>
+          <div class="rating-q">
+            <span class="rating-q-label">{{ t('ratings.taste') }}</span>
+            <div class="rating-q-answer">
+              <div
+                class="stars"
+                role="group"
+                :aria-label="t('ratings.taste')"
+              >
+                <button
+                  v-for="n in 5"
+                  :key="n"
+                  type="button"
+                  :class="{ on: n <= drafts[keyOf(x)]!.taste }"
+                  :aria-pressed="drafts[keyOf(x)]!.taste === n"
+                  :aria-label="`${t('ratings.stars', { n })}: ${t(`ratings.tasteLevel.${n}`)}`"
+                  :data-testid="`taste-${n}`"
+                  @click="drafts[keyOf(x)]!.taste = n"
+                >
+                  {{ n <= drafts[keyOf(x)]!.taste ? '★' : '☆' }}
+                </button>
+              </div>
+              <span
+                class="taste-caption"
+                aria-live="polite"
+              >{{ drafts[keyOf(x)]!.taste ? t(`ratings.tasteLevel.${drafts[keyOf(x)]!.taste}`) : t('ratings.tasteNone') }}</span>
+            </div>
           </div>
-          <div
-            class="segmented"
-            role="group"
-            :aria-label="t('ratings.effortLabel')"
-          >
-            <button
-              v-for="ef in EFFORTS"
-              :key="ef"
-              type="button"
-              :aria-pressed="drafts[keyOf(x)]!.effort === ef"
-              @click="drafts[keyOf(x)]!.effort = drafts[keyOf(x)]!.effort === ef ? '' : ef"
-            >
-              {{ t(`ratings.effort.${ef}`) }}
-            </button>
+          <div class="rating-q">
+            <span class="rating-q-label">{{ t('ratings.effortLabel') }}<small class="hint">{{ t('ratings.effortHint') }}</small></span>
+            <div class="rating-q-answer">
+              <div
+                class="segmented choice"
+                role="group"
+                :aria-label="t('ratings.effortLabel')"
+              >
+                <button
+                  v-for="ef in EFFORTS"
+                  :key="ef"
+                  type="button"
+                  :aria-pressed="drafts[keyOf(x)]!.effort === ef"
+                  @click="drafts[keyOf(x)]!.effort = drafts[keyOf(x)]!.effort === ef ? '' : ef"
+                >
+                  {{ t(`ratings.effort.${ef}`) }}
+                </button>
+              </div>
+            </div>
           </div>
-          <div
-            class="segmented"
-            role="group"
-            :aria-label="t('ratings.repeatLabel')"
-          >
-            <button
-              v-for="r in REPEATS"
-              :key="r"
-              type="button"
-              :aria-pressed="drafts[keyOf(x)]!.repeat === r"
-              :data-testid="`repeat-${r}`"
-              @click="drafts[keyOf(x)]!.repeat = drafts[keyOf(x)]!.repeat === r ? '' : r"
-            >
-              {{ t(`ratings.repeat.${r}`) }}
-            </button>
+          <div class="rating-q">
+            <span class="rating-q-label">{{ t('ratings.repeatLabel') }}<small class="hint">{{ t('ratings.repeatHint') }}</small></span>
+            <div class="rating-q-answer">
+              <div
+                class="segmented choice"
+                role="group"
+                :aria-label="t('ratings.repeatLabel')"
+              >
+                <button
+                  v-for="r in REPEATS"
+                  :key="r"
+                  type="button"
+                  :aria-pressed="drafts[keyOf(x)]!.repeat === r"
+                  :data-testid="`repeat-${r}`"
+                  @click="drafts[keyOf(x)]!.repeat = drafts[keyOf(x)]!.repeat === r ? '' : r"
+                >
+                  {{ t(`ratings.repeat.${r}`) }}
+                </button>
+              </div>
+            </div>
           </div>
-          <label class="field">
-            <span class="label">{{ t('ratings.comment') }}</span>
+          <label class="rating-q">
+            <span class="rating-q-label">{{ t('ratings.comment') }}</span>
             <input
               v-model="drafts[keyOf(x)]!.comment"
               maxlength="500"
@@ -292,36 +312,51 @@ const dateText = (s?: string) =>
             class="rating-form inline"
             @submit.prevent="rate(x)"
           >
-            <div
-              class="segmented stars"
-              role="group"
-              :aria-label="t('ratings.taste')"
-            >
-              <button
-                v-for="n in 5"
-                :key="n"
-                type="button"
-                :aria-pressed="drafts[keyOf(x)]!.taste === n"
-                :aria-label="t('ratings.stars', { n })"
-                @click="drafts[keyOf(x)]!.taste = n"
-              >
-                {{ n <= drafts[keyOf(x)]!.taste ? '★' : '☆' }}
-              </button>
+            <div class="rating-q">
+              <span class="rating-q-label">{{ t('ratings.taste') }}</span>
+              <div class="rating-q-answer">
+                <div
+                  class="stars"
+                  role="group"
+                  :aria-label="t('ratings.taste')"
+                >
+                  <button
+                    v-for="n in 5"
+                    :key="n"
+                    type="button"
+                    :class="{ on: n <= drafts[keyOf(x)]!.taste }"
+                    :aria-pressed="drafts[keyOf(x)]!.taste === n"
+                    :aria-label="`${t('ratings.stars', { n })}: ${t(`ratings.tasteLevel.${n}`)}`"
+                    @click="drafts[keyOf(x)]!.taste = n"
+                  >
+                    {{ n <= drafts[keyOf(x)]!.taste ? '★' : '☆' }}
+                  </button>
+                </div>
+                <span
+                  class="taste-caption"
+                  aria-live="polite"
+                >{{ drafts[keyOf(x)]!.taste ? t(`ratings.tasteLevel.${drafts[keyOf(x)]!.taste}`) : t('ratings.tasteNone') }}</span>
+              </div>
             </div>
-            <div
-              class="segmented"
-              role="group"
-              :aria-label="t('ratings.repeatLabel')"
-            >
-              <button
-                v-for="r in REPEATS"
-                :key="r"
-                type="button"
-                :aria-pressed="drafts[keyOf(x)]!.repeat === r"
-                @click="drafts[keyOf(x)]!.repeat = drafts[keyOf(x)]!.repeat === r ? '' : r"
-              >
-                {{ t(`ratings.repeat.${r}`) }}
-              </button>
+            <div class="rating-q">
+              <span class="rating-q-label">{{ t('ratings.repeatLabel') }}<small class="hint">{{ t('ratings.repeatHint') }}</small></span>
+              <div class="rating-q-answer">
+                <div
+                  class="segmented choice"
+                  role="group"
+                  :aria-label="t('ratings.repeatLabel')"
+                >
+                  <button
+                    v-for="r in REPEATS"
+                    :key="r"
+                    type="button"
+                    :aria-pressed="drafts[keyOf(x)]!.repeat === r"
+                    @click="drafts[keyOf(x)]!.repeat = drafts[keyOf(x)]!.repeat === r ? '' : r"
+                  >
+                    {{ t(`ratings.repeat.${r}`) }}
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="actions">
               <button type="submit">
@@ -420,7 +455,7 @@ const dateText = (s?: string) =>
         {{ t('ratings.derived') }}
       </h3>
       <p class="hint">
-        {{ t('ratings.derivedHint', { n: prefs.ratings }) }}
+        {{ t('ratings.derivedHint', { n: prefs.ratings }, prefs.ratings) }}
       </p>
       <ul
         v-if="notable.length"
@@ -450,12 +485,12 @@ const dateText = (s?: string) =>
 <style scoped>
 .rating-form {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.9rem 0;
-  border-top: 1px solid var(--border);
-}
-.rating-form:first-of-type {
-  border-top: 0;
+  gap: 0.9rem;
+  padding: 1rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
 .rating-form h3 {
   margin: 0;
@@ -466,12 +501,100 @@ const dateText = (s?: string) =>
 }
 .rating-form.inline {
   grid-column: 1 / -1;
-  border-top: 0;
-  padding-top: 0.25rem;
+}
+.rating-q {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+.rating-q-label {
+  display: grid;
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.rating-q-label .hint {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+.rating-q-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.stars {
+  display: inline-flex;
+  gap: 0.1rem;
 }
 .stars button {
-  font-size: 1.2rem;
-  min-width: 2.4rem;
+  border: 0;
+  background: none;
+  padding: 0 0.15rem;
+  font-size: 1.7rem;
+  line-height: 1;
+  min-width: 2.2rem;
+  min-height: 2.4rem;
+  color: var(--muted);
+  cursor: pointer;
+  /* the star glyph sits low in its line box; lift it to the text's middle */
+  position: relative;
+  top: -0.12em;
+}
+.stars button.on {
+  color: var(--accent);
+}
+.taste-caption {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.rating-form .segmented {
+  background: var(--surface);
+}
+/* Both questions get the same width; the answers sit left, centered and
+   right in it. */
+.segmented.choice {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  width: min(24rem, 100%);
+}
+.segmented.choice button {
+  padding: 0.35rem 0.9rem;
+  white-space: nowrap;
+}
+.segmented.choice button:first-child {
+  justify-self: start;
+}
+.segmented.choice button:last-child {
+  justify-self: end;
+}
+.segmented.choice button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+@media (max-width: 34rem) {
+  .rating-q {
+    grid-template-columns: 1fr;
+  }
+  .rating-form {
+    padding: 0.85rem;
+  }
+  /* Too narrow to center the middle answer exactly: three equal fields. */
+  .segmented.choice {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .segmented.choice button,
+  .segmented.choice button:first-child,
+  .segmented.choice button:last-child {
+    justify-self: stretch;
+    padding: 0.35rem 0.25rem;
+    font-size: 0.8rem;
+  }
+  .stars button {
+    min-width: 2rem;
+  }
 }
 .pref-form {
   display: flex;
@@ -485,5 +608,6 @@ const dateText = (s?: string) =>
 }
 .segmented {
   flex-wrap: wrap;
+  justify-self: start;
 }
 </style>

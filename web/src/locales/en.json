@@ -1267,17 +1267,27 @@
     "leftovers": "lasts {n} days",
     "taste": "Taste",
     "stars": "{n} of 5",
+    "tasteLevel": {
+      "1": "didn't like it",
+      "2": "so-so",
+      "3": "okay",
+      "4": "good",
+      "5": "delicious"
+    },
+    "tasteNone": "No stars yet",
     "effortLabel": "Effort",
+    "effortHint": "Was the cooking worth the effort?",
     "effort": {
       "easy": "easy",
-      "normal": "normal",
+      "normal": "fair",
       "too_much": "too much"
     },
     "repeatLabel": "Cook again?",
+    "repeatHint": "Should the dish come up for the vote again?",
     "repeat": {
-      "yes": "yes",
+      "yes": "gladly again",
       "maybe": "maybe",
-      "no": "no"
+      "no": "rather not"
     },
     "comment": "Comment (only for you)",
     "commentHint": "e.g. less salt",
@@ -1301,7 +1311,7 @@
     "addPref": "Add",
     "removePref": "Remove {name}",
     "derived": "From your ratings",
-    "derivedHint": "Derived from {n} ratings. A dislike only shows after several poor ratings.",
+    "derivedHint": "Derived from {n} rating. A dislike only shows after several poor ratings. | Derived from {n} ratings. A dislike only shows after several poor ratings.",
     "derivedNone": "Nothing notable yet.",
     "summaryTitle": "Ratings in the household",
     "summaryHint": "Summarized, without names.",
