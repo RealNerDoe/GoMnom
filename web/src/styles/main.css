@@ -2181,53 +2181,60 @@ a.button.secondary {
   margin: 1rem 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 0.75rem;
 }
 
-/* A batch dish spans the days that eat it (inline grid-column). Where it
-   breaks at a row end, the open ends are flat and fade out and in. */
-.plan-days > .open-end {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-right: none;
-  padding-right: 2.5rem;
-  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+/* One row per day or batch block: the dish on the left, the days with
+   their eaters and "away" on the right; stacked on narrow screens. */
+.band + .plan-row-body {
+  margin-top: 0.75rem;
 }
 
-.plan-days > .open-start {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  border-left: none;
-  padding-left: 2.5rem;
-  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
-}
-
-.plan-days > .open-start.open-end {
-  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
-}
-
-.plan-continued {
-  margin: 0 0 0.25rem;
-  font-style: italic;
-}
-
-/* The days of a batch card side by side, each under its own column; the
-   gap matches the grid's, so they line up with the cards around. */
-.plan-day-parts {
+.plan-row-body {
   display: grid;
-  column-gap: calc(0.75rem + 2.5rem + 2px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.75rem 1.5rem;
 }
 
-.plan-day-part.split {
-  border-top: 1px solid var(--border);
-  padding-top: 0.6rem;
-  margin-top: 0.6rem;
+.plan-row:not(.batch) .plan-row-body {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.plan-day-part.split.away {
+.plan-row-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.plan-row-what {
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .plan-row-body,
+  .plan-row:not(.batch) .plan-row-body {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-row-days {
+    grid-auto-flow: row;
+  }
+}
+
+.plan-row.batch .plan-day-part {
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+}
+
+.plan-day-part.away {
   opacity: 0.6;
 }
+
+.plan-past {
+  margin: 1rem 0 0;
+}
+
 
 .plan-day-head {
   display: flex;
@@ -2237,14 +2244,11 @@ a.button.secondary {
   margin: 0 0 0.25rem;
 }
 
-.plan-day {
+.plan-row {
   margin: 0;
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
 }
 
-.plan-day.away {
+.plan-row.away {
   border-style: dashed;
 }
 
@@ -2473,8 +2477,14 @@ ul.alert.plain-list {
   padding: 0.75rem 1rem;
 }
 
-.plan-day > button.ghost {
-  justify-self: start;
+.plan-day-part > button.ghost {
+  padding-left: 0;
+  padding-right: 0;
+  text-align: left;
+}
+
+.plan-row:not(.batch) .plan-day-part {
+  align-self: center;
 }
 
 .proposal .explanation {

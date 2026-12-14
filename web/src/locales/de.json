@@ -953,8 +953,8 @@
     "versions": "Versionen",
     "shownVersion": "Du siehst Version {n} von {latest}.",
     "batchSpan": "Kochen {cook} · Reste {rest}",
-    "awayOn": "{day} nicht da",
-    "continued": "Fortsetzung: {title}"
+    "pastDays": "Vergangene Tage ({n})",
+    "noMeal": "Heute wird nicht gekocht."
   },
   "cookmode": {
     "title": "Kochmodus",
