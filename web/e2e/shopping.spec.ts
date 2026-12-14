@@ -85,8 +85,6 @@ test('a price noted when checking off, online and offline', async ({ page }) => 
   test.skip(planned === null, 'vote not open at this time of the week')
   const { id, week } = planned!
   await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), id)
-  // The plan is published by the scheduler; wait for its shopping list.
-  await expect.poll(async () => (await page.request.get(`/api/v1/households/${id}/shopping/${week}`)).status(), { timeout: 15000 }).toBe(200)
   const { body: list } = await apiCall(page, 'GET', `/households/${id}/shopping/${week}`)
   type Item = { id: string; ingredientId?: string; checked: boolean; manual: boolean; buy?: string; unit?: string; toBuy?: string }
   const open = (list.items as Item[]).filter((i) => i.ingredientId && !i.checked && !i.manual && i.buy && i.toBuy !== '0')
@@ -142,7 +140,6 @@ test('with several stores, all start folded until one is opened', async ({ page 
   test.skip(planned === null, 'vote not open at this time of the week')
   const { id, week } = planned!
   await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), id)
-  await expect.poll(async () => (await page.request.get(`/api/v1/households/${id}/shopping/${week}`)).status(), { timeout: 15000 }).toBe(200)
   const { body: list } = await apiCall(page, 'GET', `/households/${id}/shopping/${week}`)
   const [a, b] = (list.items as { id: string; ingredientId?: string }[]).filter((i) => i.ingredientId)
   await apiCall(page, 'POST', `/households/${id}/shopping/${week}/stores`, { items: [{ itemId: a!.id, store: 'E2E-Markt A' }, { itemId: b!.id, store: 'E2E-Markt B' }] })

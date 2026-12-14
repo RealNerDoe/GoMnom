@@ -93,6 +93,8 @@ export async function plannedHousehold(page: Page): Promise<{ id: string; week: 
   const votes = Object.fromEntries(cycle.proposals.map((p: { id: string }) => [p.id, 'like']))
   await apiCall(page, 'PUT', `/households/${id}/cycles/${week}/votes`, { votes })
   await apiCall(page, 'PUT', `/households/${id}/cycles/${week}/submitted`, { done: true })
+  // The scheduler publishes the plan and its shopping list shortly after.
+  await expect.poll(async () => (await page.request.get(`/api/v1/households/${id}/shopping/${week}`)).status(), { timeout: 15000 }).toBe(200)
   return { id, week }
 }
 
