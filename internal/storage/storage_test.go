@@ -311,17 +311,16 @@ func TestDietLevelMigration(t *testing.T) {
 	if _, err := db.Migrate(ctx, MigrateOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cases := map[string]string{
-		`["pescatarian","vegan","vegetarian"]`:       `["vegan"]`,
-		`["gluten_free","pescatarian","vegetarian"]`: `["gluten_free","vegetarian"]`,
-		`["lactose_free","pescatarian"]`:             `["lactose_free","pescatarian"]`,
-		`[]`:                                         `[]`,
+	// A slice, not a map: households and expectations must line up.
+	cases := []struct{ in, want string }{
+		{`["pescatarian","vegan","vegetarian"]`, `["vegan"]`},
+		{`["gluten_free","pescatarian","vegetarian"]`, `["gluten_free","vegetarian"]`},
+		{`["lactose_free","pescatarian"]`, `["lactose_free","pescatarian"]`},
+		{`[]`, `[]`},
 	}
-	n := 0
-	for in := range cases {
-		n++
+	for n, c := range cases {
 		if _, err := db.W.ExecContext(ctx, `INSERT INTO households (id, name, timezone, profile, version, created_at, updated_at)
-			VALUES (?, 'H', 'Europe/Berlin', json_object('dietTags', json(?), 'devices', json('[]')), 1, 0, 0)`, fmt.Sprintf("h%d", n), in); err != nil {
+			VALUES (?, 'H', 'Europe/Berlin', json_object('dietTags', json(?), 'devices', json('[]')), 1, 0, 0)`, fmt.Sprintf("h%d", n), c.in); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -336,15 +335,13 @@ func TestDietLevelMigration(t *testing.T) {
 	if _, err := db.W.ExecContext(ctx, m.SQL); err != nil {
 		t.Fatal(err)
 	}
-	n = 0
-	for in, want := range cases {
-		n++
+	for n, c := range cases {
 		var got string
 		if err := db.R.QueryRowContext(ctx, `SELECT json_extract(profile, '$.dietTags') FROM households WHERE id = ?`, fmt.Sprintf("h%d", n)).Scan(&got); err != nil {
 			t.Fatal(err)
 		}
-		if got != want {
-			t.Errorf("%s: got %s, want %s", in, got, want)
+		if got != c.want {
+			t.Errorf("%s: got %s, want %s", c.in, got, c.want)
 		}
 	}
 }
