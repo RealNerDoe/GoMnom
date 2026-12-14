@@ -951,7 +951,10 @@
     "single": "single meal",
     "batch": "batch ({n} days)",
     "versions": "Versions",
-    "shownVersion": "You are looking at version {n} of {latest}."
+    "shownVersion": "You are looking at version {n} of {latest}.",
+    "batchSpan": "Cook {cook} · leftovers {rest}",
+    "awayOn": "Away on {day}",
+    "continued": "Continued: {title}"
   },
   "cookmode": {
     "title": "Cooking mode",

@@ -35,6 +35,8 @@ test('vote with server confirmation, vetoes and the done signal', async ({ page 
   const first = proposals.nth(0)
   await first.locator('[data-vote=love]').click()
   await expect(first.locator('[data-vote=love]')).toHaveAttribute('aria-pressed', 'true')
+  // The confirmation shows at the dish that was voted on.
+  await expect(first.getByTestId('vote-saved')).toBeVisible()
   await proposals.nth(1).locator('[data-vote=veto]').click()
   await expect(proposals.nth(1).locator('[data-vote=veto]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('participation')).toContainText(/2 Vetos|2 vetoes left/)
@@ -54,14 +56,17 @@ test('vote with server confirmation, vetoes and the done signal', async ({ page 
   // The vetoed dish did not win.
   await expect(page.getByTestId('proposal').filter({ has: page.getByText(/⛔/) }).locator('.badge.win')).toHaveCount(0)
 
-  // The plan exists right away: seven days, five cooking events.
+  // The plan exists right away: five cooking events; the two batch dishes
+  // share one card for their cooking and leftover day (7 days, 5 cards).
   await page.getByRole('link', { name: /Wochenplan|Meal plan/ }).click()
   const days = page.getByTestId('plan-days').locator('> li')
-  await expect(days).toHaveCount(7)
+  // A batch that does not fit into a row goes on in the next one.
+  await expect(page.getByTestId('plan-batch')).toHaveCount(2)
+  await expect(page.getByTestId('plan-days').locator('[data-testid^="away-"]')).toHaveCount(7)
   await expect(page.getByTestId('cookings').locator('.list > li')).toHaveCount(5)
   // Away on the first day: a new version with fewer portions.
   const firstDay = days.nth(0)
-  await firstDay.getByRole('button', { name: /nicht da|away/ }).click()
+  await firstDay.getByRole('button', { name: /nicht da|away/i }).first().click()
   await expect(firstDay.getByRole('button', { name: /doch da|home after all/ })).toBeVisible()
   await expect(page.locator('.page-head p')).toContainText(/Version 2/)
   await expect(firstDay).toContainText(/Niemand zu Hause|Nobody at home/)

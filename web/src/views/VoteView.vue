@@ -24,7 +24,14 @@ const cycle = ref<Cycle | null>(null)
 const history = ref<CycleSummary[]>([])
 const error = ref('')
 const pending = ref<Record<string, Vote | ''>>({})
-const savedAt = ref(0)
+// "✓ saved" shows briefly where the vote or pick was made, not at the bottom.
+const savedFor = ref('')
+let savedTimer: ReturnType<typeof setTimeout> | undefined
+function flashSaved(key: string): void {
+  savedFor.value = key
+  clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => (savedFor.value = ''), 2500)
+}
 const picks = ref<Record<string, string[]>>({})
 
 const isManager = computed(() => session.current?.role === 'owner' || session.current?.role === 'admin')
@@ -82,7 +89,7 @@ async function vote(p: Proposal, v: Vote): Promise<void> {
       params: { path: { householdId: hh.value, week: cycle.value.week } },
       body: { votes: { [p.id]: next } },
     })))
-    savedAt.value = Date.now()
+    flashSaved(p.id)
   } catch (e) {
     error.value = errorText(e)
     if (e instanceof ApiError && e.slug === 'voting-closed') await load()
@@ -117,7 +124,7 @@ async function savePicks(cls: CookingClass): Promise<void> {
     setCycle(await call(api.PUT('/households/{householdId}/cycles/{week}/runoff/{class}', {
       params: { path: { householdId: hh.value, week: cycle.value.week, class: cls } }, body: { picks: picks.value[cls] ?? [] },
     })))
-    savedAt.value = Date.now()
+    flashSaved(`runoff:${cls}`)
   } catch (e) {
     error.value = errorText(e)
   }
@@ -337,6 +344,10 @@ async function skipAhead(): Promise<void> {
         >
           {{ t('vote.savePicks') }}
         </button>
+        <span
+          class="saved-flash"
+          role="status"
+        >{{ savedFor === `runoff:${r.class}` ? `✓ ${t('vote.saved')}` : '' }}</span>
       </div>
     </section>
 
@@ -437,6 +448,11 @@ async function skipAhead(): Promise<void> {
             >
               ×
             </button>
+            <span
+              class="saved-flash"
+              role="status"
+              :data-testid="savedFor === p.id ? 'vote-saved' : undefined"
+            >{{ savedFor === p.id ? `✓ ${t('vote.saved')}` : '' }}</span>
           </div>
 
           <div
@@ -532,11 +548,6 @@ async function skipAhead(): Promise<void> {
         >
           {{ t('vote.undoDone') }}
         </button>
-        <span
-          v-if="savedAt"
-          class="hint"
-          role="status"
-        >{{ t('vote.saved') }}</span>
       </div>
     </section>
 

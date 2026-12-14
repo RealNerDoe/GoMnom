@@ -951,7 +951,10 @@
     "single": "Einzelgericht",
     "batch": "Vorkochen ({n} Tage)",
     "versions": "Versionen",
-    "shownVersion": "Du siehst Version {n} von {latest}."
+    "shownVersion": "Du siehst Version {n} von {latest}.",
+    "batchSpan": "Kochen {cook} · Reste {rest}",
+    "awayOn": "{day} nicht da",
+    "continued": "Fortsetzung: {title}"
   },
   "cookmode": {
     "title": "Kochmodus",
