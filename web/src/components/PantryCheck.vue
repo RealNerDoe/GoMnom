@@ -160,7 +160,7 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
         {{ error }}
       </p>
       <p
-        class="muted"
+        class="muted pantry-check-progress"
         aria-live="polite"
       >
         {{ t('pantryCheck.progress', { n: checkedCount, total: rows.length }) }}

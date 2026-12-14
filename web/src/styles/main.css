@@ -2459,6 +2459,11 @@ ul.alert.plain-list {
   background: var(--surface-2);
 }
 
+.pantry-check-progress {
+  margin: 0.75rem 0;
+  text-align: right;
+}
+
 .pantry-check-what {
   display: grid;
 }
