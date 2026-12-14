@@ -1267,17 +1267,27 @@
     "leftovers": "reicht für {n} Tage",
     "taste": "Geschmack",
     "stars": "{n} von 5",
+    "tasteLevel": {
+      "1": "schmeckt mir nicht",
+      "2": "geht so",
+      "3": "ganz gut",
+      "4": "gut",
+      "5": "sehr lecker"
+    },
+    "tasteNone": "Noch keine Sterne",
     "effortLabel": "Aufwand",
+    "effortHint": "War das Kochen den Aufwand wert?",
     "effort": {
       "easy": "leicht",
-      "normal": "normal",
-      "too_much": "zu hoch"
+      "normal": "angemessen",
+      "too_much": "zu aufwendig"
     },
     "repeatLabel": "Wieder kochen?",
+    "repeatHint": "Soll das Gericht wieder in die Abstimmung kommen?",
     "repeat": {
-      "yes": "ja",
+      "yes": "gern wieder",
       "maybe": "vielleicht",
-      "no": "nein"
+      "no": "lieber nicht"
     },
     "comment": "Kommentar (nur für dich)",
     "commentHint": "z. B. weniger Salz",
@@ -1301,7 +1311,7 @@
     "addPref": "Hinzufügen",
     "removePref": "{name} entfernen",
     "derived": "Aus deinen Bewertungen",
-    "derivedHint": "Aus {n} Bewertungen abgeleitet. Eine Abneigung zeigt sich erst nach mehreren schlechten Bewertungen.",
+    "derivedHint": "Aus {n} Bewertung abgeleitet. Eine Abneigung zeigt sich erst nach mehreren schlechten Bewertungen. | Aus {n} Bewertungen abgeleitet. Eine Abneigung zeigt sich erst nach mehreren schlechten Bewertungen.",
     "derivedNone": "Noch nichts Auffälliges.",
     "summaryTitle": "Bewertungen im Haushalt",
     "summaryHint": "Zusammengefasst, ohne Namen.",
