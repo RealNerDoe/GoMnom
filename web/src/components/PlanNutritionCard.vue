@@ -133,4 +133,10 @@ function groupGoal(g: { minDays: number; maxDays: number }): string {
 .macro-table th[scope='row'] {
   font-weight: 400;
 }
+/* Values never break; on narrow screens the row label wraps instead. */
+.macro-table td,
+.macro-table th[scope='col'] {
+  white-space: nowrap;
+  width: 1%;
+}
 </style>
