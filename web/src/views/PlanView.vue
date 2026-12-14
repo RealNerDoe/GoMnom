@@ -533,7 +533,7 @@ function go(delta: number): void {
                     </button>
                     <button
                       type="button"
-                      class="danger"
+                      class="danger-solid"
                       :disabled="cancelBusy"
                       :data-testid="`cancel-skip-${cookingOf(b)!.slotIndex}`"
                       @click="cancelCooking(cookingOf(b)!.slotIndex, 'skip')"
@@ -582,7 +582,7 @@ function go(delta: number): void {
                   {{ t('plan.awayList', { names: awayNames[day.date]!.join(', ') }) }}
                 </p>
                 <button
-                  v-if="plan.version === latest && day.date >= today()"
+                  v-if="plan.version === latest && day.date >= today() && !day.canceled"
                   type="button"
                   class="ghost"
                   :disabled="busyDay === day.date"
