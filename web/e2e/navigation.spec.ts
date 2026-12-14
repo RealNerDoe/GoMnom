@@ -91,3 +91,26 @@ test('narrow screens pick the management page from one grouped select', async ({
   await expect(select).toHaveValue('/recipes')
   expect(problems, problems.join('\n')).toEqual([])
 })
+
+test('the diet is one level; intolerances add to it', async ({ page }) => {
+  const problems = collectErrors(page)
+  await signIn(page)
+  const { body: h } = await apiCall(page, 'POST', '/households', { name: `E2E-Diät ${Date.now()}` })
+  // Several levels from an older client: only the strictest is kept.
+  const { body: cur, etag } = await apiCall(page, 'GET', `/households/${h.id}`)
+  const { body: saved } = await apiCall(page, 'PATCH', `/households/${h.id}`,
+    { profile: { ...cur.profile, dietTags: ['vegetarian', 'pescatarian', 'vegan'] } }, { 'If-Match': etag })
+  expect(saved.profile.dietTags).toEqual(['vegan'])
+
+  await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), h.id)
+  await page.goto('/household')
+  const level = page.getByTestId('diet-level')
+  await expect(level.getByRole('radio', { name: /Vegan/ })).toBeChecked()
+  await level.getByRole('radio', { name: /Vegetarisch|Vegetarian/ }).check()
+  await page.locator('label.chip').filter({ hasText: /Glutenfrei|Gluten-free/ }).click()
+  await page.getByTestId('household-form').getByRole('button', { name: /Speichern|Save/ }).last().click()
+  await expect(page.getByRole('status')).toBeVisible()
+  const { body: after } = await apiCall(page, 'GET', `/households/${h.id}`)
+  expect([...after.profile.dietTags].sort()).toEqual(['gluten_free', 'vegetarian'])
+  expect(problems, problems.join('\n')).toEqual([])
+})

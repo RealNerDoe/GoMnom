@@ -107,6 +107,23 @@ func TestProfileNormalizesSets(t *testing.T) {
 	}
 }
 
+func TestProfileKeepsStrictestDietLevel(t *testing.T) {
+	for in, want := range map[string]string{
+		"vegetarian,pescatarian,vegan":       "vegan",
+		"pescatarian,vegetarian,gluten_free": "gluten_free,vegetarian",
+		"pescatarian,lactose_free":           "lactose_free,pescatarian",
+	} {
+		p := DefaultProfile()
+		p.DietTags = strings.Split(in, ",")
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(p.DietTags, ","); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
+	}
+}
+
 func TestFullyConfigurableTemplate(t *testing.T) {
 	p := DefaultProfile()
 	p.SlotTemplate = []Slot{

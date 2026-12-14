@@ -1315,6 +1315,34 @@ input.mono {
   font-weight: 400;
 }
 
+/* Diet levels: name, and below it what the level allows. */
+.stack.diet-levels {
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.diet-option {
+  padding: 0.3rem 0;
+}
+
+/* Top-aligned with the name; the general 44 px input height would center it. */
+.field .diet-option input[type='radio'] {
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0.2rem 0 0;
+}
+
+.diet-option .diet-name {
+  display: block;
+  font-weight: 600;
+}
+
+.diet-option .diet-hint {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
 .check-row input {
   flex-shrink: 0;
   width: 1.15rem;

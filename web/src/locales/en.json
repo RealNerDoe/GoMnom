@@ -156,7 +156,17 @@
     "currencyOther": "All currencies",
     "priceCurrentDays": "Prices current for (days)",
     "priceOutdatedDays": "Prices outdated after (days)",
-    "priceDaysHint": "Leave empty for 90 and 365 days. The reference price replaces older prices."
+    "priceDaysHint": "Leave empty for 90 and 365 days. The reference price replaces older prices.",
+    "dietLevel": "Diet",
+    "dietNone": "No restriction",
+    "dietLevelHint": {
+      "none": "Meat, fish and everything else.",
+      "pescatarian": "No meat; fish and seafood are allowed.",
+      "vegetarian": "No meat and no fish; eggs and dairy are allowed.",
+      "vegan": "No animal products."
+    },
+    "dietRules": "Intolerances",
+    "dietRulesHint": "Applies to every dish, in addition to the diet."
   },
   "members": {
     "title": "Members",

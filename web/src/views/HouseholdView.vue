@@ -19,7 +19,21 @@ const store = useHouseholdStore()
 const errorText = useErrorText()
 
 const WEEKDAYS: Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'gluten_free', 'lactose_free'] as const
+/** Levels of one diet, loosest first; a profile holds at most one. */
+const DIET_LEVELS = ['pescatarian', 'vegetarian', 'vegan'] as const
+/** Independent rules: every dish must meet each one chosen. */
+const DIET_RULES = ['gluten_free', 'lactose_free'] as const
+type DietLevel = (typeof DIET_LEVELS)[number] | ''
+
+/** The chosen level, '' for none. */
+const dietLevel = computed<DietLevel>({
+  get: () => DIET_LEVELS.find((l) => profile.value?.dietTags.includes(l)) ?? '',
+  set: (level) => {
+    if (!profile.value) return
+    const rest = profile.value.dietTags.filter((t) => !(DIET_LEVELS as readonly string[]).includes(t))
+    profile.value.dietTags = (level ? [...rest, level] : rest) as typeof profile.value.dietTags
+  },
+})
 const DEVICES = ['stove', 'oven', 'microwave', 'rice_cooker', 'thermomix', 'air_fryer', 'pressure_cooker', 'blender', 'grill'] as const
 const STEPS = ['generationDeadline', 'votingOpens', 'votingCloses', 'finalization'] as const
 const timezones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Europe/Berlin', 'UTC']
@@ -345,26 +359,59 @@ async function save(): Promise<void> {
           >
             {{ t('household.dietHint') }}
           </p>
-          <div
-            class="chips"
-            role="group"
-            :aria-label="t('household.diet')"
+          <fieldset
+            class="plain field"
+            data-testid="diet-level"
           >
-            <label
-              v-for="d in DIETS"
-              :key="d"
-              class="chip"
-            >
-              <input
-                type="checkbox"
-                name="dietTags"
-                :value="d"
-                :checked="profile.dietTags.includes(d)"
-                @change="toggle(profile.dietTags, d)"
+            <legend class="label">
+              {{ t('household.dietLevel') }}
+            </legend>
+            <div class="stack diet-levels">
+              <label
+                v-for="l in ['', ...DIET_LEVELS] as DietLevel[]"
+                :key="l || 'none'"
+                class="check-row diet-option"
               >
-              <span>{{ t(`diets.${d}`) }}</span>
-            </label>
-          </div>
+                <input
+                  v-model="dietLevel"
+                  type="radio"
+                  name="dietLevel"
+                  :value="l"
+                >
+                <span>
+                  <span class="diet-name">{{ l ? t(`diets.${l}`) : t('household.dietNone') }}</span>
+                  <span class="diet-hint">{{ t(`household.dietLevelHint.${l || 'none'}`) }}</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="plain field">
+            <legend class="label">
+              {{ t('household.dietRules') }}
+            </legend>
+            <p
+              class="hint"
+              style="margin: 0 0 0.5rem"
+            >
+              {{ t('household.dietRulesHint') }}
+            </p>
+            <div class="chips">
+              <label
+                v-for="d in DIET_RULES"
+                :key="d"
+                class="chip"
+              >
+                <input
+                  type="checkbox"
+                  name="dietTags"
+                  :value="d"
+                  :checked="profile.dietTags.includes(d)"
+                  @change="toggle(profile.dietTags, d)"
+                >
+                <span>{{ t(`diets.${d}`) }}</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
         <div class="card-section">
           <p

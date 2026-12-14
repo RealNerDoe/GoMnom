@@ -90,6 +90,22 @@ var Allergens = []string{
 // DietTags are household-wide dietary rules (hard rules).
 var DietTags = []string{"vegetarian", "vegan", "pescatarian", "gluten_free", "lactose_free"}
 
+// DietLevels are the diet tags that are levels of one diet, strictest
+// first: every vegan dish is vegetarian, every vegetarian dish pescatarian.
+// A profile holds at most one of them.
+var DietLevels = []string{"vegan", "vegetarian", "pescatarian"}
+
+// strictestLevel keeps only the strictest diet level of tags; the vote
+// requires every tag, so the others never change anything.
+func strictestLevel(tags []string) []string {
+	for _, level := range DietLevels {
+		if slices.Contains(tags, level) {
+			return slices.DeleteFunc(tags, func(t string) bool { return t != level && slices.Contains(DietLevels, t) })
+		}
+	}
+	return tags
+}
+
 // Devices are kitchen appliances recipes may require.
 var Devices = []string{
 	"stove", "oven", "microwave", "rice_cooker", "thermomix",
@@ -287,7 +303,7 @@ func (p *Profile) Validate() error {
 		errs = append(errs, FieldError{Field: "/profile" + field, Message: fmt.Sprintf(format, args...)})
 	}
 
-	p.DietTags = normalizeSet(p.DietTags)
+	p.DietTags = strictestLevel(normalizeSet(p.DietTags))
 	for _, t := range p.DietTags {
 		if !slices.Contains(DietTags, t) {
 			add("/dietTags", "unknown diet tag %q", t)
