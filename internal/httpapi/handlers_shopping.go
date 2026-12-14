@@ -21,7 +21,7 @@ func toAPIShoppingItem(it storage.ShoppingItem) (ShoppingItem, error) {
 		"id": it.ID, "week": it.Week, "key": it.Key, "name": it.Name, "category": it.Category, "manual": it.Manual,
 		"toTaste": c.ToTaste, "review": c.Review, "optional": c.Optional, "restock": c.Restock,
 		"packages": nonNil(c.Packages), "sources": nonNil(c.Sources),
-		"checked": it.Checked, "conflict": it.Conflict, "obsolete": it.Obsolete, "version": it.Version,
+		"checked": it.Checked, "conflict": it.Conflict, "obsolete": it.Obsolete, "stocked": it.Stocked != "", "version": it.Version,
 		"store": it.Store, "productNote": it.ProductNote,
 	}
 	set := func(k, v string) {

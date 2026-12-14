@@ -5,6 +5,7 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"math/big"
 	"testing"
 
 	"github.com/RealNerDoe/GoMnom/internal/household"
@@ -389,5 +390,112 @@ func TestCanceledDayWithNutritionTarget(t *testing.T) {
 	}
 	if got.Nutrition == nil || got.Nutrition.Result.Meals != 6 {
 		t.Fatalf("nutrition after a call-off: %+v", got.Nutrition)
+	}
+}
+
+// A checked item of a dish called off was bought anyway: it goes into the
+// pantry once, and unchecking takes it out again.
+func TestCancelCookingStocksBoughtItems(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	wed := currentAssignment(e.plan(0).Content)[1]
+	// An item needed by the Wednesday dish alone, in a pantry unit.
+	var item storage.ShoppingItem
+	for _, it := range e.shopping().Items {
+		src := DecodeComputed(it.Computed).Sources
+		if it.IngredientID != "" && pantryUnit(it.Unit) && len(src) == 1 && src[0].DishID == wed && DecodeComputed(it.Computed).Buy != "" {
+			item = it
+			break
+		}
+	}
+	if item.ID == "" {
+		t.Skip("the Wednesday dish has no item of its own")
+	}
+	yes, no := true, false
+	checked, err := e.svc.ChangeItem(e.ctx, e.members[1], e.hh, item.ID, Precondition{Any: true}, ItemChange{Checked: &yes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bought, _ := new(big.Rat).SetString(checked.CheckedBuy)
+	stock := func() *big.Rat {
+		t.Helper()
+		p, err := e.svc.Pantry(e.ctx, e.members[0], e.hh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range p {
+			if it.IngredientID == item.IngredientID && it.Unit == item.Unit {
+				return it.Amount
+			}
+		}
+		return new(big.Rat)
+	}
+	find := func() storage.ShoppingItem {
+		t.Helper()
+		for _, it := range e.shopping().Items {
+			if it.ID == item.ID {
+				return it
+			}
+		}
+		t.Fatal("the item is gone")
+		return storage.ShoppingItem{}
+	}
+	before := stock()
+
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Any: true}); err != nil {
+		t.Fatal(err)
+	}
+	if it := find(); !it.Obsolete || !it.Checked || it.Stocked != bought.RatString() {
+		t.Fatalf("after the call-off: obsolete %v, checked %v, stocked %q", it.Obsolete, it.Checked, it.Stocked)
+	}
+	want := new(big.Rat).Add(before, bought)
+	if got := stock(); got.Cmp(want) != 0 {
+		t.Fatalf("pantry %s, want %s", got.RatString(), want.RatString())
+	}
+	var reason, delta string
+	if err := e.db.R.QueryRowContext(e.ctx, `SELECT reason, delta FROM pantry_log WHERE household_id = ? AND ingredient_id = ? ORDER BY created_at DESC LIMIT 1`,
+		e.hh, item.IngredientID).Scan(&reason, &delta); err != nil || reason != "obsolete" || delta != bought.RatString() {
+		t.Fatalf("pantry log: %q %q %v", reason, delta, err)
+	}
+
+	// Another plan version does not book it twice.
+	e.clock.Set(at(2026, 12, 10, 12, 0))
+	if err := e.svc.SetAbsence(e.ctx, e.members[1], e.hh, "2026-12-19", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := stock(); got.Cmp(want) != 0 {
+		t.Fatalf("booked twice: pantry %s, want %s", got.RatString(), want.RatString())
+	}
+
+	// Undone: needed again, still checked, the stock stays where it is.
+	if _, err := e.svc.RestoreCooking(e.ctx, e.members[0], e.hh, week, 1, Precondition{Any: true}); err != nil {
+		t.Fatal(err)
+	}
+	if it := find(); it.Obsolete || !it.Checked || it.Stocked == "" {
+		t.Fatalf("after the undo: obsolete %v, checked %v, stocked %q", it.Obsolete, it.Checked, it.Stocked)
+	}
+	if got := stock(); got.Cmp(want) != 0 {
+		t.Fatalf("after the undo: pantry %s, want %s", got.RatString(), want.RatString())
+	}
+
+	// Unchecked after all: the booking is taken back.
+	if _, err := e.svc.ChangeItem(e.ctx, e.members[1], e.hh, item.ID, Precondition{Any: true}, ItemChange{Checked: &no}); err != nil {
+		t.Fatal(err)
+	}
+	if got := stock(); got.Cmp(before) != 0 {
+		t.Fatalf("after unchecking: pantry %s, want %s", got.RatString(), before.RatString())
+	}
+	if it := find(); it.Stocked != "" || it.Checked {
+		t.Fatalf("after unchecking: checked %v, stocked %q", it.Checked, it.Stocked)
+	}
+
+	// Called off again: the unchecked item leaves the list.
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Any: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range e.shopping().Items {
+		if it.ID == item.ID {
+			t.Fatal("an unchecked item of a dish called off stays on the list")
+		}
 	}
 }

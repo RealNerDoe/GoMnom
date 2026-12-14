@@ -4116,6 +4116,9 @@ type ShoppingItem struct {
 	// Stock What the pantry covers.
 	Stock *string `json:"stock,omitempty"`
 
+	// Stocked Obsolete and booked into the pantry, since it was bought anyway; unchecking takes it out again.
+	Stocked *bool `json:"stocked,omitempty"`
+
 	// Store Where to buy it this week (ADR 0019); empty when not set.
 	Store *string `json:"store,omitempty"`
 

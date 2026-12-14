@@ -4515,6 +4515,8 @@ export interface components {
             conflict: boolean;
             /** @description Checked, but no longer needed. */
             obsolete: boolean;
+            /** @description Obsolete and booked into the pantry, since it was bought anyway; unchecking takes it out again. */
+            stocked?: boolean;
             /** Format: int64 */
             version: number;
         };
