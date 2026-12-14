@@ -20,6 +20,7 @@ type ShoppingList struct {
 	Version     int64
 	ComputedAt  time.Time
 	UpdatedAt   time.Time
+	Stale       bool // to be computed again on the next read
 }
 
 // ShoppingItem is one row of a list.
@@ -55,7 +56,7 @@ func UpsertShoppingList(ctx context.Context, q Querier, hh, week string, planVer
 	_, err := q.ExecContext(ctx, `INSERT INTO shopping_lists (household_id, week, plan_version, summary, version, computed_at, updated_at)
 		VALUES (?, ?, ?, ?, 1, ?, ?)
 		ON CONFLICT (household_id, week) DO UPDATE SET plan_version = excluded.plan_version, summary = excluded.summary,
-			version = shopping_lists.version + 1, computed_at = excluded.computed_at, updated_at = excluded.updated_at`,
+			version = shopping_lists.version + 1, computed_at = excluded.computed_at, updated_at = excluded.updated_at, stale = 0`,
 		hh, week, planVersion, string(summary), ms(now), ms(now))
 	return err
 }
@@ -73,12 +74,13 @@ func GetShoppingList(ctx context.Context, q Querier, hh, week string) (ShoppingL
 	var l ShoppingList
 	var summary string
 	var c, u int64
-	err := q.QueryRowContext(ctx, `SELECT household_id, week, plan_version, summary, version, computed_at, updated_at
-		FROM shopping_lists WHERE household_id = ? AND week = ?`, hh, week).Scan(&l.HouseholdID, &l.Week, &l.PlanVersion, &summary, &l.Version, &c, &u)
+	var stale int
+	err := q.QueryRowContext(ctx, `SELECT household_id, week, plan_version, summary, version, computed_at, updated_at, stale
+		FROM shopping_lists WHERE household_id = ? AND week = ?`, hh, week).Scan(&l.HouseholdID, &l.Week, &l.PlanVersion, &summary, &l.Version, &c, &u, &stale)
 	if err != nil {
 		return l, notFound(err)
 	}
-	l.Summary, l.ComputedAt, l.UpdatedAt = json.RawMessage(summary), fromMS(c), fromMS(u)
+	l.Summary, l.ComputedAt, l.UpdatedAt, l.Stale = json.RawMessage(summary), fromMS(c), fromMS(u), stale == 1
 	return l, nil
 }
 
