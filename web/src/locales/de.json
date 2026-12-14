@@ -1043,7 +1043,8 @@
     "storePrompt": "Wo kaufst du „{name}“? Leer lassen entfernt den Markt.",
     "notePrompt": "Notiz zu „{name}“",
     "save": "Speichern",
-    "openCount": "{n} offen"
+    "openCount": "{n} offen",
+    "inRecipe": "im Rezept: {names}"
   },
   "pantry": {
     "title": "Vorrat",

@@ -12,6 +12,7 @@ import { addWeeks, weekNumber } from '@/lib/weeks'
 import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
 import { useShoppingStore, type OpConflict } from '@/stores/shopping'
+import { recipeWordings } from '@/lib/wording'
 import PantryCheck from '@/components/PantryCheck.vue'
 import PriceCapture from '@/components/PriceCapture.vue'
 
@@ -96,8 +97,14 @@ function sources(it: ShoppingItem): string {
 }
 
 /** Need, stock, cost and dishes in one line. */
+/** "im Rezept: Vollkornreis" when the recipes name the item differently. */
+function wordingText(it: ShoppingItem): string {
+  const w = recipeWordings(it, it.ingredientId ? catalog.byId.get(it.ingredientId) : undefined)
+  return w.length ? t('shopping.inRecipe', { names: w.join(', ') }) : ''
+}
+
 function metaText(it: ShoppingItem): string {
-  const parts = [needText(it), it.productNote ?? '']
+  const parts = [wordingText(it), needText(it), it.productNote ?? '']
   if (it.costMinor != null) {
     const kind = it.priceBasis?.kind
     const note = kind && kind !== 'current' ? ` (${t(`prices.kind.${kind}`)})` : ''
@@ -488,6 +495,7 @@ function go(delta: number): void {
     :household-id="hh"
     :items="items"
     :name="name"
+    :wording="wordingText"
     :offline="shop.offline"
     :start-open="route.query.check === '1'"
     @changed="reloadList"
