@@ -2693,6 +2693,10 @@ ul.alert.plain-list {
   background: var(--surface);
 }
 
+.quick-ingredient .quick-excludes {
+  margin-bottom: 0.75rem;
+}
+
 .quick-ingredient .quick-title {
   margin: 0;
   font-weight: 650;
@@ -2704,7 +2708,8 @@ ul.alert.plain-list {
 }
 
 .add-to-catalog {
-  margin-left: 0.5rem;
+  display: block;
+  margin-top: 0.25rem;
   font-size: 0.85rem;
 }
 

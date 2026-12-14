@@ -169,7 +169,7 @@ async function save(): Promise<void> {
         </label>
       </div>
     </fieldset>
-    <fieldset class="plain field">
+    <fieldset class="plain field quick-excludes">
       <legend class="label">
         {{ t('catalog.excludes') }}
       </legend>
