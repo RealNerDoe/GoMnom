@@ -609,6 +609,16 @@ func (s *Service) fillFromArchive(ctx context.Context, tx *sql.Tx, c storage.Cyc
 		return err
 	}
 	recentLimit := week.Add(-3).String() // 5.5: not chosen in the last three weeks
+	// A win whose cooking was called off was not eaten: it does not block.
+	skipped, err := skippedWins(ctx, tx, c.HouseholdID, recentLimit, week.Add(-1).String())
+	if err != nil {
+		return err
+	}
+	for recipeID, weeks := range skipped {
+		if slices.Contains(weeks, lastWon[recipeID]) {
+			delete(lastWon, recipeID)
+		}
+	}
 	data, err := loadRankingData(ctx, tx, c.HouseholdID, c.Week)
 	if err != nil {
 		return err

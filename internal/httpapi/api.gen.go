@@ -177,6 +177,24 @@ func (e AuditEventResult) Valid() bool {
 	}
 }
 
+// Defines values for CanceledCookingMode.
+const (
+	CanceledCookingModeNextDay CanceledCookingMode = "next_day"
+	CanceledCookingModeSkip    CanceledCookingMode = "skip"
+)
+
+// Valid indicates whether the value is a known member of the CanceledCookingMode enum.
+func (e CanceledCookingMode) Valid() bool {
+	switch e {
+	case CanceledCookingModeNextDay:
+		return true
+	case CanceledCookingModeSkip:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClassDecisionStage.
 const (
 	ClassDecisionStageDislikes ClassDecisionStage = "dislikes"
@@ -854,19 +872,22 @@ func (e NavTab) Valid() bool {
 
 // Defines values for NotificationEvent.
 const (
-	GenerationFailed   NotificationEvent = "generation.failed"
-	PlanNeedsAttention NotificationEvent = "plan.needs_attention"
-	PlanPublished      NotificationEvent = "plan.published"
-	RatingRequested    NotificationEvent = "rating.requested"
-	RunoffOpened       NotificationEvent = "runoff.opened"
-	VotingOpened       NotificationEvent = "voting.opened"
-	VotingReminder     NotificationEvent = "voting.reminder"
+	GenerationFailed    NotificationEvent = "generation.failed"
+	PlanCookingCanceled NotificationEvent = "plan.cooking_canceled"
+	PlanNeedsAttention  NotificationEvent = "plan.needs_attention"
+	PlanPublished       NotificationEvent = "plan.published"
+	RatingRequested     NotificationEvent = "rating.requested"
+	RunoffOpened        NotificationEvent = "runoff.opened"
+	VotingOpened        NotificationEvent = "voting.opened"
+	VotingReminder      NotificationEvent = "voting.reminder"
 )
 
 // Valid indicates whether the value is a known member of the NotificationEvent enum.
 func (e NotificationEvent) Valid() bool {
 	switch e {
 	case GenerationFailed:
+		return true
+	case PlanCookingCanceled:
 		return true
 	case PlanNeedsAttention:
 		return true
@@ -1821,6 +1842,24 @@ func (e ListIngredientDataParamsMissing) Valid() bool {
 	}
 }
 
+// Defines values for CancelCookingJSONBodyMode.
+const (
+	CancelCookingJSONBodyModeNextDay CancelCookingJSONBodyMode = "next_day"
+	CancelCookingJSONBodyModeSkip    CancelCookingJSONBodyMode = "skip"
+)
+
+// Valid indicates whether the value is a known member of the CancelCookingJSONBodyMode enum.
+func (e CancelCookingJSONBodyMode) Valid() bool {
+	switch e {
+	case CancelCookingJSONBodyModeNextDay:
+		return true
+	case CancelCookingJSONBodyModeSkip:
+		return true
+	default:
+		return false
+	}
+}
+
 // AIAgent defines model for AIAgent.
 type AIAgent struct {
 	Id         string     `json:"id"`
@@ -2058,6 +2097,22 @@ type CalendarFeedCreated struct {
 	TokenHint string    `json:"tokenHint"`
 	Url       string    `json:"url"`
 }
+
+// CanceledCooking A cooking called off on this day (its planned cooking day and leftover days).
+type CanceledCooking struct {
+	// CookingDay This is the day it was planned to be cooked (undo is offered here).
+	CookingDay bool                `json:"cookingDay"`
+	DishId     string              `json:"dishId"`
+	Mode       CanceledCookingMode `json:"mode"`
+
+	// NextDate next_day only, the day it is cooked instead.
+	NextDate  *openapi_types.Date `json:"nextDate,omitempty"`
+	SlotIndex int                 `json:"slotIndex"`
+	Title     string              `json:"title"`
+}
+
+// CanceledCookingMode defines model for CanceledCooking.Mode.
+type CanceledCookingMode string
 
 // ClassDecision defines model for ClassDecision.
 type ClassDecision struct {
@@ -3087,11 +3142,14 @@ type PlanChange struct {
 // PlanDay defines model for PlanDay.
 type PlanDay struct {
 	// Absent User IDs of members away that day.
-	Absent  []string           `json:"absent"`
-	Date    openapi_types.Date `json:"date"`
-	Eaters  int                `json:"eaters"`
-	Meals   []PlannedMeal      `json:"meals"`
-	Weekday Weekday            `json:"weekday"`
+	Absent []string `json:"absent"`
+
+	// Canceled A cooking called off on this day (its planned cooking day and leftover days).
+	Canceled *CanceledCooking   `json:"canceled,omitempty"`
+	Date     openapi_types.Date `json:"date"`
+	Eaters   int                `json:"eaters"`
+	Meals    []PlannedMeal      `json:"meals"`
+	Weekday  Weekday            `json:"weekday"`
 }
 
 // PlanNutrition The plan's energy split against the target, from the current nutrition data. Meals with unknown nutrition are left out of the week and leave their day without a check.
@@ -3136,7 +3194,10 @@ type PlannedCooking struct {
 	ActiveMinutes int `json:"activeMinutes"`
 
 	// Class single = cooked for one meal, batch = cooked for several days.
-	Class   CookingClass         `json:"class"`
+	Class CookingClass `json:"class"`
+
+	// Cooked Marked as cooked (pantry booked out).
+	Cooked  *bool                `json:"cooked,omitempty"`
 	Covers  []openapi_types.Date `json:"covers"`
 	Date    openapi_types.Date   `json:"date"`
 	Devices []string             `json:"devices"`
@@ -4055,6 +4116,9 @@ type ShoppingItem struct {
 	// Stock What the pantry covers.
 	Stock *string `json:"stock,omitempty"`
 
+	// Stocked Obsolete and booked into the pantry, since it was bought anyway; unchecking takes it out again.
+	Stocked *bool `json:"stocked,omitempty"`
+
 	// Store Where to buy it this week (ADR 0019); empty when not set.
 	Store *string `json:"store,omitempty"`
 
@@ -4564,6 +4628,26 @@ type ChangeMealPlanParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// RestoreCookingParams defines parameters for RestoreCooking.
+type RestoreCookingParams struct {
+	// IfMatch ETag of the version the client wants to change. Required; a missing header is answered with 428, a stale one with 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// CancelCookingJSONBody defines body for CancelCooking for application/json ContentType.
+type CancelCookingJSONBody struct {
+	Mode CancelCookingJSONBodyMode `json:"mode"`
+}
+
+// CancelCookingParams defines parameters for CancelCooking.
+type CancelCookingParams struct {
+	// IfMatch ETag of the version the client wants to change. Required; a missing header is answered with 428, a stale one with 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// CancelCookingJSONBodyMode defines model for CancelCookingJSONBody.Mode.
+type CancelCookingJSONBodyMode string
+
 // ListRecipesParams defines parameters for ListRecipes.
 type ListRecipesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -4749,6 +4833,9 @@ type SetPantryItemJSONRequestBody = PantryItemSet
 
 // ChangeMealPlanJSONRequestBody defines body for ChangeMealPlan for application/json ContentType.
 type ChangeMealPlanJSONRequestBody = PlanChange
+
+// CancelCookingJSONRequestBody defines body for CancelCooking for application/json ContentType.
+type CancelCookingJSONRequestBody CancelCookingJSONBody
 
 // SetMyPreferencesJSONRequestBody defines body for SetMyPreferences for application/json ContentType.
 type SetMyPreferencesJSONRequestBody = PreferencesUpdate
@@ -5097,6 +5184,12 @@ type ServerInterface interface {
 	// ChangeMealPlan Move dishes to other slots of their class (owners and admins).
 	// (PUT /households/{householdId}/plans/{week})
 	ChangeMealPlan(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, params ChangeMealPlanParams)
+	// RestoreCooking Undo calling off a cooking while its day is not over (owners and admins).
+	// (DELETE /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
+	RestoreCooking(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string, params RestoreCookingParams)
+	// CancelCooking Call off a cooking (owners and admins).
+	// (PUT /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
+	CancelCooking(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string, params CancelCookingParams)
 	// MarkCooked The dish was cooked; book its ingredients out of the pantry.
 	// (POST /households/{householdId}/plans/{week}/cookings/{slot}/cooked)
 	MarkCooked(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string)
@@ -8057,6 +8150,142 @@ func (siw *ServerInterfaceWrapper) ChangeMealPlan(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreCooking operation middleware
+func (siw *ServerInterfaceWrapper) RestoreCooking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "week" -------------
+	var week Week
+
+	err = runtime.BindStyledParameterWithOptions("simple", "week", r.PathValue("week"), &week, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "slot" -------------
+	var slot string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slot", r.PathValue("slot"), &slot, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slot", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RestoreCookingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreCooking(w, r, householdId, week, slot, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelCooking operation middleware
+func (siw *ServerInterfaceWrapper) CancelCooking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "week" -------------
+	var week Week
+
+	err = runtime.BindStyledParameterWithOptions("simple", "week", r.PathValue("week"), &week, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "slot" -------------
+	var slot string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slot", r.PathValue("slot"), &slot, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slot", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CancelCookingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelCooking(w, r, householdId, week, slot, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MarkCooked operation middleware
 func (siw *ServerInterfaceWrapper) MarkCooked(w http.ResponseWriter, r *http.Request) {
 
@@ -10763,6 +10992,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/calendar-feed", wrapper.GetCalendarFeed)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/calendar-feed", wrapper.CreateCalendarFeed)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/calendar/{token}", wrapper.GetCalendarICS)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/plans/{week}/cookings/{slot}/cancellation", wrapper.RestoreCooking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/plans/{week}/cookings/{slot}/cancellation", wrapper.CancelCooking)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/households/{householdId}/plans/{week}/cookings/{slot}/cooked", wrapper.MarkCooked)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/shopping/{week}", wrapper.GetShoppingList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/shopping/{week}/text", wrapper.GetShoppingText)
@@ -15163,6 +15394,143 @@ type ChangeMealPlandefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangeMealPlandefaultApplicationProblemPlusJSONResponse) VisitChangeMealPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCookingRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	Week        Week        `json:"week"`
+	Slot        string      `json:"slot"`
+	Params      RestoreCookingParams
+}
+
+type RestoreCookingResponseObject interface {
+	VisitRestoreCookingResponse(w http.ResponseWriter) error
+}
+
+type RestoreCooking200ResponseHeaders struct {
+	ETag *string
+}
+
+type RestoreCooking200JSONResponse struct {
+	Body    MealPlan
+	Headers RestoreCooking200ResponseHeaders
+}
+
+func (response RestoreCooking200JSONResponse) VisitRestoreCookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCookingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RestoreCookingdefaultApplicationProblemPlusJSONResponse) VisitRestoreCookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCookingRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	Week        Week        `json:"week"`
+	Slot        string      `json:"slot"`
+	Params      CancelCookingParams
+	Body        *CancelCookingJSONRequestBody
+}
+
+type CancelCookingResponseObject interface {
+	VisitCancelCookingResponse(w http.ResponseWriter) error
+}
+
+type CancelCooking200ResponseHeaders struct {
+	ETag *string
+}
+
+type CancelCooking200JSONResponse struct {
+	Body    MealPlan
+	Headers CancelCooking200ResponseHeaders
+}
+
+func (response CancelCooking200JSONResponse) VisitCancelCookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCookingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelCookingdefaultApplicationProblemPlusJSONResponse) VisitCancelCookingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19794,6 +20162,12 @@ type StrictServerInterface interface {
 	// ChangeMealPlan Move dishes to other slots of their class (owners and admins).
 	// (PUT /households/{householdId}/plans/{week})
 	ChangeMealPlan(ctx context.Context, request ChangeMealPlanRequestObject) (ChangeMealPlanResponseObject, error)
+	// RestoreCooking Undo calling off a cooking while its day is not over (owners and admins).
+	// (DELETE /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
+	RestoreCooking(ctx context.Context, request RestoreCookingRequestObject) (RestoreCookingResponseObject, error)
+	// CancelCooking Call off a cooking (owners and admins).
+	// (PUT /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
+	CancelCooking(ctx context.Context, request CancelCookingRequestObject) (CancelCookingResponseObject, error)
 	// MarkCooked The dish was cooked; book its ingredients out of the pantry.
 	// (POST /households/{householdId}/plans/{week}/cookings/{slot}/cooked)
 	MarkCooked(ctx context.Context, request MarkCookedRequestObject) (MarkCookedResponseObject, error)
@@ -22511,6 +22885,71 @@ func (sh *strictHandler) ChangeMealPlan(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeMealPlanResponseObject); ok {
 		if err := validResponse.VisitChangeMealPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreCooking operation middleware
+func (sh *strictHandler) RestoreCooking(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string, params RestoreCookingParams) {
+	var request RestoreCookingRequestObject
+
+	request.HouseholdId = householdId
+	request.Week = week
+	request.Slot = slot
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreCooking(ctx, request.(RestoreCookingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreCooking")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreCookingResponseObject); ok {
+		if err := validResponse.VisitRestoreCookingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelCooking operation middleware
+func (sh *strictHandler) CancelCooking(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string, params CancelCookingParams) {
+	var request CancelCookingRequestObject
+
+	request.HouseholdId = householdId
+	request.Week = week
+	request.Slot = slot
+	request.Params = params
+
+	var body CancelCookingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelCooking(ctx, request.(CancelCookingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelCooking")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelCookingResponseObject); ok {
+		if err := validResponse.VisitCancelCookingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

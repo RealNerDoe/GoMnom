@@ -108,6 +108,7 @@ func DefaultNotificationSettings() NotificationSettings {
 		notify.EventRunoffOpened:       {Push: true, Email: true, Audience: AudienceAll},
 		notify.EventPlanPublished:      {Push: true, Email: true, Audience: AudienceAll},
 		notify.EventPlanNeedsAttention: {Push: true, Email: true, Audience: AudienceManagers},
+		notify.EventCookingCanceled:    {Push: true, Email: false, Audience: AudienceAll},
 		notify.EventRatingRequested:    {Push: true, Email: false, Audience: AudienceAll},
 		notify.EventGenerationFailed:   {Push: true, Email: false, Audience: AudienceManagers},
 	}
@@ -445,6 +446,7 @@ var outboxEvents = map[string]string{
 	"cycle.published":       notify.EventPlanPublished,
 	"cycle.override":        notify.EventPlanPublished,
 	"cycle.needs_attention": notify.EventPlanNeedsAttention,
+	"plan.cooking_canceled": notify.EventCookingCanceled,
 	"generation.failed":     notify.EventGenerationFailed,
 	"rating.requested":      notify.EventRatingRequested,
 }
@@ -484,6 +486,11 @@ type outboxPayload struct {
 	CycleID   string    `json:"cycleId"`
 	NotBefore time.Time `json:"notBefore"` // deliver no earlier (e.g. rating requests at 20:00)
 	UserIDs   []string  `json:"userIds"`   // only these members (e.g. who ate)
+	// A cooking called off or restored.
+	Date     string `json:"date"`
+	Dish     string `json:"dish"`
+	Mode     string `json:"mode"`
+	NextDate string `json:"nextDate"`
 }
 
 func (s *Service) fanOut(ctx context.Context) error {
@@ -540,7 +547,13 @@ func (s *Service) fanOutEvent(ctx context.Context, tx *sql.Tx, e storage.OutboxE
 			done[b.UserID] = b.SubmittedAt != nil
 		}
 	}
-	data := notify.Data{Household: h.Name, Week: p.Week, Closes: p.Closes.In(loc)}
+	data := notify.Data{Household: h.Name, Week: p.Week, Closes: p.Closes.In(loc), Dish: p.Dish, Mode: p.Mode}
+	if t, err := time.ParseInLocation(time.DateOnly, p.Date, loc); err == nil {
+		data.Day = t
+	}
+	if t, err := time.ParseInLocation(time.DateOnly, p.NextDate, loc); err == nil {
+		data.NextDay = t
+	}
 	path := notify.Path(event, p.Week)
 	for _, r := range recipients {
 		if es.Audience == AudienceManagers && r.Role != string(household.RoleOwner) && r.Role != string(household.RoleAdmin) || done[r.UserID] ||

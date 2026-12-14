@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: GoMnom API
-  version: 0.28.0
+  version: 0.29.0
   summary: Self-hosted, collaborative meal planning.
   description: |
     The REST API is the binding contract of GoMnom. The PWA uses only this API.
@@ -2680,6 +2680,73 @@ paths:
             text/calendar:
               schema:
                 type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/plans/{week}/cookings/{slot}/cancellation:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/Week"
+      - name: slot
+        in: path
+        required: true
+        description: Slot index of the cooking.
+        schema:
+          type: string
+          maxLength: 4
+    put:
+      operationId: cancelCooking
+      tags: [plans]
+      summary: Call off a cooking (owners and admins).
+      description: |
+        `skip` drops the cooking and its leftover days; `next_day` cooks a
+        batch dish one day later for the days that are left. A new plan
+        version follows, the shopping list is recomputed and every member
+        is notified. Days that are over and dishes marked as cooked cannot
+        change. Requires `If-Match` with the plan's ETag.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: [skip, next_day]
+      responses:
+        "200":
+          description: The new plan version.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPlan"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: restoreCooking
+      tags: [plans]
+      summary: Undo calling off a cooking while its day is not over (owners and admins).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The new plan version.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPlan"
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/plans/{week}/cookings/{slot}/cooked:
@@ -6388,10 +6455,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlannedMeal"
+        canceled:
+          $ref: "#/components/schemas/CanceledCooking"
+    CanceledCooking:
+      type: object
+      description: A cooking called off on this day (its planned cooking day and leftover days).
+      required: [slotIndex, dishId, title, mode, cookingDay]
+      properties:
+        slotIndex:
+          type: integer
+        dishId:
+          type: string
+        title:
+          type: string
+        mode:
+          type: string
+          enum: [skip, next_day]
+        cookingDay:
+          type: boolean
+          description: This is the day it was planned to be cooked (undo is offered here).
+        nextDate:
+          type: string
+          format: date
+          description: next_day only, the day it is cooked instead.
     PlannedCooking:
       type: object
       required: [slotIndex, date, class, dishId, recipeId, recipeVersion, title, servings, covers, activeMinutes, devices, hints]
       properties:
+        cooked:
+          type: boolean
+          description: Marked as cooked (pantry booked out).
         slotIndex:
           type: integer
         date:
@@ -6830,6 +6923,9 @@ components:
         obsolete:
           type: boolean
           description: Checked, but no longer needed.
+        stocked:
+          type: boolean
+          description: Obsolete and booked into the pantry, since it was bought anyway; unchecking takes it out again.
         version:
           type: integer
           format: int64
@@ -7260,7 +7356,7 @@ components:
             $ref: "#/components/schemas/AIJob"
     NotificationEvent:
       type: string
-      enum: [voting.opened, voting.reminder, runoff.opened, plan.published, plan.needs_attention, rating.requested, generation.failed]
+      enum: [voting.opened, voting.reminder, runoff.opened, plan.published, plan.needs_attention, plan.cooking_canceled, rating.requested, generation.failed]
     EventSetting:
       type: object
       additionalProperties: false

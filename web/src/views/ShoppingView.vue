@@ -638,7 +638,7 @@ function go(delta: number): void {
                 v-if="it.obsolete"
                 class="flag"
               >
-                <span class="badge">{{ t('shopping.obsolete') }}</span>
+                <span class="badge">{{ t(it.stocked ? 'shopping.stocked' : 'shopping.obsolete') }}</span>
               </span>
               <span
                 v-if="(byStore && !it.checked) || it.manual || it.obsolete"

@@ -238,6 +238,9 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 				continue
 			}
 			cur.Obsolete = true
+			if err := stockObsolete(ctx, tx, &cur, "", now); err != nil {
+				return err
+			}
 		} else {
 			cur.Name, cur.Category, cur.Unit, cur.Computed, cur.Obsolete = w.item.Name, w.item.Category, string(w.item.Unit), w.computed, false
 			if cur.Checked && w.item.Buy != nil && cur.CheckedBuy != "" {
@@ -268,6 +271,66 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 	s.events.publish(hh, Event{Kind: "shopping", Week: week, Version: l.Version})
 	return nil
 }
+
+// stockObsolete books a checked item that is no longer needed into the
+// pantry: it was bought, so it is at home now. It happens once per item;
+// Stocked keeps the amount so that unchecking can take it out again.
+func stockObsolete(ctx context.Context, tx *sql.Tx, it *storage.ShoppingItem, userID string, now time.Time) error {
+	// A restock item is bought for the pantry minimum; once the pantry is
+	// filled by hand it turns obsolete, and booking it would count it twice.
+	if !it.Checked || it.Stocked != "" || it.IngredientID == "" || !pantryUnit(it.Unit) || strings.HasPrefix(it.Key, "restock:") {
+		return nil
+	}
+	amount, ok := new(big.Rat).SetString(it.CheckedBuy)
+	if !ok || amount.Sign() <= 0 {
+		return nil
+	}
+	if err := bookPantry(ctx, tx, it.HouseholdID, it.IngredientID, it.Unit, amount, it.Week, userID, now); err != nil {
+		return err
+	}
+	it.Stocked = amount.RatString()
+	return nil
+}
+
+// unstock takes what stockObsolete booked out of the pantry again, as far
+// as it is still there.
+func unstock(ctx context.Context, tx *sql.Tx, it *storage.ShoppingItem, userID string, now time.Time) error {
+	amount, ok := new(big.Rat).SetString(it.Stocked)
+	it.Stocked = ""
+	if !ok || amount.Sign() <= 0 {
+		return nil
+	}
+	return bookPantry(ctx, tx, it.HouseholdID, it.IngredientID, it.Unit, new(big.Rat).Neg(amount), it.Week, userID, now)
+}
+
+// bookPantry changes a stock by delta, never below zero, and logs it.
+func bookPantry(ctx context.Context, tx *sql.Tx, hh, ingredientID, unit string, delta *big.Rat, ref, userID string, now time.Time) error {
+	cur, err := storage.GetPantryItem(ctx, tx, hh, ingredientID, unit)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		if delta.Sign() <= 0 {
+			return nil
+		}
+		cur = storage.PantryItem{HouseholdID: hh, IngredientID: ingredientID, Unit: unit, Amount: new(big.Rat)}
+	case err != nil:
+		return err
+	}
+	left := new(big.Rat).Add(cur.Amount, delta)
+	if left.Sign() < 0 {
+		left.SetInt64(0)
+	}
+	change := new(big.Rat).Sub(left, cur.Amount)
+	if change.Sign() == 0 {
+		return nil
+	}
+	cur.Amount, cur.UpdatedBy = left, userID
+	if err := storage.PutPantryItem(ctx, tx, cur, now); err != nil {
+		return err
+	}
+	return storage.LogPantry(ctx, tx, hh, ingredientID, unit, change, "obsolete", ref, userID, now)
+}
+
+func pantryUnit(u string) bool { return u == "g" || u == "ml" || u == "piece" }
 
 // recomputeUpcoming rebuilds the lists of this and later weeks, e.g.
 // after a pantry or price change.
@@ -378,12 +441,19 @@ func (s *Service) ChangeItem(ctx context.Context, userID, hh, itemID string, pre
 				return err
 			}
 		}
-		if ch.Checked != nil {
+		if ch.Checked != nil && *ch.Checked != it.Checked {
 			it.Checked = *ch.Checked
 			if it.Checked {
 				it.CheckedBy, it.CheckedAt, it.CheckedBuy = userID, &now, DecodeComputed(it.Computed).Buy
+				if it.Obsolete {
+					err = stockObsolete(ctx, tx, &it, userID, now)
+				}
 			} else {
 				it.CheckedBy, it.CheckedAt, it.CheckedBuy, it.Conflict = "", nil, "", false
+				err = unstock(ctx, tx, &it, userID, now)
+			}
+			if err != nil {
+				return err
 			}
 		}
 		if ch.Acknowledge {

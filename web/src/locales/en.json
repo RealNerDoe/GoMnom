@@ -955,7 +955,26 @@
     "batchSpan": "Cook {cook} · leftovers {rest}",
     "pastDays": "Past days ({n})",
     "noMeal": "No cooking today.",
-    "cookNow": "Cook now"
+    "cookNow": "Cook now",
+    "cancel": {
+      "open": "Call off this cooking",
+      "ask": "Call off the cooking on {day}? {title} will not be cooked.",
+      "askBatch": "Nobody cooks on {day}. What about {title}?",
+      "hint": "The shopping list is updated and everyone in the household is told. You can undo it until the day is over.",
+      "nextDay": "Cook on {day} ({n} portion) | Cook on {day} ({n} portions)",
+      "skip": "Call off",
+      "skipAll": "Call it off entirely",
+      "keep": "Keep it",
+      "movedTo": "cooked on {day}",
+      "undo": "Undo",
+      "done": "Cooking called off. The shopping list is updated.",
+      "moved": "Cooking moved. The shopping list is updated.",
+      "restored": "Cooking is back on.",
+      "canceled": "called off",
+      "cannotMove": "It does not work the next day, e.g. a needed appliance is missing that day. You can call it off entirely.",
+      "cannotChange": "This cooking cannot change any more: the day is over or the dish was already cooked.",
+      "stale": "The plan changed in the meantime. Please reload the page and try again."
+    }
   },
   "cookmode": {
     "title": "Cooking mode",
@@ -1014,6 +1033,7 @@
     "moreNeeded": "More needed now",
     "acknowledge": "Got it",
     "obsolete": "No longer needed",
+    "stocked": "No longer needed, in the pantry",
     "edit": "Edit",
     "remove": "Remove",
     "review": "To check",
@@ -1211,7 +1231,8 @@
       "plan_published": "Meal plan ready",
       "plan_needs_attention": "Plan needs a decision",
       "generation_failed": "AI suggestions missing",
-      "rating_requested": "Rating requested"
+      "rating_requested": "Rating requested",
+      "plan_cooking_canceled": "Cooking called off or moved"
     }
   },
   "verifyEmail": {

@@ -495,7 +495,7 @@ async function skipAhead(): Promise<void> {
     </section>
     <p
       v-if="!cycle.proposals.length && cycle.status !== 'skipped' && cycle.status !== 'canceled'"
-      class="hint"
+      class="hint vote-empty"
     >
       {{ t('vote.noProposals') }}
     </p>

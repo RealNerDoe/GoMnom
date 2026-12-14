@@ -264,3 +264,52 @@ func TestShoppingCostsFollowPrices(t *testing.T) {
 		t.Fatal("purchase not in the list")
 	}
 }
+
+func TestCancelCookingThroughTheAPI(t *testing.T) {
+	e, hh, anna, ben := publishedWeek(t)
+	plan := "/api/v1/households/" + hh + "/plans/2026-W51"
+	cancel := plan + "/cookings/1/cancellation"
+	got := anna.do("GET", plan, nil, nil)
+	etag := got.Header().Get("ETag")
+	if rr := anna.do("PUT", cancel, map[string]string{"mode": "skip"}, nil); rr.Code != 428 {
+		t.Fatalf("without If-Match: %d", rr.Code)
+	}
+	if rr := ben.do("PUT", cancel, map[string]string{"mode": "skip"}, map[string]string{"If-Match": etag}); rr.Code != 403 {
+		t.Fatalf("member: %d", rr.Code)
+	}
+	if rr := anna.do("PUT", cancel, map[string]string{"mode": "sometimes"}, map[string]string{"If-Match": etag}); rr.Code != 400 && rr.Code != 422 {
+		t.Fatalf("unknown mode: %d", rr.Code)
+	}
+	rr := anna.do("PUT", cancel, map[string]string{"mode": "skip"}, map[string]string{"If-Match": etag})
+	if rr.Code != 200 {
+		t.Fatalf("cancel: %d %s", rr.Code, rr.Body)
+	}
+	p := decodeJSON[MealPlan](t, rr)
+	var canceled int
+	for _, d := range p.Days {
+		if d.Canceled != nil {
+			canceled++
+			if !d.Canceled.CookingDay || d.Canceled.Mode != CanceledCookingModeSkip || len(d.Meals) != 0 {
+				t.Fatalf("canceled day: %+v", d)
+			}
+		}
+	}
+	if canceled != 1 || len(p.Cookings) != 4 || rr.Header().Get("ETag") == etag {
+		t.Fatalf("after cancel: %d days, %d cookings", canceled, len(p.Cookings))
+	}
+	// The old ETag is stale now.
+	if rr := anna.do("DELETE", cancel, nil, map[string]string{"If-Match": etag}); rr.Code != 412 {
+		t.Fatalf("stale undo: %d", rr.Code)
+	}
+	// Cooked dishes say so.
+	if rr := anna.do("POST", plan+"/cookings/0/cooked", nil, nil); rr.Code != 204 {
+		t.Fatalf("cooked: %d", rr.Code)
+	}
+	p = decodeJSON[MealPlan](t, anna.do("GET", plan, nil, nil))
+	for _, c := range p.Cookings {
+		if (c.SlotIndex == 0) != (c.Cooked != nil && *c.Cooked) {
+			t.Fatalf("cooked flag of slot %d: %v", c.SlotIndex, c.Cooked)
+		}
+	}
+	_ = e
+}

@@ -235,3 +235,24 @@ func TestInvitationMailKeepsNamesOnOneLine(t *testing.T) {
 		t.Fatalf("subject: %q", m.Subject)
 	}
 }
+
+func TestCookingCanceledMessages(t *testing.T) {
+	wed := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	thu := wed.AddDate(0, 0, 1)
+	cases := []struct {
+		mode, locale, title, body string
+	}{
+		{"skip", "de", "Kochtermin abgesagt: Mi. 23. Dez.", "Chili entfällt. Die Einkaufsliste ist angepasst."},
+		{"next_day", "de", "Kochtermin verschoben: Mi. 23. Dez.", "Chili wird am Do. 24. Dez. gekocht."},
+		{"restored", "en", "Cooking back on: Wed, 23 Dec", "Chili will be cooked as planned."},
+	}
+	for _, c := range cases {
+		m := Render(EventCookingCanceled, c.locale, Data{Week: "2026-W52", Dish: "Chili", Day: wed, NextDay: thu, Mode: c.mode})
+		if m.Title != c.title || m.Body != c.body {
+			t.Errorf("%s/%s: %q / %q", c.mode, c.locale, m.Title, m.Body)
+		}
+	}
+	if Path(EventCookingCanceled, "2026-W52") != "/plan/2026-W52" {
+		t.Error("path")
+	}
+}

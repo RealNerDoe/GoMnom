@@ -328,9 +328,14 @@ func TestDietLevelMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := ms[len(ms)-1]
+	var m Migration
+	for _, x := range ms {
+		if x.Version == 27 {
+			m = x
+		}
+	}
 	if m.Version != 27 {
-		t.Fatalf("latest migration %d", m.Version)
+		t.Fatal("migration 27 is missing")
 	}
 	if _, err := db.W.ExecContext(ctx, m.SQL); err != nil {
 		t.Fatal(err)

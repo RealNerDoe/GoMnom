@@ -19,12 +19,13 @@ const (
 	EventPlanNeedsAttention = "plan.needs_attention"
 	EventRatingRequested    = "rating.requested"
 	EventGenerationFailed   = "generation.failed"
+	EventCookingCanceled    = "plan.cooking_canceled"
 	EventTest               = "test"
 )
 
 // Events lists the configurable events in display order.
 var Events = []string{EventVotingOpened, EventVotingReminder, EventRunoffOpened, EventPlanPublished, EventPlanNeedsAttention,
-	EventRatingRequested, EventGenerationFailed}
+	EventCookingCanceled, EventRatingRequested, EventGenerationFailed}
 
 // Data fills a message. Only what is needed: week and deadline, never
 // votes, preferences or tokens.
@@ -32,6 +33,12 @@ type Data struct {
 	Household string
 	Week      string    // ISO week, e.g. 2026-W51
 	Closes    time.Time // deadline in the household's time zone
+	// A cooking called off or restored: the dish, its day, how, and the
+	// day it moved to (next_day).
+	Dish    string
+	Day     time.Time
+	Mode    string // skip, next_day or restored
+	NextDay time.Time
 }
 
 var (
@@ -46,6 +53,14 @@ func FormatTime(t time.Time, locale string) string {
 		return fmt.Sprintf("%s %d. %s, %s", weekdaysDE[t.Weekday()], t.Day(), monthsDE[t.Month()-1], t.Format("15:04"))
 	}
 	return t.Format("Mon, 2 Jan, 15:04")
+}
+
+// FormatDay renders a day, e.g. "Mi., 23. Dez." or "Wed, 23 Dec".
+func FormatDay(t time.Time, locale string) string {
+	if locale == "de" {
+		return fmt.Sprintf("%s %d. %s", weekdaysDE[t.Weekday()], t.Day(), monthsDE[t.Month()-1])
+	}
+	return t.Format("Mon, 2 Jan")
 }
 
 // weekLabel renders an ISO week as "KW 51" or "week 51".
@@ -67,7 +82,7 @@ func Path(event, week string) string {
 	switch event {
 	case EventVotingOpened, EventVotingReminder, EventRunoffOpened, EventPlanNeedsAttention:
 		return "/vote/" + week
-	case EventPlanPublished:
+	case EventPlanPublished, EventCookingCanceled:
 		return "/plan/" + week
 	case EventRatingRequested:
 		return "/ratings"
@@ -107,6 +122,19 @@ func Render(event, locale string, d Data) Message {
 		m.Title = pick("Wochenplan "+w+" braucht eine Entscheidung", "Meal plan for "+w+" needs a decision")
 		m.Body = pick("Der Plan konnte nicht automatisch erstellt werden. Bitte in GoMnom nachsehen.",
 			"The plan could not be made automatically. Please have a look in GoMnom.")
+	case EventCookingCanceled:
+		day := FormatDay(d.Day, locale)
+		switch d.Mode {
+		case "next_day":
+			m.Title = pick("Kochtermin verschoben: "+day, "Cooking moved: "+day)
+			m.Body = pick(d.Dish+" wird am "+FormatDay(d.NextDay, locale)+" gekocht.", d.Dish+" will be cooked on "+FormatDay(d.NextDay, locale)+".")
+		case "restored":
+			m.Title = pick("Kochtermin wieder geplant: "+day, "Cooking back on: "+day)
+			m.Body = pick(d.Dish+" wird wie geplant gekocht.", d.Dish+" will be cooked as planned.")
+		default:
+			m.Title = pick("Kochtermin abgesagt: "+day, "Cooking called off: "+day)
+			m.Body = pick(d.Dish+" entfällt. Die Einkaufsliste ist angepasst.", d.Dish+" is off. The shopping list is updated.")
+		}
 	case EventRatingRequested:
 		m.Title = pick("Wie hat es geschmeckt?", "How did you like it?")
 		m.Body = pick("Bewerte die Gerichte aus "+w+".", "Rate the dishes of "+w+".")
