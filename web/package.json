@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@redocly/cli": "2.87.0",
     "@types/node": "26.6.11",
     "@vitejs/plugin-vue": "6.1.1",
