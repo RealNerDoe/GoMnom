@@ -2516,3 +2516,26 @@ ul.alert.plain-list {
     width: 100%;
   }
 }
+
+/* Ingredient details: other names of the ingredient. */
+.synonyms {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.synonyms p,
+.synonyms summary {
+  margin: 0;
+}
+
+.synonyms summary {
+  cursor: pointer;
+}
+
+.synonym-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
