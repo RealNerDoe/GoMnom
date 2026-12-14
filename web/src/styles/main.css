@@ -519,10 +519,11 @@ main:focus {
   gap: 1rem;
 }
 
-/* Sections of a card (e.g. "add a dish" in the vote administration) keep
-   clear of the next section and of the button row below them. */
+/* Sections of a card (e.g. "add a dish" in the vote administration) and
+   a text above a button row keep clear of what follows them. */
 .card > .stack + .stack,
-.card > .stack + .actions {
+.card > .stack + .actions,
+.card > p + .actions {
   margin-top: 1rem;
 }
 
