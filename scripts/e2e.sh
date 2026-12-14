@@ -8,7 +8,7 @@
 set -euo pipefail
 
 IMAGE=${IMAGE:-gomnom:dev}
-PLAYWRIGHT_IMAGE=${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.2-noble}
+PLAYWRIGHT_IMAGE=${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.66.0-noble}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 UI=gomnom-e2e-ui
 HEADLESS=gomnom-e2e-headless
