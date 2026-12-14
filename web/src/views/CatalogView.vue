@@ -22,6 +22,8 @@ const errorText = useErrorText()
 
 const CATEGORIES: IngredientCategory[] = ['produce', 'bakery', 'chilled', 'frozen', 'dry', 'canned', 'spices', 'other']
 const ALLERGENS: Allergen[] = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']
+/** Up to this many synonyms are shown in one line; more fold away. */
+const SYNONYMS_INLINE = 4
 const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'gluten_free', 'lactose_free'] as const
 const PRICE_UNITS: PriceUnit[] = ['g', 'kg', 'ml', 'l', 'piece', 'can', 'pack', 'bunch']
 const NUTRIENTS = ['kcal', 'protein', 'fat', 'saturatedFat', 'carbs', 'sugar', 'fiber', 'salt'] as const
@@ -706,6 +708,34 @@ function toggleIn<T>(list: T[], v: T): void {
               :key="k"
               class="badge"
             >1 {{ t(`units.${p.unit}`) }} = {{ formatAmount(p.amount, locale, p.contentUnit) }} {{ t(`units.${p.contentUnit}`) }}</span>
+          </div>
+
+          <!-- Other names recipes may use for this ingredient; long lists fold away. -->
+          <div
+            v-if="i.synonyms.length"
+            class="synonyms"
+            data-testid="synonyms"
+          >
+            <p
+              v-if="i.synonyms.length <= SYNONYMS_INLINE"
+              class="hint"
+            >
+              <strong>{{ t('catalog.synonyms') }}:</strong> {{ i.synonyms.join(', ') }}
+            </p>
+            <details v-else>
+              <summary class="hint">
+                <strong>{{ t('catalog.synonyms') }}</strong> ({{ i.synonyms.length }})
+              </summary>
+              <ul class="synonym-list">
+                <li
+                  v-for="syn in i.synonyms"
+                  :key="syn"
+                  class="badge"
+                >
+                  {{ syn }}
+                </li>
+              </ul>
+            </details>
           </div>
 
           <!-- Prices first, nutrition below: the nutrient fields spread over the full width. -->

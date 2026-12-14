@@ -180,3 +180,24 @@ test('excluded recipes are hidden, incomplete ones marked and listed on the over
   await expect(page.getByTestId('recipe-blocked')).toContainText(/außerhalb des Katalogs|outside the catalog/)
   expect(problems, problems.join('\n')).toEqual([])
 })
+
+test('built-in ingredients show their synonyms, long lists folded', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/ingredients')
+  const open = async (name: RegExp) => {
+    await page.getByTestId('catalog-search').fill('')
+    const row = page.getByTestId('ingredient-list').locator('li').filter({ has: page.locator('.row-button', { hasText: name }) }).first()
+    await row.locator('.row-button').click()
+    return row.getByTestId('synonyms')
+  }
+  // Risotto rice: three synonyms in one line.
+  const short = await open(/^Risottoreis|^Risotto rice/)
+  await expect(short).toContainText('arborio')
+  await expect(short.locator('details')).toHaveCount(0)
+  // Rice: six synonyms, folded until opened.
+  const long = await open(/^Reis\b|^Rice\b/)
+  await expect(long.locator('summary')).toContainText('(6)')
+  await expect(long.getByText('basmatireis')).toBeHidden()
+  await long.locator('summary').click()
+  await expect(long.getByText('basmatireis')).toBeVisible()
+})
