@@ -1325,6 +1325,13 @@ input.mono {
   padding: 0.3rem 0;
 }
 
+/* Top-aligned with the name; the general 44 px input height would center it. */
+.field .diet-option input[type='radio'] {
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0.2rem 0 0;
+}
+
 .diet-option .diet-name {
   display: block;
   font-weight: 600;
