@@ -1033,7 +1033,8 @@
     "storePrompt": "Where do you buy “{name}”? Leave empty to remove the store.",
     "notePrompt": "Note on “{name}”",
     "save": "Save",
-    "openCount": "{n} open"
+    "openCount": "{n} open",
+    "inRecipe": "in the recipe: {names}"
   },
   "pantry": {
     "title": "Pantry",

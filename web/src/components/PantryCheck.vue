@@ -16,6 +16,8 @@ const props = defineProps<{
   householdId: string
   items: ShoppingItem[]
   name: (it: ShoppingItem) => string
+  /** How the recipes name the item, if different ("im Rezept: …"). */
+  wording?: (it: ShoppingItem) => string
   offline: boolean
   startOpen?: boolean
 }>()
@@ -177,6 +179,10 @@ const checkedCount = computed(() => rows.value.filter((it) => done.value[it.id])
                 class="badge accent"
               >{{ t('pantryCheck.done') }}</span>
             </strong>
+            <small
+              v-if="wording?.(it)"
+              data-testid="pantry-wording"
+            >{{ wording(it) }}</small>
             <small>{{ it.toTaste ? t('pantryCheck.toTaste') : t('shopping.need', { q: qty(it.need, it.unit) }) }}</small>
           </div>
           <form
