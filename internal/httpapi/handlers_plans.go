@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/RealNerDoe/GoMnom/internal/macros"
@@ -52,7 +53,20 @@ func toAPIMealPlan(v service.PlanView) (MealPlan, error) {
 		if absent == nil {
 			absent = []string{}
 		}
-		days = append(days, map[string]any{"date": dates[d], "weekday": planner.WeekdayName(d), "eaters": sp.Eaters[d], "absent": absent, "meals": meals})
+		day := map[string]any{"date": dates[d], "weekday": planner.WeekdayName(d), "eaters": sp.Eaters[d], "absent": absent, "meals": meals}
+		// A day of a cooking called off: its cooking day, and for a skip its
+		// leftover days too (a moved cooking still feeds those).
+		for slot, cc := range sp.Canceled {
+			if !slices.Contains(cc.Covers, d) || cc.Mode == service.CancelNextDay && d != cc.Day {
+				continue
+			}
+			c := map[string]any{"slotIndex": slot, "dishId": cc.DishID, "title": cc.Title, "mode": cc.Mode, "cookingDay": d == cc.Day}
+			if cc.Mode == service.CancelNextDay && cc.Day+1 < planner.Days {
+				c["nextDate"] = dates[cc.Day+1]
+			}
+			day["canceled"] = c
+		}
+		days = append(days, day)
 	}
 	warnings := make([]map[string]any, 0, len(sp.Warnings))
 	for _, w := range sp.Warnings {
@@ -198,4 +212,49 @@ func (s *apiServer) RemoveAbsence(ctx context.Context, req RemoveAbsenceRequestO
 		return nil, err
 	}
 	return RemoveAbsence204Response{}, nil
+}
+
+// slotIndex parses a slot; a malformed one becomes -1, which the service
+// rejects only after the access check (no hint about foreign households).
+func slotIndex(raw string) int {
+	if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+		return n
+	}
+	return -1
+}
+
+func (s *apiServer) CancelCooking(ctx context.Context, req CancelCookingRequestObject) (CancelCookingResponseObject, error) {
+	p, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slot := slotIndex(req.Slot)
+	v, err := s.deps.Service.CancelCooking(ctx, p.User.ID, req.HouseholdId, req.Week, slot, string(req.Body.Mode), precondition(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out, err := toAPIMealPlan(v)
+	if err != nil {
+		return nil, err
+	}
+	etag := ETag(int64(v.Plan.Version))
+	return CancelCooking200JSONResponse{Body: out, Headers: CancelCooking200ResponseHeaders{ETag: &etag}}, nil
+}
+
+func (s *apiServer) RestoreCooking(ctx context.Context, req RestoreCookingRequestObject) (RestoreCookingResponseObject, error) {
+	p, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slot := slotIndex(req.Slot)
+	v, err := s.deps.Service.RestoreCooking(ctx, p.User.ID, req.HouseholdId, req.Week, slot, precondition(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out, err := toAPIMealPlan(v)
+	if err != nil {
+		return nil, err
+	}
+	etag := ETag(int64(v.Plan.Version))
+	return RestoreCooking200JSONResponse{Body: out, Headers: RestoreCooking200ResponseHeaders{ETag: &etag}}, nil
 }

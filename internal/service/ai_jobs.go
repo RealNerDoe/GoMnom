@@ -575,7 +575,7 @@ func (s *Service) acceptOrder(ctx context.Context, tx *sql.Tx, j storage.AIJob, 
 	if err != nil {
 		return nil, nil, err
 	}
-	pin, _, err := s.planInput(ctx, tx, c, sp.Settings, winners, assignment)
+	pin, _, err := s.planInput(ctx, tx, c, sp.Settings, winners, assignment, sp.Canceled)
 	if err != nil {
 		return nil, nil, err
 	}

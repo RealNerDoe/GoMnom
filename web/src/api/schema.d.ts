@@ -2154,6 +2154,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/plans/{week}/cookings/{slot}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                /** @description ISO week, e.g. 2026-W53. */
+                week: components["parameters"]["Week"];
+                /** @description Slot index of the cooking. */
+                slot: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Call off a cooking (owners and admins).
+         * @description `skip` drops the cooking and its leftover days; `next_day` cooks a
+         *     batch dish one day later for the days that are left. A new plan
+         *     version follows, the shopping list is recomputed and every member
+         *     is notified. Days that are over and dishes marked as cooked cannot
+         *     change. Requires `If-Match` with the plan's ETag.
+         */
+        put: operations["cancelCooking"];
+        post?: never;
+        /** Undo calling off a cooking while its day is not over (owners and admins). */
+        delete: operations["restoreCooking"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/plans/{week}/cookings/{slot}/cooked": {
         parameters: {
             query?: never;
@@ -4244,6 +4275,22 @@ export interface components {
             /** @description User IDs of members away that day. */
             absent: string[];
             meals: components["schemas"]["PlannedMeal"][];
+            canceled?: components["schemas"]["CanceledCooking"];
+        };
+        /** @description A cooking called off on this day (its planned cooking day and leftover days). */
+        CanceledCooking: {
+            slotIndex: number;
+            dishId: string;
+            title: string;
+            /** @enum {string} */
+            mode: "skip" | "next_day";
+            /** @description This is the day it was planned to be cooked (undo is offered here). */
+            cookingDay: boolean;
+            /**
+             * Format: date
+             * @description next_day only, the day it is cooked instead.
+             */
+            nextDate?: string;
         };
         PlannedCooking: {
             slotIndex: number;
@@ -4697,7 +4744,7 @@ export interface components {
             items: components["schemas"]["AIJob"][];
         };
         /** @enum {string} */
-        NotificationEvent: "voting.opened" | "voting.reminder" | "runoff.opened" | "plan.published" | "plan.needs_attention" | "rating.requested" | "generation.failed";
+        NotificationEvent: "voting.opened" | "voting.reminder" | "runoff.opened" | "plan.published" | "plan.needs_attention" | "plan.cooking_canceled" | "rating.requested" | "generation.failed";
         EventSetting: {
             push: boolean;
             email: boolean;
@@ -8038,6 +8085,75 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelCooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the client wants to change. Required; a missing header is answered with 428, a stale one with 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                /** @description ISO week, e.g. 2026-W53. */
+                week: components["parameters"]["Week"];
+                /** @description Slot index of the cooking. */
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "skip" | "next_day";
+                };
+            };
+        };
+        responses: {
+            /** @description The new plan version. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreCooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the client wants to change. Required; a missing header is answered with 428, a stale one with 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                /** @description ISO week, e.g. 2026-W53. */
+                week: components["parameters"]["Week"];
+                /** @description Slot index of the cooking. */
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new plan version. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPlan"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -955,7 +955,23 @@
     "batchSpan": "Kochen {cook} · Reste {rest}",
     "pastDays": "Vergangene Tage ({n})",
     "noMeal": "Heute wird nicht gekocht.",
-    "cookNow": "Jetzt kochen"
+    "cookNow": "Jetzt kochen",
+    "cancel": {
+      "open": "Kochtermin absagen",
+      "ask": "Kochtermin am {day} absagen? {title} entfällt.",
+      "askBatch": "{day} wird nicht gekocht. Was passiert mit {title}?",
+      "hint": "Die Einkaufsliste wird angepasst, alle im Haushalt bekommen eine Nachricht. Rückgängig geht, solange der Tag nicht vorbei ist.",
+      "nextDay": "Am {day} kochen ({n} Portion) | Am {day} kochen ({n} Portionen)",
+      "skip": "Absagen",
+      "skipAll": "Ganz absagen",
+      "keep": "Doch nicht",
+      "cancelled": "abgesagt",
+      "movedTo": "wird am {day} gekocht",
+      "undo": "Absage zurücknehmen",
+      "done": "Kochtermin abgesagt. Die Einkaufsliste ist angepasst.",
+      "moved": "Kochtermin verschoben. Die Einkaufsliste ist angepasst.",
+      "restored": "Kochtermin wieder geplant."
+    }
   },
   "cookmode": {
     "title": "Kochmodus",
@@ -1211,7 +1227,8 @@
       "plan_published": "Wochenplan steht",
       "plan_needs_attention": "Plan braucht eine Entscheidung",
       "generation_failed": "KI-Vorschläge fehlen",
-      "rating_requested": "Bewertung erbeten"
+      "rating_requested": "Bewertung erbeten",
+      "plan_cooking_canceled": "Kochtermin abgesagt oder verschoben"
     }
   },
   "verifyEmail": {

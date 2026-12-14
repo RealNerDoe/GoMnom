@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { expect, test } from '@playwright/test'
-import { apiCall, collectErrors, signIn } from './helpers'
+import { apiCall, collectErrors, plannedHousehold, signIn } from './helpers'
 
 test('vote with server confirmation, vetoes and the done signal', async ({ page }) => {
   const problems = collectErrors(page)
@@ -96,5 +96,29 @@ test('vote with server confirmation, vetoes and the done signal', async ({ page 
   const body = await ics.text()
   expect(body).toContain('BEGIN:VEVENT')
   expect(body).not.toContain('E2E-Abstimmung')
+  expect(problems, problems.join('\n')).toEqual([])
+})
+
+test('owners call off a cooking or move a batch to the next day, and undo it', async ({ page }) => {
+  const problems = collectErrors(page)
+  await signIn(page)
+  const planned = await plannedHousehold(page)
+  test.skip(planned === null, 'vote not open at this time of the week')
+  const { id, week } = planned!
+  await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), id)
+  await page.goto(`/plan/${week}`)
+  // Default template: slot 0 is the Monday batch, slot 1 the Wednesday dish.
+  await page.getByTestId('cancel-1').click()
+  await page.getByTestId('cancel-skip-1').click()
+  await expect(page.getByTestId('plan-canceled')).toHaveCount(1)
+  await expect(page.getByTestId('plan-canceled')).toContainText(/abgesagt|called off/)
+
+  await page.getByTestId('cancel-0').click()
+  await page.getByTestId('cancel-next-0').click()
+  await expect(page.getByTestId('plan-canceled')).toHaveCount(2)
+  await expect(page.getByTestId('plan-canceled').first()).toContainText(/Dienstag|Tuesday/)
+
+  await page.getByTestId('restore-1').click()
+  await expect(page.getByTestId('plan-canceled')).toHaveCount(1)
   expect(problems, problems.join('\n')).toEqual([])
 })

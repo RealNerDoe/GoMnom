@@ -161,3 +161,111 @@ func TestUnsolvablePlanNeedsAttention(t *testing.T) {
 		t.Fatalf("override into an unsolvable plan: %v", err)
 	}
 }
+
+// shoppingFrom reports whether any computed shopping item comes from dish.
+func shoppingFrom(v ShoppingView, dishID string) bool {
+	for _, it := range v.Items {
+		if it.Obsolete {
+			continue
+		}
+		for _, src := range DecodeComputed(it.Computed).Sources {
+			if src.DishID == dishID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestCancelCooking(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	v := e.plan(0)
+	// Default template: Monday batch (slot 0), Wednesday single (slot 1),
+	// Thursday batch (slot 2), Saturday and Sunday single.
+	wed := currentAssignment(v.Content)[1]
+	mon := currentAssignment(v.Content)[0]
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[1], e.hh, week, 1, CancelSkip, Precondition{Any: true}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("member cancels: %v", err)
+	}
+	var verr *ValidationError
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelNextDay, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("a single cooking moved to the next day: %v", err)
+	}
+
+	// Skip Wednesday: no meal that day, the dish leaves the shopping list.
+	got, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Version: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Plan.Reason != PlanChange || len(got.Content.Cookings) != 4 || got.Content.Canceled[1].DishID != wed {
+		t.Fatalf("after skip: %s, %d cookings, %+v", got.Plan.Reason, len(got.Content.Cookings), got.Content.Canceled)
+	}
+	for _, m := range got.Content.Meals {
+		if m.Day == 2 {
+			t.Fatalf("Wednesday still has %s", m.Title)
+		}
+	}
+	if shoppingFrom(e.shopping(), wed) {
+		t.Fatal("the skipped dish is still on the shopping list")
+	}
+	if n := e.outbox("plan.cooking_canceled"); n != 1 {
+		t.Fatalf("cancel events: %d", n)
+	}
+
+	// The Monday batch is cooked on Tuesday for Tuesday only.
+	got, err = e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 0, CancelNextDay, Precondition{Any: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ck := range got.Content.Cookings {
+		if ck.Dish.ID == mon && (ck.Slot.Day != 1 || ck.Servings != 2 || len(ck.Covers) != 1) {
+			t.Fatalf("moved batch: day %d, %d servings, covers %v", ck.Slot.Day, ck.Servings, ck.Covers)
+		}
+	}
+
+	// A later version (an absence) keeps both.
+	e.clock.Set(at(2026, 12, 10, 12, 0))
+	if err := e.svc.SetAbsence(e.ctx, e.members[1], e.hh, "2026-12-19", true); err != nil {
+		t.Fatal(err)
+	}
+	if after := e.plan(0); len(after.Content.Canceled) != 2 || len(after.Content.Cookings) != 4 {
+		t.Fatalf("absence lost the cancellations: %+v", after.Content.Canceled)
+	}
+
+	// Undo Wednesday: the dish is back, on the list too.
+	got, err = e.svc.RestoreCooking(e.ctx, e.members[0], e.hh, week, 1, Precondition{Any: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if currentAssignment(got.Content)[1] != wed || len(got.Content.Canceled) != 1 || !shoppingFrom(e.shopping(), wed) {
+		t.Fatalf("after restore: %v %+v", currentAssignment(got.Content), got.Content.Canceled)
+	}
+
+	// Days that are over do not change.
+	e.clock.Set(at(2026, 12, 16, 9, 0)) // Wednesday
+	if _, err := e.svc.RestoreCooking(e.ctx, e.members[0], e.hh, week, 0, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("restore a past day: %v", err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Any: true}); err != nil {
+		t.Fatalf("cancel today: %v", err)
+	}
+}
+
+// A skipped dish counts as not eaten for the next vote.
+func TestSkippedWinIsNotRecent(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	v := e.plan(0)
+	ck := v.Content.Cookings[1]
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, ck.Slot.Index, CancelSkip, Precondition{Any: true}); err != nil {
+		t.Fatal(err)
+	}
+	skipped, err := skippedWins(e.ctx, e.db.R, e.hh, week, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skipped[ck.Dish.RecipeID]) != 1 || skipped[ck.Dish.RecipeID][0] != week {
+		t.Fatalf("skipped: %v", skipped)
+	}
+}

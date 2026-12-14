@@ -523,8 +523,14 @@ main:focus {
    a text above a button row keep clear of what follows them. */
 .card > .stack + .stack,
 .card > .stack + .actions,
+.card > .actions + .stack,
 .card > p + .actions {
   margin-top: 1rem;
+}
+
+/* "No proposals yet" between the attention notice and the admin card. */
+.vote-empty {
+  margin: 1rem 0;
 }
 
 .card {
@@ -2213,6 +2219,41 @@ a.button.secondary {
 
 .plan-cook-now {
   margin-top: 0.75rem;
+}
+
+.plan-cancel-open {
+  margin-top: 0.5rem;
+  padding-left: 0;
+}
+
+.plan-cancel-box {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-sm);
+}
+
+.plan-cancel-box p {
+  margin: 0;
+}
+
+.plan-row.canceled {
+  border-style: dashed;
+}
+
+.plan-canceled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+
+.plan-past .plan-days {
+  margin-bottom: 1rem;
 }
 
 @media (max-width: 40rem) {
