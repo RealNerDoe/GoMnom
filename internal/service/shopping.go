@@ -119,20 +119,25 @@ func pantryMap(ctx context.Context, q storage.Querier, hh string) (shopping.Pant
 }
 
 // planCookings returns the plan's dishes with their recipe versions scaled
-// to the planned servings.
-func planCookings(ctx context.Context, q storage.Querier, sp StoredPlan) ([]shopping.Cooking, error) {
-	var out []shopping.Cooking
+// to the planned servings, split into those still to cook and those
+// already cooked (their ingredients are booked out of the pantry already).
+func planCookings(ctx context.Context, q storage.Querier, sp StoredPlan, cooked map[int]time.Time) (open, done []shopping.Cooking, err error) {
 	for _, c := range sp.Cookings {
 		if c.Servings <= 0 {
 			continue
 		}
 		content, err := scaledContent(ctx, q, c.Dish.RecipeID, c.Dish.Version, c.Servings)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		out = append(out, shopping.Cooking{DishID: c.Dish.ID, Title: c.Dish.Title, Content: content})
+		ck := shopping.Cooking{DishID: c.Dish.ID, Title: c.Dish.Title, Content: content}
+		if _, ok := cooked[c.Slot.Index]; ok {
+			done = append(done, ck)
+		} else {
+			open = append(open, ck)
+		}
 	}
-	return out, nil
+	return open, done, nil
 }
 
 func scaledContent(ctx context.Context, q storage.Querier, recipeID string, version, servings int) (recipe.Content, error) {
@@ -163,7 +168,11 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 	if err := json.Unmarshal(planRow.Plan, &sp); err != nil {
 		return err
 	}
-	cookings, err := planCookings(ctx, tx, sp)
+	cooked, err := storage.CookedSlots(ctx, tx, hh, week)
+	if err != nil {
+		return err
+	}
+	cookings, done, err := planCookings(ctx, tx, sp, cooked)
 	if err != nil {
 		return err
 	}
@@ -180,6 +189,12 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 		return err
 	}
 	list := shopping.Build(cookings, lookup, pantry, prices)
+	// Items of dishes already cooked: they were used, so they neither come
+	// back nor go into the pantry as unused.
+	used := map[string]bool{}
+	for _, it := range shopping.Build(done, lookup, shopping.Pantry{}, nil).Items {
+		used[it.Key] = true
+	}
 
 	// Wanted items by key, plus restocking below the pantry minimum.
 	type wanted struct {
@@ -230,6 +245,10 @@ func (s *Service) recomputeShopping(ctx context.Context, tx *sql.Tx, hh, week st
 		}
 		w, ok := want[cur.Key]
 		seen[cur.Key] = ok
+		if !ok && cur.Checked && used[cur.Key] {
+			// Bought and cooked: done, nothing left to do on the list.
+			continue
+		}
 		if !ok {
 			if !cur.Checked {
 				if err := storage.DeleteShoppingItem(ctx, tx, hh, cur.ID); err != nil {

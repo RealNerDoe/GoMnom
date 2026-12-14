@@ -233,3 +233,55 @@ func TestFormatBuy(t *testing.T) {
 		}
 	}
 }
+
+// A dish that was cooked has used its ingredients: they do not come back on
+// the list once the pantry is booked down, and bought ones do not go into
+// the pantry as unused.
+func TestCookedDishLeavesTheList(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	owner := e.members[0]
+	ck := e.plan(0).Content.Cookings[0]
+	// Items needed by this dish alone: one covered by the pantry, one bought.
+	var covered, bought storage.ShoppingItem
+	for _, it := range e.shopping().Items {
+		c := DecodeComputed(it.Computed)
+		if len(c.Sources) != 1 || c.Sources[0].DishID != ck.Dish.ID || !pantryUnit(it.Unit) || c.Buy == "" {
+			continue
+		}
+		if covered.ID == "" {
+			covered = it
+		} else if bought.ID == "" {
+			bought = it
+		}
+	}
+	if bought.ID == "" {
+		t.Skip("the first dish has fewer than two items of its own")
+	}
+	need := DecodeComputed(covered.Computed).Need
+	if _, err := e.svc.SetPantry(e.ctx, owner, e.hh, covered.IngredientID, covered.Unit, need, ""); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := itemByKey(e.shopping(), covered.Key); DecodeComputed(it.Computed).ToBuy != "0" {
+		t.Fatalf("covered by the pantry: to buy %s", DecodeComputed(it.Computed).ToBuy)
+	}
+	yes := true
+	if _, err := e.svc.ChangeItem(e.ctx, owner, e.hh, bought.ID, Precondition{Any: true}, ItemChange{Checked: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.t = e.clock.t.Add(10 * 24 * time.Hour)
+	if err := e.svc.MarkCooked(e.ctx, owner, e.hh, week, ck.Slot.Index); err != nil {
+		t.Fatal(err)
+	}
+	v := e.shopping()
+	if it, ok := itemByKey(v, covered.Key); ok {
+		t.Fatalf("the pantry item is back on the list: to buy %s", DecodeComputed(it.Computed).ToBuy)
+	}
+	it, ok := itemByKey(v, bought.Key)
+	if !ok || !it.Checked || it.Obsolete || it.Stocked != "" {
+		t.Fatalf("bought item after cooking: present %v, checked %v, obsolete %v, stocked %q", ok, it.Checked, it.Obsolete, it.Stocked)
+	}
+	if p, err := storage.GetPantryItem(e.ctx, e.db.R, e.hh, bought.IngredientID, bought.Unit); err == nil && p.Amount.Sign() != 0 {
+		t.Fatalf("the cooked dish's bought item went into the pantry: %s", p.Amount.RatString())
+	}
+}
