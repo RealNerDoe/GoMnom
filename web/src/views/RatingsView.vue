@@ -339,6 +339,26 @@ const dateText = (s?: string) =>
               </div>
             </div>
             <div class="rating-q">
+              <span class="rating-q-label">{{ t('ratings.effortLabel') }}<small class="hint">{{ t('ratings.effortHint') }}</small></span>
+              <div class="rating-q-answer">
+                <div
+                  class="segmented choice"
+                  role="group"
+                  :aria-label="t('ratings.effortLabel')"
+                >
+                  <button
+                    v-for="ef in EFFORTS"
+                    :key="ef"
+                    type="button"
+                    :aria-pressed="drafts[keyOf(x)]!.effort === ef"
+                    @click="drafts[keyOf(x)]!.effort = drafts[keyOf(x)]!.effort === ef ? '' : ef"
+                  >
+                    {{ t(`ratings.effort.${ef}`) }}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="rating-q">
               <span class="rating-q-label">{{ t('ratings.repeatLabel') }}<small class="hint">{{ t('ratings.repeatHint') }}</small></span>
               <div class="rating-q-answer">
                 <div
@@ -358,6 +378,14 @@ const dateText = (s?: string) =>
                 </div>
               </div>
             </div>
+            <label class="rating-q">
+              <span class="rating-q-label">{{ t('ratings.comment') }}</span>
+              <input
+                v-model="drafts[keyOf(x)]!.comment"
+                maxlength="500"
+                :placeholder="t('ratings.commentHint')"
+              >
+            </label>
             <div class="actions">
               <button type="submit">
                 {{ t('ratings.save') }}
@@ -499,8 +527,10 @@ const dateText = (s?: string) =>
   gap: 0.25rem 0.6rem;
   align-items: baseline;
 }
+/* The row is a flex row: the edit form takes a line of its own below. */
 .rating-form.inline {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 .rating-q {
   display: grid;
