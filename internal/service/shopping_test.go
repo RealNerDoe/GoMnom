@@ -285,3 +285,53 @@ func TestCookedDishLeavesTheList(t *testing.T) {
 		t.Fatalf("the cooked dish's bought item went into the pantry: %s", p.Amount.RatString())
 	}
 }
+
+// A list marked stale (e.g. by a migration after the computation changed)
+// is computed again on the next read; checked items stay checked.
+func TestStaleListIsComputedAgain(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	owner := e.members[0]
+	items := e.shopping().Items
+	var target, checked storage.ShoppingItem
+	for _, it := range items {
+		c := DecodeComputed(it.Computed)
+		if it.IngredientID == "" || !pantryUnit(it.Unit) || c.Need == "" || c.ToBuy == "0" {
+			continue
+		}
+		if target.ID == "" {
+			target = it
+		} else if checked.ID == "" {
+			checked = it
+		}
+	}
+	if checked.ID == "" {
+		t.Skip("fewer than two items to buy")
+	}
+	yes := true
+	if _, err := e.svc.ChangeItem(e.ctx, owner, e.hh, checked.ID, Precondition{Any: true}, ItemChange{Checked: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	// The pantry changes behind the list's back, as an older computation
+	// would have left it.
+	need, _ := new(big.Rat).SetString(DecodeComputed(target.Computed).Need)
+	if err := storage.PutPantryItem(e.ctx, e.db.W, storage.PantryItem{HouseholdID: e.hh, IngredientID: target.IngredientID, Unit: target.Unit, Amount: need}, e.clock.t); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := itemByKey(e.shopping(), target.Key); DecodeComputed(it.Computed).ToBuy == "0" {
+		t.Fatal("recomputed without being stale")
+	}
+	if _, err := e.db.W.ExecContext(e.ctx, `UPDATE shopping_lists SET stale = 1 WHERE household_id = ?`, e.hh); err != nil {
+		t.Fatal(err)
+	}
+	v := e.shopping()
+	if it, _ := itemByKey(v, target.Key); DecodeComputed(it.Computed).ToBuy != "0" {
+		t.Fatalf("stale list not computed again: to buy %s", DecodeComputed(it.Computed).ToBuy)
+	}
+	if it, _ := itemByKey(v, checked.Key); !it.Checked {
+		t.Fatal("the checked item lost its check")
+	}
+	if l, err := storage.GetShoppingList(e.ctx, e.db.R, e.hh, week); err != nil || l.Stale {
+		t.Fatalf("still stale: %v", err)
+	}
+}

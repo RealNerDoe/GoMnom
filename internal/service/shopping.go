@@ -380,10 +380,14 @@ func (s *Service) ShoppingList(ctx context.Context, a Actor, hh, week string) (S
 	if _, err := cycle.ParseWeek(week); err != nil {
 		return v, invalid("week", "must be an ISO week such as 2026-W53")
 	}
-	if _, err := storage.GetShoppingList(ctx, s.db.R, hh, week); errors.Is(err, storage.ErrNotFound) {
+	// Computed on first use, and again when marked stale (e.g. by a
+	// migration after the computation changed).
+	if l, err := storage.GetShoppingList(ctx, s.db.R, hh, week); errors.Is(err, storage.ErrNotFound) || err == nil && l.Stale {
 		if err := s.db.WithTx(ctx, func(tx *sql.Tx) error { return s.recomputeShopping(ctx, tx, hh, week, s.now()) }); err != nil {
 			return v, err
 		}
+	} else if err != nil {
+		return v, err
 	}
 	l, err := storage.GetShoppingList(ctx, s.db.R, hh, week)
 	if err != nil {
