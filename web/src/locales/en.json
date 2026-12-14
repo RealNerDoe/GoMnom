@@ -94,7 +94,9 @@
     "action": {
       "title": "Action needed",
       "hint": "These recipes cannot take part in the vote because information is missing. Map the marked ingredients in the recipe to a catalog ingredient.",
-      "unmapped": "Map {n} ingredient | Map {n} ingredients"
+      "unmapped": "Map {n} ingredient | Map {n} ingredients",
+      "noNutrition": "These own ingredients have no nutrition values yet and are missing from every nutrition estimate:",
+      "addNutrition": "Add nutrition"
     }
   },
   "household": {
@@ -1500,5 +1502,15 @@
     "toggle": "Note prices when checking off",
     "source": "shopping list",
     "stores": "Stores"
+  },
+  "quickIngredient": {
+    "open": "Add as an ingredient",
+    "title": "Add “{name}” as an own ingredient",
+    "allergensHint": "Please check and tick yourself, e.g. peanuts for peanut oil. GoMnom does not guess here.",
+    "nutrition": "Nutrition per 100 g",
+    "nutritionHint": "Usually on the package. Without values the ingredient is missing from the nutrition estimate.",
+    "later": "Add nutrition later (the overview reminds you)",
+    "save": "Add ingredient and map",
+    "nutritionFailed": "The ingredient was added and mapped, but not its nutrition: {error}"
   }
 }

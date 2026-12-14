@@ -3,8 +3,9 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, call, ApiError, type ApplianceSetting, type Device, type RecipeContent, type RecipeLine, type Unit } from '@/api/client'
+import { api, call, ApiError, type ApplianceSetting, type Device, type Ingredient, type RecipeContent, type RecipeLine, type Unit } from '@/api/client'
 import IngredientPicker from '@/components/IngredientPicker.vue'
+import QuickIngredient from '@/components/QuickIngredient.vue'
 import { useErrorText } from '@/composables/errors'
 import { editableAmount } from '@/lib/amount'
 import { useCatalogStore } from '@/stores/catalog'
@@ -100,6 +101,9 @@ async function load(): Promise<void> {
     const r = await call(Promise.resolve(res))
     etag.value = res.response.headers.get('ETag') ?? ''
     fromContent(r.content)
+    // From the recipe page: "add to the catalog" opens the form at that line.
+    const line = Number(route.query.line)
+    if (Number.isInteger(line) && lines.value[line] && !lines.value[line]!.ingredientId) creating.value = line
   } catch (e) {
     error.value = errorText(e)
   }
@@ -165,6 +169,15 @@ function move<T>(list: T[], i: number, delta: number): void {
 
 function setDevice(s: Step, kind: string): void {
   s.device = kind ? { kind: kind as Device } : null
+}
+
+/** The line whose ingredient is being added to the catalog right now. */
+const creating = ref<number | null>(null)
+
+async function created(l: Line, ing: Ingredient): Promise<void> {
+  l.ingredientId = ing.id
+  creating.value = null
+  await catalog.load(session.current!.id, true).catch(() => {})
 }
 
 /** Shown below a line: unmapped, or the catalog name when it differs from the text. */
@@ -384,7 +397,24 @@ const stepErrors = (i: number) =>
             :class="{ warn: !l.ingredientId }"
           >
             {{ lineStatus(l) }}
+            <button
+              v-if="!l.ingredientId && creating !== i"
+              type="button"
+              class="linklike"
+              :data-testid="`add-to-catalog-${i}`"
+              @click="creating = i"
+            >{{ t('quickIngredient.open') }}</button>
           </small>
+          <QuickIngredient
+            v-if="creating === i && session.current"
+            class="line-status"
+            :household-id="session.current.id"
+            :name="l.name"
+            :unit="l.unit"
+            @created="(ing) => created(l, ing)"
+            @cancel="creating = null"
+            @keydown.enter.prevent
+          />
           <small
             v-if="lineErrors(i)"
             class="field-error line-status"

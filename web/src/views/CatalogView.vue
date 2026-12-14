@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import {
   api, call, ApiError,
   type Allergen, type Ingredient, type IngredientCategory, type IngredientData, type NutritionData, type Nutrients, type Price, type PriceUnit,
@@ -19,6 +20,7 @@ const session = useSessionStore()
 const catalog = useCatalogStore()
 const household = useHouseholdStore()
 const errorText = useErrorText()
+const route = useRoute()
 
 const CATEGORIES: IngredientCategory[] = ['produce', 'bakery', 'chilled', 'frozen', 'dry', 'canned', 'spices', 'other']
 const ALLERGENS: Allergen[] = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']
@@ -67,6 +69,12 @@ async function load(): Promise<void> {
     ])
     prices.value = new Map(p.items.map((x) => [x.ingredientId, x]))
     nutrition.value = new Map(n.items.map((x) => [x.ingredientId, x]))
+    // From the overview: /ingredients?open=<id> opens that ingredient.
+    const target = typeof route.query.open === 'string' ? catalog.byId.get(route.query.open) : undefined
+    if (target && openId.value !== target.id) {
+      q.value = catalog.name(target, locale.value)
+      await toggle(target)
+    }
   } catch (e) {
     error.value = errorText(e)
   }
