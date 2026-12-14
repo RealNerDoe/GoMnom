@@ -2335,7 +2335,9 @@ type HouseholdProfile struct {
 	DefaultServings int                       `json:"defaultServings"`
 	Devices         []HouseholdProfileDevices `json:"devices"`
 
-	// DietTags Hard dietary rules for the whole household.
+	// DietTags Hard dietary rules for the whole household; every dish must meet
+	// all of them. Vegan, vegetarian and pescatarian are levels of one
+	// diet: only the strictest one given is kept.
 	DietTags []HouseholdProfileDietTags `json:"dietTags"`
 
 	// LeftoverCapDays How long leftovers may be planned; 0 means the default of 2 days. Rice is always capped at 1 day.

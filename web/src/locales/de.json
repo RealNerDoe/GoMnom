@@ -156,7 +156,17 @@
     "currencyOther": "Alle Währungen",
     "priceCurrentDays": "Preise aktuell bis (Tage)",
     "priceOutdatedDays": "Preise veraltet bis (Tage)",
-    "priceDaysHint": "Leer lassen für 90 bzw. 365 Tage. Ältere Preise ersetzt der Referenzpreis."
+    "priceDaysHint": "Leer lassen für 90 bzw. 365 Tage. Ältere Preise ersetzt der Referenzpreis.",
+    "dietLevel": "Ernährungsweise",
+    "dietNone": "Keine Einschränkung",
+    "dietLevelHint": {
+      "none": "Fleisch, Fisch und alles andere.",
+      "pescatarian": "Kein Fleisch; Fisch und Meeresfrüchte sind erlaubt.",
+      "vegetarian": "Kein Fleisch und kein Fisch; Eier und Milchprodukte sind erlaubt.",
+      "vegan": "Keine tierischen Produkte."
+    },
+    "dietRules": "Unverträglichkeiten",
+    "dietRulesHint": "Gilt für jedes Gericht, zusätzlich zur Ernährungsweise."
   },
   "members": {
     "title": "Mitglieder",

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -300,5 +301,50 @@ func TestWithTxRollsBack(t *testing.T) {
 	var n int
 	if err := db.R.QueryRowContext(ctx, `SELECT count(*) FROM t`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("rows = %d, %v", n, err)
+	}
+}
+
+// 0027 keeps only the strictest of vegan, vegetarian and pescatarian.
+func TestDietLevelMigration(t *testing.T) {
+	db := openTest(t)
+	ctx := context.Background()
+	if _, err := db.Migrate(ctx, MigrateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		`["pescatarian","vegan","vegetarian"]`:       `["vegan"]`,
+		`["gluten_free","pescatarian","vegetarian"]`: `["gluten_free","vegetarian"]`,
+		`["lactose_free","pescatarian"]`:             `["lactose_free","pescatarian"]`,
+		`[]`:                                         `[]`,
+	}
+	n := 0
+	for in := range cases {
+		n++
+		if _, err := db.W.ExecContext(ctx, `INSERT INTO households (id, name, timezone, profile, version, created_at, updated_at)
+			VALUES (?, 'H', 'Europe/Berlin', json_object('dietTags', json(?), 'devices', json('[]')), 1, 0, 0)`, fmt.Sprintf("h%d", n), in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ms, err := Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := ms[len(ms)-1]
+	if m.Version != 27 {
+		t.Fatalf("latest migration %d", m.Version)
+	}
+	if _, err := db.W.ExecContext(ctx, m.SQL); err != nil {
+		t.Fatal(err)
+	}
+	n = 0
+	for in, want := range cases {
+		n++
+		var got string
+		if err := db.R.QueryRowContext(ctx, `SELECT json_extract(profile, '$.dietTags') FROM households WHERE id = ?`, fmt.Sprintf("h%d", n)).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
 	}
 }

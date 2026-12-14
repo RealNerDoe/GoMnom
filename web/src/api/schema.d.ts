@@ -3240,7 +3240,11 @@ export interface components {
             updatedAt: string;
         };
         HouseholdProfile: {
-            /** @description Hard dietary rules for the whole household. */
+            /**
+             * @description Hard dietary rules for the whole household; every dish must meet
+             *     all of them. Vegan, vegetarian and pescatarian are levels of one
+             *     diet: only the strictest one given is kept.
+             */
             dietTags: ("vegetarian" | "vegan" | "pescatarian" | "gluten_free" | "lactose_free")[];
             devices: ("stove" | "oven" | "microwave" | "rice_cooker" | "thermomix" | "air_fryer" | "pressure_cooker" | "blender" | "grill")[];
             defaultServings: number;

@@ -155,7 +155,8 @@ In Compose: `docker compose exec gomnom /gomnom <command>`.
 
 ## Weekly cycle and vote
 
-- For every household the server plans the next week in a cycle: proposals are drawn from the archive (hard rules first: household diets, members' allergens, appliances; nothing chosen in the last three weeks; due recurring favorites first and marked), the vote opens and closes at the household's deadlines, then the winners are chosen.
+- The household's diet is one level: none, pescatarian, vegetarian or vegan (every vegan dish is vegetarian, every vegetarian dish pescatarian). Gluten- and lactose-free are added on top; every dish must meet all of them. Profiles that had several levels keep the strictest one (migration 0027), which is the rule the vote applied anyway.
+- For every household the server plans the next week in a cycle: proposals are drawn from the archive (hard rules first: the household's diet and intolerances, members' allergens, appliances; nothing chosen in the last three weeks; due recurring favorites first and marked), the vote opens and closes at the household's deadlines, then the winners are chosen.
 - Votes: love (2), like (1), neutral (0), dislike (−1), veto (excludes; at most 3 per person and cycle). A missing vote counts 0 but is shown apart from neutral. During the vote everyone sees who is done, never how others voted.
 - Ties are broken by the lowest single vote, then fewer dislikes, then more loves; a remaining tie at the boundary is drawn by lot, or decided by a runoff ("choose m of n") from three voters on. Every decision is stored with its stage and lottery result and never drawn again.
 - The vote closes early when everyone is done. If the server was down for the whole voting window, no vote is opened afterwards; the proposals are drawn by lot and the cycle says so.
