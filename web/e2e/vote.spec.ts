@@ -71,6 +71,14 @@ test('vote with server confirmation, vetoes and the done signal', async ({ page 
   await expect(page.locator('.page-head p')).toContainText(/Version 2/)
   await expect(firstDay).toContainText(/Niemand zu Hause|Nobody at home/)
 
+  // On the day a dish is cooked, "cook now" leads to cooking mode; on
+  // other days there is none.
+  const firstDate = (await page.getByTestId('plan-days').locator('[data-testid^="away-"]').first().getAttribute('data-testid'))!.slice('away-'.length)
+  await expect(page.locator('[data-testid^="cook-now-"]')).toHaveCount(0)
+  await page.clock.setFixedTime(new Date(`${firstDate}T18:00:00`))
+  await page.reload()
+  await expect(page.locator('[data-testid^="cook-now-"]')).toHaveCount(1)
+
   // Cooking mode walks through the steps.
   await page.getByTestId('cook-1').click()
   await expect(page.getByTestId('cook-mode')).toBeVisible()

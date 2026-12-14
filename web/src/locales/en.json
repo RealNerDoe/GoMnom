@@ -954,7 +954,8 @@
     "shownVersion": "You are looking at version {n} of {latest}.",
     "batchSpan": "Cook {cook} · leftovers {rest}",
     "pastDays": "Past days ({n})",
-    "noMeal": "No cooking today."
+    "noMeal": "No cooking today.",
+    "cookNow": "Cook now"
   },
   "cookmode": {
     "title": "Cooking mode",

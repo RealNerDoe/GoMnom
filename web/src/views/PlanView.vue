@@ -103,6 +103,9 @@ function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+/** Cookings planned for a date, for "cook now" on today's row. */
+const cookingsOn = (date: string) => plan.value?.cookings.filter((c) => c.date === date) ?? []
+
 /** Blocks whose last day is over fold away above the coming ones. */
 const pastBlocks = computed(() => blocks.value.filter((b) => b.days[b.days.length - 1]!.date < today()))
 const comingBlocks = computed(() => blocks.value.filter((b) => b.days[b.days.length - 1]!.date >= today()))
@@ -364,31 +367,48 @@ function go(delta: number): void {
             <span class="band-meta">{{ b.days.length > 1 ? blockDates(b.days) : (b.days[0]!.eaters ? t('plan.eaters', b.days[0]!.eaters) : t('plan.nobody')) }}</span>
           </div>
           <div class="plan-row-body">
-            <ul class="plain-list plan-row-what">
-              <li
-                v-for="m in b.days[0]!.meals"
-                :key="m.dishId"
-                class="plan-meal"
+            <div class="plan-row-what-col">
+              <ul class="plain-list plan-row-what">
+                <li
+                  v-for="m in b.days[0]!.meals"
+                  :key="m.dishId"
+                  class="plan-meal"
+                >
+                  <RouterLink :to="{ name: 'recipe', params: { id: m.recipeId }, query: { version: m.recipeVersion } }">
+                    {{ m.title }}
+                  </RouterLink>
+                  <span
+                    v-if="b.days.length > 1"
+                    class="badge"
+                  >{{ t('plan.batchSpan', { cook: weekdayOnly(b.days[0]!.date), rest: b.days.slice(1).map((d) => weekdayOnly(d.date)).join(', ') }) }}</span>
+                  <template v-else>
+                    <span class="badge">{{ m.leftover ? t('plan.leftover', { day: weekdayOnly(m.cookedOn) }) : t('plan.cook') }}</span>
+                    <span class="hint">{{ t('plan.portions', m.portions) }}</span>
+                  </template>
+                </li>
+                <li
+                  v-if="!b.days[0]!.meals.length"
+                  class="hint"
+                >
+                  {{ t('plan.noMeal') }}
+                </li>
+              </ul>
+              <!-- Only on the day the dish is cooked, never on leftover days. -->
+              <div
+                v-if="!versionParam && b.days[0]!.date === today() && cookingsOn(today()).length"
+                class="actions plan-cook-now"
               >
-                <RouterLink :to="{ name: 'recipe', params: { id: m.recipeId }, query: { version: m.recipeVersion } }">
-                  {{ m.title }}
+                <RouterLink
+                  v-for="ck in cookingsOn(today())"
+                  :key="ck.slotIndex"
+                  class="button"
+                  :to="{ name: 'cook', params: { week, slot: ck.slotIndex } }"
+                  :data-testid="`cook-now-${ck.slotIndex}`"
+                >
+                  {{ t('plan.cookNow') }}
                 </RouterLink>
-                <span
-                  v-if="b.days.length > 1"
-                  class="badge"
-                >{{ t('plan.batchSpan', { cook: weekdayOnly(b.days[0]!.date), rest: b.days.slice(1).map((d) => weekdayOnly(d.date)).join(', ') }) }}</span>
-                <template v-else>
-                  <span class="badge">{{ m.leftover ? t('plan.leftover', { day: weekdayOnly(m.cookedOn) }) : t('plan.cook') }}</span>
-                  <span class="hint">{{ t('plan.portions', m.portions) }}</span>
-                </template>
-              </li>
-              <li
-                v-if="!b.days[0]!.meals.length"
-                class="hint"
-              >
-                {{ t('plan.noMeal') }}
-              </li>
-            </ul>
+              </div>
+            </div>
             <div class="plan-row-days">
               <div
                 v-for="day in b.days"
@@ -420,7 +440,7 @@ function go(delta: number): void {
                   {{ t('plan.awayList', { names: awayNames[day.date]!.join(', ') }) }}
                 </p>
                 <button
-                  v-if="plan.version === latest"
+                  v-if="plan.version === latest && day.date >= today()"
                   type="button"
                   class="ghost"
                   :disabled="busyDay === day.date"
@@ -453,31 +473,48 @@ function go(delta: number): void {
           <span class="band-meta">{{ b.days.length > 1 ? blockDates(b.days) : (b.days[0]!.eaters ? t('plan.eaters', b.days[0]!.eaters) : t('plan.nobody')) }}</span>
         </div>
         <div class="plan-row-body">
-          <ul class="plain-list plan-row-what">
-            <li
-              v-for="m in b.days[0]!.meals"
-              :key="m.dishId"
-              class="plan-meal"
+          <div class="plan-row-what-col">
+            <ul class="plain-list plan-row-what">
+              <li
+                v-for="m in b.days[0]!.meals"
+                :key="m.dishId"
+                class="plan-meal"
+              >
+                <RouterLink :to="{ name: 'recipe', params: { id: m.recipeId }, query: { version: m.recipeVersion } }">
+                  {{ m.title }}
+                </RouterLink>
+                <span
+                  v-if="b.days.length > 1"
+                  class="badge"
+                >{{ t('plan.batchSpan', { cook: weekdayOnly(b.days[0]!.date), rest: b.days.slice(1).map((d) => weekdayOnly(d.date)).join(', ') }) }}</span>
+                <template v-else>
+                  <span class="badge">{{ m.leftover ? t('plan.leftover', { day: weekdayOnly(m.cookedOn) }) : t('plan.cook') }}</span>
+                  <span class="hint">{{ t('plan.portions', m.portions) }}</span>
+                </template>
+              </li>
+              <li
+                v-if="!b.days[0]!.meals.length"
+                class="hint"
+              >
+                {{ t('plan.noMeal') }}
+              </li>
+            </ul>
+            <!-- Only on the day the dish is cooked, never on leftover days. -->
+            <div
+              v-if="!versionParam && b.days[0]!.date === today() && cookingsOn(today()).length"
+              class="actions plan-cook-now"
             >
-              <RouterLink :to="{ name: 'recipe', params: { id: m.recipeId }, query: { version: m.recipeVersion } }">
-                {{ m.title }}
+              <RouterLink
+                v-for="ck in cookingsOn(today())"
+                :key="ck.slotIndex"
+                class="button"
+                :to="{ name: 'cook', params: { week, slot: ck.slotIndex } }"
+                :data-testid="`cook-now-${ck.slotIndex}`"
+              >
+                {{ t('plan.cookNow') }}
               </RouterLink>
-              <span
-                v-if="b.days.length > 1"
-                class="badge"
-              >{{ t('plan.batchSpan', { cook: weekdayOnly(b.days[0]!.date), rest: b.days.slice(1).map((d) => weekdayOnly(d.date)).join(', ') }) }}</span>
-              <template v-else>
-                <span class="badge">{{ m.leftover ? t('plan.leftover', { day: weekdayOnly(m.cookedOn) }) : t('plan.cook') }}</span>
-                <span class="hint">{{ t('plan.portions', m.portions) }}</span>
-              </template>
-            </li>
-            <li
-              v-if="!b.days[0]!.meals.length"
-              class="hint"
-            >
-              {{ t('plan.noMeal') }}
-            </li>
-          </ul>
+            </div>
+          </div>
           <div class="plan-row-days">
             <div
               v-for="day in b.days"
@@ -509,7 +546,7 @@ function go(delta: number): void {
                 {{ t('plan.awayList', { names: awayNames[day.date]!.join(', ') }) }}
               </p>
               <button
-                v-if="plan.version === latest"
+                v-if="plan.version === latest && day.date >= today()"
                 type="button"
                 class="ghost"
                 :disabled="busyDay === day.date"

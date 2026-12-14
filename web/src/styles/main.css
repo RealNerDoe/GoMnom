@@ -2178,7 +2178,7 @@ a.button.secondary {
 
 .plan-days {
   list-style: none;
-  margin: 1rem 0;
+  margin: 1rem 0 2.5rem;
   padding: 0;
   display: grid;
   gap: 0.75rem;
@@ -2209,6 +2209,10 @@ a.button.secondary {
 
 .plan-row-what {
   margin: 0;
+}
+
+.plan-cook-now {
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 40rem) {
