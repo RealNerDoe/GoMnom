@@ -201,3 +201,54 @@ test('built-in ingredients show their synonyms, long lists folded', async ({ pag
   await long.locator('summary').click()
   await expect(long.getByText('basmatireis')).toBeVisible()
 })
+
+test('a missing ingredient is added at the recipe line, nutrition now or later', async ({ page }) => {
+  const problems = collectErrors(page)
+  await signIn(page)
+  const { body: h } = await apiCall(page, 'POST', '/households', { name: `E2E-Neue-Zutat ${Date.now()}` })
+  const content = {
+    title: 'E2E Pak Choi mit Erdnussöl', language: 'de', servings: 2, activeMinutes: 10, totalMinutes: 20, tags: [], devices: ['stove'],
+    batchSuitable: false, shelfLifeDays: 1, steps: [{ text: 'Braten.' }],
+    ingredients: [
+      { ingredientId: 'onion', name: 'Zwiebel', amount: '1', unit: 'piece' },
+      { name: 'Erdnussöl', amount: '30', unit: 'g' },
+      { name: 'Pak Choi', amount: '600', unit: 'g' },
+    ],
+  }
+  const { body: recipe } = await apiCall(page, 'POST', `/households/${h.id}/recipes`, { content })
+  await page.evaluate((hh) => localStorage.setItem('gomnom.household', hh), h.id)
+
+  // From the recipe page straight to the form at that line.
+  await page.goto(`/recipes/${recipe.id}`)
+  await page.getByRole('link', { name: /Als Zutat anlegen|Add as an ingredient/ }).first().click()
+  const form = page.getByTestId('quick-ingredient')
+  await expect(form).toContainText('Erdnussöl')
+  await expect(form.getByTestId('qi-save')).toBeDisabled() // nutrition or "later" first
+  await form.locator('label.chip').filter({ hasText: /Erdnüsse|Peanuts/ }).click()
+  await form.getByTestId('qi-kcal').fill('884')
+  await form.getByTestId('qi-fat').fill('100')
+  await form.getByTestId('qi-source').fill('Packung')
+  await form.getByTestId('qi-source-ref').fill('Erdnussöl 500 ml')
+  await form.getByTestId('qi-save').click()
+  await expect(form).toHaveCount(0)
+
+  // Pak Choi without nutrition, on purpose.
+  await page.getByTestId('add-to-catalog-2').click()
+  await form.getByTestId('qi-later').check()
+  await form.getByTestId('qi-save').click()
+  await expect(form).toHaveCount(0)
+  await page.getByTestId('save-recipe').click()
+  await expect(page.getByTestId('recipe-detail')).toBeVisible()
+  await expect(page.getByTestId('recipe-detail').getByText(/nicht im Katalog|not in the catalog/)).toHaveCount(0)
+  await expect(page.getByTestId('recipe-detail')).toContainText(/Erdnüsse|Peanuts/)
+
+  // The overview reminds of the missing nutrition and leads to the ingredient.
+  await page.goto('/overview')
+  const reminder = page.getByTestId('home-action')
+  await expect(reminder.getByTestId('home-no-nutrition')).toBeVisible()
+  await expect(reminder.getByRole('link', { name: 'Erdnussöl' })).toHaveCount(0)
+  await reminder.getByRole('link', { name: 'Pak Choi' }).click()
+  await expect(page).toHaveURL(/\/ingredients\?open=/)
+  await expect(page.getByTestId('ingredient-detail')).toBeVisible()
+  expect(problems, problems.join('\n')).toEqual([])
+})

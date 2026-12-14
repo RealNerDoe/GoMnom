@@ -519,10 +519,11 @@ main:focus {
   gap: 1rem;
 }
 
-/* Sections of a card (e.g. "add a dish" in the vote administration) keep
-   clear of the next section and of the button row below them. */
+/* Sections of a card (e.g. "add a dish" in the vote administration) and
+   a text above a button row keep clear of what follows them. */
 .card > .stack + .stack,
-.card > .stack + .actions {
+.card > .stack + .actions,
+.card > p + .actions {
   margin-top: 1rem;
 }
 
@@ -2177,21 +2178,81 @@ a.button.secondary {
 
 .plan-days {
   list-style: none;
-  margin: 1rem 0;
+  margin: 1rem 0 2.5rem;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 0.75rem;
 }
 
-.plan-day {
-  margin: 0;
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
+/* One row per day or batch block: the dish on the left, the days with
+   their eaters and "away" on the right; stacked on narrow screens. */
+.band + .plan-row-body {
+  margin-top: 0.75rem;
 }
 
-.plan-day.away {
+.plan-row-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.75rem 1.5rem;
+}
+
+.plan-row:not(.batch) .plan-row-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.plan-row-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.plan-row-what {
+  margin: 0;
+}
+
+.plan-cook-now {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .plan-row-body,
+  .plan-row:not(.batch) .plan-row-body {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-row-days {
+    grid-auto-flow: row;
+  }
+}
+
+.plan-row.batch .plan-day-part {
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+}
+
+.plan-day-part.away {
+  opacity: 0.6;
+}
+
+.plan-past {
+  margin: 1rem 0 0;
+}
+
+
+.plan-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.25rem;
+}
+
+.plan-row {
+  margin: 0;
+}
+
+.plan-row.away {
   border-style: dashed;
 }
 
@@ -2420,8 +2481,14 @@ ul.alert.plain-list {
   padding: 0.75rem 1rem;
 }
 
-.plan-day > button.ghost {
-  justify-self: start;
+.plan-day-part > button.ghost {
+  padding-left: 0;
+  padding-right: 0;
+  text-align: left;
+}
+
+.plan-row:not(.batch) .plan-day-part {
+  align-self: center;
 }
 
 .proposal .explanation {
@@ -2571,4 +2638,43 @@ ul.alert.plain-list {
   margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* Adding a missing ingredient right at the recipe line. */
+.quick-ingredient {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.quick-ingredient .quick-title {
+  margin: 0;
+  font-weight: 650;
+}
+
+.quick-important .hint {
+  margin: 0 0 0.5rem;
+  color: var(--warn-text);
+}
+
+.add-to-catalog {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.action-sub {
+  margin: 1rem 0 0.5rem;
+}
+
+/* Brief confirmation next to the vote that was just saved. */
+.saved-flash {
+  align-self: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--success-text);
 }

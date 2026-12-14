@@ -94,7 +94,9 @@
     "action": {
       "title": "Handlung erforderlich",
       "hint": "Diese Rezepte können nicht an der Abstimmung teilnehmen, weil Angaben fehlen. Ordnet die markierten Zutaten im Rezept einer Katalogzutat zu.",
-      "unmapped": "{n} Zutat zuordnen | {n} Zutaten zuordnen"
+      "unmapped": "{n} Zutat zuordnen | {n} Zutaten zuordnen",
+      "noNutrition": "Diese eigenen Zutaten haben noch keine Nährwerte und fehlen deshalb in jeder Nährwertberechnung:",
+      "addNutrition": "Nährwerte eintragen"
     }
   },
   "household": {
@@ -949,7 +951,11 @@
     "single": "Einzelgericht",
     "batch": "Vorkochen ({n} Tage)",
     "versions": "Versionen",
-    "shownVersion": "Du siehst Version {n} von {latest}."
+    "shownVersion": "Du siehst Version {n} von {latest}.",
+    "batchSpan": "Kochen {cook} · Reste {rest}",
+    "pastDays": "Vergangene Tage ({n})",
+    "noMeal": "Heute wird nicht gekocht.",
+    "cookNow": "Jetzt kochen"
   },
   "cookmode": {
     "title": "Kochmodus",
@@ -1500,5 +1506,15 @@
     "toggle": "Preise beim Abhaken erfassen",
     "source": "Einkaufsliste",
     "stores": "Märkte"
+  },
+  "quickIngredient": {
+    "open": "Als Zutat anlegen",
+    "title": "„{name}“ als eigene Zutat anlegen",
+    "allergensHint": "Bitte selbst prüfen und ankreuzen, z. B. Erdnüsse bei Erdnussöl. GoMnom rät hier nicht.",
+    "nutrition": "Nährwerte pro 100 g",
+    "nutritionHint": "Steht meist auf der Packung. Ohne Nährwerte fehlt die Zutat in der Nährwertberechnung.",
+    "later": "Nährwerte später nachtragen (die Übersicht erinnert daran)",
+    "save": "Zutat anlegen und zuordnen",
+    "nutritionFailed": "Die Zutat ist angelegt und zugeordnet, die Nährwerte aber nicht: {error}"
   }
 }

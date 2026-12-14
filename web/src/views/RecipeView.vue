@@ -474,6 +474,11 @@ function amountText(amount: string | undefined, unit: string): string {
                   v-else-if="issues.get(`/ingredients/${index}`) === 'unit_not_convertible'"
                   class="badge warn"
                 >{{ t('recipes.notConvertible') }}</span>
+                <RouterLink
+                  v-if="issues.get(`/ingredients/${index}`) === 'unmapped' && !versionParam"
+                  class="add-to-catalog"
+                  :to="{ name: 'recipe-edit', params: { id: recipe.id }, query: { line: String(index) } }"
+                >{{ t('quickIngredient.open') }}</RouterLink>
                 <span
                   v-else-if="issues.get(`/ingredients/${index}`) === 'retired'"
                   class="badge warn"

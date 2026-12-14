@@ -39,11 +39,26 @@ async function loadShopping(id: string): Promise<void> {
 
 /** Recipes that cannot take part in votes until someone adds what is missing. */
 const incomplete = ref<BlockedRecipe[]>([])
+/** Own ingredients without nutrition values: missing from every estimate. */
+const noNutrition = ref<{ id: string; name: string }[]>([])
 
 async function loadIncomplete(id: string): Promise<void> {
   const b = await loadVoteBlockers(id)
   if (session.current?.id !== id) return
   incomplete.value = [...b.byRecipe.values()].filter((r) => r.kind === 'incomplete').sort((x, y) => x.title.localeCompare(y.title))
+}
+
+async function loadNoNutrition(id: string): Promise<void> {
+  const [ings, nut] = await Promise.all([
+    call(api.GET('/households/{householdId}/ingredients', { params: { path: { householdId: id } } })),
+    call(api.GET('/households/{householdId}/nutrition', { params: { path: { householdId: id } } })),
+  ])
+  if (session.current?.id !== id) return
+  const known = new Set(nut.items.map((n) => n.ingredientId))
+  noNutrition.value = ings.items
+    .filter((i) => !i.builtin && i.purchased && !i.retired && !known.has(i.id))
+    .map((i) => ({ id: i.id, name: i.name.de ?? i.name.en ?? i.id }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 watch(
@@ -54,7 +69,9 @@ watch(
     void household.loadMembers(id).catch(() => undefined)
     void loadShopping(id).catch(() => undefined)
     incomplete.value = []
+    noNutrition.value = []
     void loadIncomplete(id).catch(() => undefined)
+    void loadNoNutrition(id).catch(() => undefined)
   },
   { immediate: true },
 )
@@ -69,15 +86,20 @@ watch(
   <div class="layout-split">
     <div>
       <section
-        v-if="incomplete.length"
+        v-if="incomplete.length || noNutrition.length"
         class="card action-needed"
         data-testid="home-action"
       >
         <div class="card-head">
           <h2>{{ t('home.action.title') }}</h2>
-          <p>{{ t('home.action.hint') }}</p>
+          <p v-if="incomplete.length">
+            {{ t('home.action.hint') }}
+          </p>
         </div>
-        <ul class="action-list">
+        <ul
+          v-if="incomplete.length"
+          class="action-list"
+        >
           <li
             v-for="r in incomplete"
             :key="r.recipeId"
@@ -88,6 +110,25 @@ watch(
             <span class="badge warn">{{ t('home.action.unmapped', { n: r.unmappedCount }, r.unmappedCount) }}</span>
           </li>
         </ul>
+        <template v-if="noNutrition.length">
+          <p
+            class="hint action-sub"
+            data-testid="home-no-nutrition"
+          >
+            {{ t('home.action.noNutrition') }}
+          </p>
+          <ul class="action-list">
+            <li
+              v-for="ing in noNutrition"
+              :key="ing.id"
+            >
+              <RouterLink :to="{ path: '/ingredients', query: { open: ing.id } }">
+                {{ ing.name }}
+              </RouterLink>
+              <span class="badge warn">{{ t('home.action.addNutrition') }}</span>
+            </li>
+          </ul>
+        </template>
       </section>
       <section
         v-if="shopping"
