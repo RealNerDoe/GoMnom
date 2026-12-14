@@ -965,12 +965,12 @@
       "skip": "Absagen",
       "skipAll": "Ganz absagen",
       "keep": "Doch nicht",
-      "cancelled": "abgesagt",
       "movedTo": "wird am {day} gekocht",
       "undo": "Absage zurücknehmen",
       "done": "Kochtermin abgesagt. Die Einkaufsliste ist angepasst.",
       "moved": "Kochtermin verschoben. Die Einkaufsliste ist angepasst.",
-      "restored": "Kochtermin wieder geplant."
+      "restored": "Kochtermin wieder geplant.",
+      "canceled": "abgesagt"
     }
   },
   "cookmode": {

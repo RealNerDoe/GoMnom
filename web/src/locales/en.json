@@ -965,12 +965,12 @@
       "skip": "Call off",
       "skipAll": "Call it off entirely",
       "keep": "Keep it",
-      "cancelled": "called off",
       "movedTo": "cooked on {day}",
       "undo": "Undo",
       "done": "Cooking called off. The shopping list is updated.",
       "moved": "Cooking moved. The shopping list is updated.",
-      "restored": "Cooking is back on."
+      "restored": "Cooking is back on.",
+      "canceled": "called off"
     }
   },
   "cookmode": {
