@@ -5184,7 +5184,7 @@ type ServerInterface interface {
 	// ChangeMealPlan Move dishes to other slots of their class (owners and admins).
 	// (PUT /households/{householdId}/plans/{week})
 	ChangeMealPlan(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, params ChangeMealPlanParams)
-	// RestoreCooking Undo calling off a cooking while its day is not over (owners and admins).
+	// RestoreCooking Undo calling off a cooking unless the dish was cooked (owners and admins).
 	// (DELETE /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
 	RestoreCooking(w http.ResponseWriter, r *http.Request, householdId HouseholdId, week Week, slot string, params RestoreCookingParams)
 	// CancelCooking Call off a cooking (owners and admins).
@@ -20162,7 +20162,7 @@ type StrictServerInterface interface {
 	// ChangeMealPlan Move dishes to other slots of their class (owners and admins).
 	// (PUT /households/{householdId}/plans/{week})
 	ChangeMealPlan(ctx context.Context, request ChangeMealPlanRequestObject) (ChangeMealPlanResponseObject, error)
-	// RestoreCooking Undo calling off a cooking while its day is not over (owners and admins).
+	// RestoreCooking Undo calling off a cooking unless the dish was cooked (owners and admins).
 	// (DELETE /households/{householdId}/plans/{week}/cookings/{slot}/cancellation)
 	RestoreCooking(ctx context.Context, request RestoreCookingRequestObject) (RestoreCookingResponseObject, error)
 	// CancelCooking Call off a cooking (owners and admins).
