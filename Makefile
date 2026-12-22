@@ -6,7 +6,7 @@
 GO_IMAGE   ?= golang:1.27
 NODE_IMAGE ?= node:26-alpine
 LINT_IMAGE ?= golangci/golangci-lint:v2.15.0
-PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.0-noble
+PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble
 IMAGE      ?= gomnom:dev
 # Explicit packages: web/node_modules can contain stray Go files.
 PKGS       := ./api/... ./cmd/... ./internal/... ./seed/...
