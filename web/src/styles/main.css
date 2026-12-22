@@ -2178,6 +2178,11 @@ a.button.secondary {
   padding: 0;
 }
 
+/* A list shown as a hint keeps the hint spacing that .plain-list resets. */
+:where(.card, form, section, main, .manage-content, fieldset) > * + .alert.plain-list {
+  margin-top: 1rem;
+}
+
 .alert.plain-list li + li {
   margin-top: 0.25rem;
 }

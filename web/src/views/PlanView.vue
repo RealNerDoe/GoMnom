@@ -110,10 +110,13 @@ function today(): string {
 const cancelling = ref<number | null>(null)
 const cancelBusy = ref(false)
 
-/** The cooking that starts a block, if it is still to come and can change. */
+/**
+ * The cooking that starts a block, if it can change: not cooked yet. Days
+ * that are over count too, e.g. nobody cooked because someone was ill.
+ */
 function cookingOf(b: { days: PlanDay[] }) {
   const first = b.days[0]!
-  if (!isManager.value || versionParam.value || plan.value?.version !== latest.value || first.date < today()) return undefined
+  if (!isManager.value || versionParam.value || plan.value?.version !== latest.value) return undefined
   if (!first.meals.length || first.meals.some((m) => m.leftover)) return undefined
   const ck = plan.value?.cookings.find((c) => c.date === first.date)
   return ck?.cooked ? undefined : ck
@@ -480,7 +483,7 @@ function go(delta: number): void {
                 </li>
               </ul>
               <div
-                v-if="b.days[0]!.canceled?.cookingDay && isManager && !versionParam && plan.version === latest && b.days[0]!.date >= today()"
+                v-if="b.days[0]!.canceled?.cookingDay && isManager && !versionParam && plan.version === latest"
                 class="actions plan-cook-now"
               >
                 <button
@@ -525,7 +528,7 @@ function go(delta: number): void {
                   :aria-label="t('plan.cancel.open')"
                 >
                   <p>
-                    {{ b.days.length > 1
+                    {{ b.days.length > 1 && b.days[1]!.date >= today()
                       ? t('plan.cancel.askBatch', { day: weekdayOnly(b.days[0]!.date), title: cookingOf(b)!.title })
                       : t('plan.cancel.ask', { day: weekdayOnly(b.days[0]!.date), title: cookingOf(b)!.title }) }}
                   </p>
@@ -534,7 +537,7 @@ function go(delta: number): void {
                   </p>
                   <div class="actions">
                     <button
-                      v-if="b.days.length > 1"
+                      v-if="b.days.length > 1 && b.days[1]!.date >= today()"
                       type="button"
                       :disabled="cancelBusy"
                       :data-testid="`cancel-next-${cookingOf(b)!.slotIndex}`"

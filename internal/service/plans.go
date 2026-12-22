@@ -470,7 +470,8 @@ func (s *Service) today(loc *time.Location) time.Time {
 // CancelCooking calls off a cooking of a published plan (owners and
 // admins): skip drops it, next_day cooks a batch dish one day later for
 // the days that are left. The shopping list follows; every member is
-// told. Days that are over cannot change.
+// told. A day that is over can still be called off (nobody cooked, e.g.
+// someone was ill), but a batch moves only to a day that is not over.
 func (s *Service) CancelCooking(ctx context.Context, userID, householdID, week string, slot int, mode string, pre Precondition) (PlanView, error) {
 	now := s.now()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
@@ -492,14 +493,14 @@ func (s *Service) CancelCooking(ctx context.Context, userID, householdID, week s
 		if err != nil {
 			return err
 		}
-		if day.Before(s.today(loc)) {
-			return invalid("slot", "the day is over")
-		}
 		switch mode {
 		case CancelSkip:
 		case CancelNextDay:
 			if ck.Slot.MealsCovered < 2 {
 				return invalid("mode", "only a batch cooking for several days can move to the next day")
+			}
+			if day.AddDate(0, 0, 1).Before(s.today(loc)) {
+				return invalid("mode", "the next day is over")
 			}
 		default:
 			return invalid("mode", "must be skip or next_day")
@@ -551,11 +552,12 @@ func (s *Service) CancelCooking(ctx context.Context, userID, householdID, week s
 	return s.MealPlan(ctx, UserActor(userID), householdID, week, 0)
 }
 
-// RestoreCooking undoes CancelCooking while the planned day is not over.
+// RestoreCooking undoes CancelCooking, also for a day that is over,
+// unless the dish moved to the next day was cooked there already.
 func (s *Service) RestoreCooking(ctx context.Context, userID, householdID, week string, slot int, pre Precondition) (PlanView, error) {
 	now := s.now()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		c, sp, loc, err := s.loadPlanForChange(ctx, tx, userID, householdID, week, pre)
+		c, sp, _, err := s.loadPlanForChange(ctx, tx, userID, householdID, week, pre)
 		if err != nil {
 			return err
 		}
@@ -563,12 +565,12 @@ func (s *Service) RestoreCooking(ctx context.Context, userID, householdID, week 
 		if !ok {
 			return invalid("slot", "this cooking is not called off")
 		}
-		day, err := cookingDate(sp, cc.Day, loc)
+		cooked, err := storage.CookedSlots(ctx, tx, householdID, week)
 		if err != nil {
 			return err
 		}
-		if day.Before(s.today(loc)) {
-			return invalid("slot", "the day is over")
+		if _, ok := cooked[slot]; ok {
+			return invalid("slot", "this dish was already cooked")
 		}
 		canceled := map[int]Cancellation{}
 		for k, v := range sp.Canceled {

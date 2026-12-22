@@ -2173,12 +2173,14 @@ export interface paths {
          * @description `skip` drops the cooking and its leftover days; `next_day` cooks a
          *     batch dish one day later for the days that are left. A new plan
          *     version follows, the shopping list is recomputed and every member
-         *     is notified. Days that are over and dishes marked as cooked cannot
-         *     change. Requires `If-Match` with the plan's ETag.
+         *     is notified. A day that is over can still be called off (nobody
+         *     cooked), but `next_day` needs a next day that is not over. Dishes
+         *     marked as cooked cannot change. Requires `If-Match` with the plan's
+         *     ETag.
          */
         put: operations["cancelCooking"];
         post?: never;
-        /** Undo calling off a cooking while its day is not over (owners and admins). */
+        /** Undo calling off a cooking unless the dish was cooked (owners and admins). */
         delete: operations["restoreCooking"];
         options?: never;
         head?: never;

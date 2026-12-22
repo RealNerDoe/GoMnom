@@ -244,13 +244,43 @@ func TestCancelCooking(t *testing.T) {
 		t.Fatalf("after restore: %v %+v", currentAssignment(got.Content), got.Content.Canceled)
 	}
 
-	// Days that are over do not change.
+	// Days that are over can still be called off and back on, but a
+	// batch does not move to a day that is over.
 	e.clock.Set(at(2026, 12, 16, 9, 0)) // Wednesday
-	if _, err := e.svc.RestoreCooking(e.ctx, e.members[0], e.hh, week, 0, Precondition{Any: true}); !errors.As(err, &verr) {
+	if _, err := e.svc.RestoreCooking(e.ctx, e.members[0], e.hh, week, 0, Precondition{Any: true}); err != nil {
 		t.Fatalf("restore a past day: %v", err)
+	}
+	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 0, CancelNextDay, Precondition{Any: true}); !errors.As(err, &verr) || verr.Fields[0].Field != "mode" {
+		t.Fatalf("moved to a day that is over: %v", err)
+	}
+	got, err = e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 0, CancelSkip, Precondition{Any: true})
+	if err != nil {
+		t.Fatalf("call off a past day: %v", err)
+	}
+	if got.Content.Canceled[0].DishID != mon || shoppingFrom(e.shopping(), mon) {
+		t.Fatalf("past day called off: %+v", got.Content.Canceled)
 	}
 	if _, err := e.svc.CancelCooking(e.ctx, e.members[0], e.hh, week, 1, CancelSkip, Precondition{Any: true}); err != nil {
 		t.Fatalf("cancel today: %v", err)
+	}
+}
+
+// Yesterday's batch is cooked today instead; once cooked, the call-off
+// cannot be undone any more.
+func TestCancelYesterdayToToday(t *testing.T) {
+	e := newCycleEnv(t, 2, true)
+	e.publish()
+	owner := e.members[0]
+	e.clock.Set(at(2026, 12, 15, 9, 0)) // Tuesday; the Monday batch was not cooked
+	if _, err := e.svc.CancelCooking(e.ctx, owner, e.hh, week, 0, CancelNextDay, Precondition{Any: true}); err != nil {
+		t.Fatalf("move yesterday's batch to today: %v", err)
+	}
+	if err := e.svc.MarkCooked(e.ctx, owner, e.hh, week, 0); err != nil {
+		t.Fatal(err)
+	}
+	var verr *ValidationError
+	if _, err := e.svc.RestoreCooking(e.ctx, owner, e.hh, week, 0, Precondition{Any: true}); !errors.As(err, &verr) {
+		t.Fatalf("restore a cooked dish: %v", err)
 	}
 }
 

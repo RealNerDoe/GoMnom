@@ -960,7 +960,7 @@
       "open": "Kochtermin absagen",
       "ask": "Kochtermin am {day} absagen? {title} entfällt.",
       "askBatch": "{day} wird nicht gekocht. Was passiert mit {title}?",
-      "hint": "Die Einkaufsliste wird angepasst, alle im Haushalt bekommen eine Nachricht. Rückgängig geht, solange der Tag nicht vorbei ist.",
+      "hint": "Die Einkaufsliste wird angepasst, alle im Haushalt bekommen eine Nachricht. Rückgängig geht, solange das Gericht nicht gekocht ist.",
       "nextDay": "Am {day} kochen ({n} Portion) | Am {day} kochen ({n} Portionen)",
       "skip": "Absagen",
       "skipAll": "Ganz absagen",
@@ -972,7 +972,7 @@
       "restored": "Kochtermin wieder geplant.",
       "canceled": "abgesagt",
       "cannotMove": "Am nächsten Tag geht es nicht, zum Beispiel weil dort ein nötiges Gerät fehlt. Du kannst den Termin ganz absagen.",
-      "cannotChange": "Dieser Kochtermin lässt sich nicht mehr ändern: Der Tag ist vorbei oder das Gericht wurde schon gekocht.",
+      "cannotChange": "Dieser Kochtermin lässt sich nicht mehr ändern, weil das Gericht schon gekocht wurde.",
       "stale": "Der Plan wurde inzwischen geändert. Bitte die Seite neu laden und noch einmal versuchen."
     }
   },
