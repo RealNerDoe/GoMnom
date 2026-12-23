@@ -498,6 +498,9 @@ func (s *Service) acceptGenerate(ctx context.Context, tx *sql.Tx, j storage.AIJo
 		case proposed[r.RecipeID] || seen[r.RecipeID]:
 			e.Fields = append(e.Fields, FieldError{field + "/recipeId", "already proposed"})
 			continue
+		case !a.InVotes:
+			e.Fields = append(e.Fields, FieldError{field + "/recipeId", "the household keeps this recipe out of votes; pick one of reuseCandidates"})
+			continue
 		case json.Unmarshal(a.Content, &content) != nil:
 			e.Fields = append(e.Fields, FieldError{field + "/recipeId", "unreadable recipe"})
 			continue

@@ -389,13 +389,14 @@ type ArchiveRecipe struct {
 	ID         string
 	Version    int
 	Content    json.RawMessage
-	EveryWeeks int // 0 without a recurrence rule
+	EveryWeeks int  // 0 without a recurrence rule
+	InVotes    bool // false: kept out of the votes on purpose
 }
 
 // ArchiveRecipes returns the current version of every recipe in the
 // household's archive.
 func ArchiveRecipes(ctx context.Context, q Querier, householdID string) ([]ArchiveRecipe, error) {
-	rows, err := q.QueryContext(ctx, `SELECT r.id, r.current_version, v.content, COALESCE(rr.every_weeks, 0)
+	rows, err := q.QueryContext(ctx, `SELECT r.id, r.current_version, v.content, COALESCE(rr.every_weeks, 0), r.in_votes
 		FROM recipes r JOIN recipe_versions v ON v.recipe_id = r.id AND v.number = r.current_version
 		LEFT JOIN recipe_recurrences rr ON rr.recipe_id = r.id
 		WHERE r.household_id = ? AND r.deleted_at IS NULL ORDER BY r.id`, householdID)
@@ -407,10 +408,11 @@ func ArchiveRecipes(ctx context.Context, q Querier, householdID string) ([]Archi
 	for rows.Next() {
 		var a ArchiveRecipe
 		var content string
-		if err := rows.Scan(&a.ID, &a.Version, &content, &a.EveryWeeks); err != nil {
+		var inVotes int
+		if err := rows.Scan(&a.ID, &a.Version, &content, &a.EveryWeeks, &inVotes); err != nil {
 			return nil, err
 		}
-		a.Content = json.RawMessage(content)
+		a.Content, a.InVotes = json.RawMessage(content), inVotes == 1
 		out = append(out, a)
 	}
 	return out, rows.Err()

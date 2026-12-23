@@ -79,6 +79,45 @@ test('create a recipe with an unmapped line and save a second version', async ({
   expect(problems, problems.join('\n')).toEqual([])
 })
 
+test('a recipe only to look up stays out of votes', async ({ page }) => {
+  const problems = collectErrors(page)
+  await signIn(page)
+  const title = `E2E-Kuchen ${Date.now()}`
+  await page.goto('/recipes/new')
+  await page.locator('#r-title').fill(title)
+  const lines = page.getByTestId('ingredient-lines').locator('li')
+  await lines.nth(0).locator('.amount-input').fill('2')
+  await lines.nth(0).locator('select').selectOption('piece')
+  await lines.nth(0).getByRole('combobox', { name: /Zutat|Ingredient/ }).fill('Ei')
+  await page.locator('#step-0').fill('Backen.')
+  await page.getByText(/^(In Abstimmungen vorschlagen|Propose in votes)$/).click()
+  await expect(page.getByTestId('in-votes')).not.toBeChecked()
+  await page.getByTestId('save-recipe').click()
+
+  const detail = page.getByTestId('recipe-detail')
+  await expect(detail.getByRole('heading', { level: 1 })).toHaveText(title)
+  await expect(page.getByTestId('not-in-votes')).toBeVisible()
+  await expect(page.getByTestId('recurrence').locator('option[value="2"]')).toBeDisabled()
+
+  // The list marks it and filters by it.
+  await page.goto('/recipes')
+  await page.getByTestId('votes-filter').selectOption('out')
+  await page.getByTestId('recipe-search').fill(title)
+  const list = page.getByTestId('recipe-list').locator('li')
+  await expect(list).toHaveCount(1)
+  await expect(list.first().getByTestId('not-in-votes')).toBeVisible()
+  await page.getByTestId('votes-filter').selectOption('in')
+  await expect(page.getByText(/Keine Rezepte gefunden|No recipes found/)).toBeVisible()
+
+  // Let in again from the recipe page.
+  await page.getByTestId('votes-filter').selectOption('')
+  await list.first().getByRole('link').click()
+  await page.getByTestId('let-into-votes').click()
+  await expect(page.getByTestId('not-in-votes')).toHaveCount(0)
+  await expect(page.getByTestId('recurrence').locator('option[value="2"]')).toBeEnabled()
+  expect(problems, problems.join('\n')).toEqual([])
+})
+
 test('own ingredient with a price', async ({ page }) => {
   const problems = collectErrors(page)
   await signIn(page)

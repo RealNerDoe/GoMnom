@@ -165,6 +165,19 @@ async function setRecurrence(ev: Event): Promise<void> {
   }
 }
 
+async function letIntoVotes(): Promise<void> {
+  const r = recipe.value
+  if (!r) return
+  try {
+    await call(api.DELETE('/households/{householdId}/recipes/{recipeId}/vote-exclusion', {
+      params: { path: { householdId: session.current!.id, recipeId: r.id } },
+    }))
+    r.inVotes = true
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
 async function loadVersions(): Promise<void> {
   showVersions.value = !showVersions.value
   if (!showVersions.value) return
@@ -302,6 +315,14 @@ function amountText(amount: string | undefined, unit: string): string {
           data-testid="shared-by"
         >
           {{ t('share.sharedBy', { name: recipe.sharedBy }) }}
+        </p>
+        <p
+          v-if="!recipe.inVotes"
+          class="hint"
+          data-testid="not-in-votes"
+        >
+          <span class="badge accent">{{ t('recipes.notInVotes') }}</span>
+          {{ t('recipes.notInVotesHint') }}
         </p>
       </div>
       <div
@@ -654,6 +675,7 @@ function amountText(amount: string | undefined, unit: string): string {
             v-for="n in [1, 2, 3, 4, 6, 8, 12]"
             :key="n"
             :value="n"
+            :disabled="!recipe.inVotes && n !== recipe.everyWeeks"
           >
             {{ t('recipes.recurrenceEvery', { n }, n) }}
           </option>
@@ -662,6 +684,24 @@ function amountText(amount: string | undefined, unit: string): string {
       <p class="hint">
         {{ t('recipes.recurrenceHint') }}
       </p>
+      <template v-if="!recipe.inVotes">
+        <p
+          class="hint"
+          data-testid="recurrence-resting"
+        >
+          {{ t(recipe.everyWeeks ? 'recipes.recurrenceResting' : 'recipes.recurrenceNeedsVotes') }}
+        </p>
+        <div class="actions">
+          <button
+            type="button"
+            class="secondary"
+            data-testid="let-into-votes"
+            @click="letIntoVotes"
+          >
+            {{ t('recipes.letIntoVotes') }}
+          </button>
+        </div>
+      </template>
     </section>
 
     <section class="card">

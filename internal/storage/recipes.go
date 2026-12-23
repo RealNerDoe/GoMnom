@@ -42,6 +42,8 @@ type Recipe struct {
 	Tags       []string
 	Favorite   bool
 	EveryWeeks *int
+	// InVotes is false for a recipe kept out of the weekly votes on purpose.
+	InVotes bool
 }
 
 // RecipeVersion is one immutable version.
@@ -148,19 +150,19 @@ const recipeCols = `r.id, r.household_id, r.current_version, r.title, r.origin, 
 	r.servings, r.batch_suitable, r.unmapped, COALESCE(r.created_by, ''), r.created_at, r.updated_at,
 	(SELECT json_group_array(tag) FROM (SELECT tag FROM recipe_tags t WHERE t.recipe_id = r.id ORDER BY tag)),
 	EXISTS (SELECT 1 FROM recipe_favorites f WHERE f.recipe_id = r.id AND f.user_id = ?),
-	(SELECT every_weeks FROM recipe_recurrences rr WHERE rr.recipe_id = r.id), COALESCE(r.shared_by, '')`
+	(SELECT every_weeks FROM recipe_recurrences rr WHERE rr.recipe_id = r.id), COALESCE(r.shared_by, ''), r.in_votes`
 
 func scanRecipe(row interface{ Scan(...any) error }) (Recipe, error) {
 	var r Recipe
-	var batch, fav int
+	var batch, fav, inVotes int
 	var c, u int64
 	var tags string
 	var every sql.NullInt64
 	if err := row.Scan(&r.ID, &r.HouseholdID, &r.CurrentVersion, &r.Title, &r.Origin, &r.SourceURL, &r.TotalMinutes, &r.ActiveMinutes,
-		&r.Servings, &batch, &r.Unmapped, &r.CreatedBy, &c, &u, &tags, &fav, &every, &r.SharedBy); err != nil {
+		&r.Servings, &batch, &r.Unmapped, &r.CreatedBy, &c, &u, &tags, &fav, &every, &r.SharedBy, &inVotes); err != nil {
 		return r, notFound(err)
 	}
-	r.BatchSuitable, r.Favorite, r.CreatedAt, r.UpdatedAt = batch == 1, fav == 1, fromMS(c), fromMS(u)
+	r.BatchSuitable, r.Favorite, r.CreatedAt, r.UpdatedAt, r.InVotes = batch == 1, fav == 1, fromMS(c), fromMS(u), inVotes == 1
 	if every.Valid {
 		v := int(every.Int64)
 		r.EveryWeeks = &v
@@ -228,6 +230,7 @@ type RecipeFilter struct {
 	BatchOnly       bool
 	MaxTotalMinutes int
 	ExcludeIDs      []string // e.g. recipes the household's rules exclude from votes
+	InVotes         *bool    // only recipes in (true) or kept out of (false) the votes
 	Limit           int
 	After           string
 }
@@ -274,6 +277,10 @@ func ListRecipes(ctx context.Context, q Querier, f RecipeFilter) ([]Recipe, erro
 	if f.MaxTotalMinutes > 0 {
 		where = append(where, "r.total_minutes <= ?")
 		args = append(args, f.MaxTotalMinutes)
+	}
+	if f.InVotes != nil {
+		where = append(where, "r.in_votes = ?")
+		args = append(args, boolInt(*f.InVotes))
 	}
 	if len(f.ExcludeIDs) > 0 {
 		where = append(where, "r.id NOT IN (SELECT value FROM json_each(?))")
@@ -374,4 +381,11 @@ func IngredientInUse(ctx context.Context, q Querier, householdID, ingredientID s
 	err := q.QueryRowContext(ctx, `SELECT count(*) FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
 		WHERE r.household_id = ? AND r.deleted_at IS NULL AND i.ingredient_id = ?`, householdID, ingredientID).Scan(&n)
 	return n > 0, err
+}
+
+// SetInVotes keeps a recipe out of the weekly votes (false) or lets it
+// in again (true).
+func SetInVotes(ctx context.Context, q Querier, recipeID string, on bool) error {
+	_, err := q.ExecContext(ctx, `UPDATE recipes SET in_votes = ? WHERE id = ?`, boolInt(on), recipeID)
+	return err
 }

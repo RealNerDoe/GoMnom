@@ -316,7 +316,8 @@ type RecipeQuery struct {
 	FavoritesOnly   bool
 	BatchOnly       bool
 	MaxTotalMinutes int
-	HideExcluded    bool // leave out recipes the household's rules exclude from votes
+	HideExcluded    bool  // leave out recipes the household's rules exclude from votes
+	InVotes         *bool // only recipes in (true) or kept out of (false) the votes
 	Limit           int
 	After           string
 }
@@ -344,7 +345,7 @@ func (s *Service) Recipes(ctx context.Context, a Actor, householdID string, q Re
 		}
 	}
 	f := storage.RecipeFilter{HouseholdID: householdID, Viewer: a.UserID, Query: storage.FTSQuery(q.Text), Tags: tags, Device: q.Device,
-		FavoritesOnly: q.FavoritesOnly, BatchOnly: q.BatchOnly, MaxTotalMinutes: q.MaxTotalMinutes, Limit: q.Limit + 1, After: q.After}
+		FavoritesOnly: q.FavoritesOnly, BatchOnly: q.BatchOnly, MaxTotalMinutes: q.MaxTotalMinutes, InVotes: q.InVotes, Limit: q.Limit + 1, After: q.After}
 	if strings.TrimSpace(q.Text) != "" && f.Query == "" {
 		return []storage.Recipe{}, "", nil // only punctuation: nothing can match
 	}
@@ -421,13 +422,42 @@ func (s *Service) SetRecurrence(ctx context.Context, userID, householdID, id str
 		if everyWeeks < 0 || everyWeeks > 52 {
 			return invalid("/everyWeeks", "must be between 1 and 52")
 		}
-		if _, err := storage.GetRecipe(ctx, tx, householdID, id, ""); err != nil {
+		r, err := storage.GetRecipe(ctx, tx, householdID, id, "")
+		if err != nil {
 			return err
+		}
+		if everyWeeks > 0 && !r.InVotes {
+			return invalid("/everyWeeks", "the recipe is kept out of votes; let it in first")
 		}
 		if err := storage.SetRecurrence(ctx, tx, id, everyWeeks, userID, now); err != nil {
 			return err
 		}
 		return storage.InsertAudit(ctx, tx, storage.AuditEvent{HouseholdID: householdID, ActorUserID: userID, Action: "recipe.recurrence",
 			TargetType: "recipe", TargetID: id, Details: map[string]any{"everyWeeks": everyWeeks}, CreatedAt: now})
+	})
+}
+
+// SetInVotes keeps a recipe out of the weekly votes (on false), e.g. a
+// recipe only to look up, or lets it in again. Proposals, AI suggestions
+// and recurrence rules leave it out; an existing rule rests meanwhile.
+// Owners and admins may still add it to a vote by hand.
+func (s *Service) SetInVotes(ctx context.Context, userID, householdID, id string, on bool) error {
+	now := s.now()
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if _, err := s.membership(ctx, tx, householdID, userID, household.PermRead); err != nil {
+			return err
+		}
+		r, err := storage.GetRecipe(ctx, tx, householdID, id, "")
+		if err != nil {
+			return err
+		}
+		if r.InVotes == on {
+			return nil
+		}
+		if err := storage.SetInVotes(ctx, tx, id, on); err != nil {
+			return err
+		}
+		return storage.InsertAudit(ctx, tx, storage.AuditEvent{HouseholdID: householdID, ActorUserID: userID, Action: "recipe.in_votes",
+			TargetType: "recipe", TargetID: id, Details: map[string]any{"inVotes": on}, CreatedAt: now})
 	})
 }

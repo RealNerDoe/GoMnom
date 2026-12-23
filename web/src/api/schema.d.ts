@@ -1514,6 +1514,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/recipes/{recipeId}/vote-exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep this recipe out of the weekly votes (a recipe to look up).
+         * @description Proposals from the archive, AI suggestions and recurrence rules leave
+         *     the recipe out; an existing recurrence rule rests meanwhile. Owners
+         *     and admins may still add it to a vote by hand. Any member may change
+         *     it; it does not create a recipe version.
+         */
+        put: operations["excludeFromVotes"];
+        post?: never;
+        /** Let this recipe into the weekly votes again. */
+        delete: operations["includeInVotes"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/prices": {
         parameters: {
             query?: never;
@@ -3826,8 +3853,10 @@ export interface components {
             sharedBy?: string;
             /** @description The caller's favorite; always false for service accounts. */
             favorite: boolean;
-            /** @description Recurring favorite rule, if set. */
+            /** @description Recurring favorite rule, if set. It rests while `inVotes` is false. */
             everyWeeks?: number;
+            /** @description False for a recipe the household keeps out of the weekly votes on purpose (to look up). */
+            inVotes: boolean;
             /** @description Servings as written, when the amounts were scaled. */
             scaledFrom?: number;
             /** Format: date-time */
@@ -3848,6 +3877,8 @@ export interface components {
             unmappedCount: number;
             favorite: boolean;
             everyWeeks?: number;
+            /** @description False for a recipe kept out of the weekly votes on purpose. */
+            inVotes: boolean;
             currentVersion: number;
             /** Format: date-time */
             updatedAt: string;
@@ -3904,6 +3935,8 @@ export interface components {
             version: 1;
             recipes: {
                 content: components["schemas"]["RecipeContent"];
+                /** @description False for a recipe kept out of the weekly votes; missing means true. */
+                inVotes?: boolean;
             }[];
         };
         ImportResult: {
@@ -6664,6 +6697,11 @@ export interface operations {
                  *     appliance). Incomplete recipes (unmapped lines only) stay.
                  */
                 hideExcluded?: boolean;
+                /**
+                 * @description `true`: only recipes the household lets into the weekly votes;
+                 *     `false`: only recipes kept out of them on purpose (to look up).
+                 */
+                inVotes?: boolean;
                 /** @description Opaque cursor from a previous page's `nextCursor`. */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. */
@@ -7240,6 +7278,50 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    excludeFromVotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kept out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    includeInVotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["parameters"]["HouseholdId"];
+                recipeId: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Let in. */
             204: {
                 headers: {
                     [name: string]: unknown;
