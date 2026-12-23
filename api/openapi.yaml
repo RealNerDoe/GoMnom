@@ -1429,6 +1429,13 @@ paths:
             appliance). Incomplete recipes (unmapped lines only) stay.
           schema:
             type: boolean
+        - name: inVotes
+          in: query
+          description: |
+            `true`: only recipes the household lets into the weekly votes;
+            `false`: only recipes kept out of them on purpose (to look up).
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -1940,6 +1947,33 @@ paths:
       responses:
         "204":
           description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /households/{householdId}/recipes/{recipeId}/vote-exclusion:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdId"
+      - $ref: "#/components/parameters/RecipeId"
+    put:
+      operationId: excludeFromVotes
+      tags: [recipes]
+      summary: Keep this recipe out of the weekly votes (a recipe to look up).
+      description: |
+        Proposals from the archive, AI suggestions and recurrence rules leave
+        the recipe out; an existing recurrence rule rests meanwhile. Owners
+        and admins may still add it to a vote by hand. Any member may change
+        it; it does not create a recipe version.
+      responses:
+        "204":
+          description: Kept out.
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: includeInVotes
+      tags: [recipes]
+      summary: Let this recipe into the weekly votes again.
+      responses:
+        "204":
+          description: Let in.
         default:
           $ref: "#/components/responses/Problem"
   /households/{householdId}/prices:
@@ -5563,7 +5597,7 @@ components:
             $ref: "#/components/schemas/RecipeIssue"
     Recipe:
       type: object
-      required: [id, currentVersion, version, origin, favorite, createdAt, updatedAt, versionCreatedAt, content, derived]
+      required: [id, currentVersion, version, origin, favorite, inVotes, createdAt, updatedAt, versionCreatedAt, content, derived]
       properties:
         id:
           type: string
@@ -5590,7 +5624,10 @@ components:
           description: The caller's favorite; always false for service accounts.
         everyWeeks:
           type: integer
-          description: Recurring favorite rule, if set.
+          description: Recurring favorite rule, if set. It rests while `inVotes` is false.
+        inVotes:
+          type: boolean
+          description: False for a recipe the household keeps out of the weekly votes on purpose (to look up).
         scaledFrom:
           type: integer
           description: Servings as written, when the amounts were scaled.
@@ -5606,7 +5643,7 @@ components:
           $ref: "#/components/schemas/RecipeDerived"
     RecipeSummary:
       type: object
-      required: [id, title, tags, servings, activeMinutes, totalMinutes, batchSuitable, unmappedCount, favorite, currentVersion, updatedAt]
+      required: [id, title, tags, servings, activeMinutes, totalMinutes, batchSuitable, unmappedCount, favorite, inVotes, currentVersion, updatedAt]
       properties:
         id:
           type: string
@@ -5630,6 +5667,9 @@ components:
           type: boolean
         everyWeeks:
           type: integer
+        inVotes:
+          type: boolean
+          description: False for a recipe kept out of the weekly votes on purpose.
         currentVersion:
           type: integer
         updatedAt:
@@ -5748,6 +5788,9 @@ components:
             properties:
               content:
                 $ref: "#/components/schemas/RecipeContent"
+              inVotes:
+                type: boolean
+                description: False for a recipe kept out of the weekly votes; missing means true.
     ImportResult:
       type: object
       required: [items, remapped]

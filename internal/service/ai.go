@@ -533,7 +533,7 @@ func (s *Service) generateInput(ctx context.Context, q storage.Querier, c storag
 			}
 			continue
 		}
-		if proposed[a.ID] || len(in.Reuse) >= maxReuseOffered || !eligible(content, recipe.Derive(content, lookup), p, rules) {
+		if proposed[a.ID] || !a.InVotes || len(in.Reuse) >= maxReuseOffered || !eligible(content, recipe.Derive(content, lookup), p, rules) {
 			continue
 		}
 		in.Reuse = append(in.Reuse, ReuseCandidate{ID: a.ID, Title: content.Title, Tags: nonNil(content.Tags), Batch: content.BatchSuitable})

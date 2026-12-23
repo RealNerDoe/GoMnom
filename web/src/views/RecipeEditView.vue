@@ -54,6 +54,9 @@ const activeMinutes = ref(15)
 const totalMinutes = ref(30)
 const tags = ref('')
 const batch = ref(false)
+/** Proposed in the weekly votes; off keeps a recipe only to look up. */
+const inVotes = ref(true)
+const savedInVotes = ref(true)
 const shelfLife = ref(1)
 const devices = ref<Device[]>([])
 const source = ref<RecipeContent['source']>()
@@ -101,6 +104,7 @@ async function load(): Promise<void> {
     const r = await call(Promise.resolve(res))
     etag.value = res.response.headers.get('ETag') ?? ''
     fromContent(r.content)
+    inVotes.value = savedInVotes.value = r.inVotes
     // From the recipe page: "add to the catalog" opens the form at that line.
     const line = Number(route.query.line)
     if (Number.isInteger(line) && lines.value[line] && !lines.value[line]!.ingredientId) creating.value = line
@@ -149,6 +153,13 @@ async function save(): Promise<void> {
         params: { path: { householdId, recipeId: id.value }, header: { 'If-Match': etag.value } }, body,
       }))
       : await call(api.POST('/households/{householdId}/recipes', { params: { path: { householdId } }, body }))
+    if (inVotes.value !== savedInVotes.value) {
+      const params = { params: { path: { householdId, recipeId: r.id } } }
+      await call(inVotes.value
+        ? api.DELETE('/households/{householdId}/recipes/{recipeId}/vote-exclusion', params)
+        : api.PUT('/households/{householdId}/recipes/{recipeId}/vote-exclusion', params))
+      savedInVotes.value = inVotes.value
+    }
     await router.push({ name: 'recipe', params: { id: r.id } })
   } catch (e) {
     if (e instanceof ApiError && e.status === 412) error.value = t('editor.conflict')
@@ -295,6 +306,15 @@ const stepErrors = (i: number) =>
           >
           <span>{{ t('editor.batch') }}</span>
         </label>
+        <label class="chip">
+          <input
+            v-model="inVotes"
+            type="checkbox"
+            aria-describedby="in-votes-hint"
+            data-testid="in-votes"
+          >
+          <span>{{ t('editor.inVotes') }}</span>
+        </label>
         <select
           v-model="language"
           class="compact"
@@ -308,6 +328,12 @@ const stepErrors = (i: number) =>
           </option>
         </select>
       </div>
+      <p
+        id="in-votes-hint"
+        class="hint"
+      >
+        {{ t('editor.inVotesHint') }}
+      </p>
     </section>
 
     <section class="card">

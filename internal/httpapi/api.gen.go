@@ -3504,13 +3504,16 @@ type Recipe struct {
 	// Derived Computed from today's catalog when the recipe is read.
 	Derived RecipeDerived `json:"derived"`
 
-	// EveryWeeks Recurring favorite rule, if set.
+	// EveryWeeks Recurring favorite rule, if set. It rests while `inVotes` is false.
 	EveryWeeks *int `json:"everyWeeks,omitempty"`
 
 	// Favorite The caller's favorite; always false for service accounts.
-	Favorite bool         `json:"favorite"`
-	Id       string       `json:"id"`
-	Origin   RecipeOrigin `json:"origin"`
+	Favorite bool   `json:"favorite"`
+	Id       string `json:"id"`
+
+	// InVotes False for a recipe the household keeps out of the weekly votes on purpose (to look up).
+	InVotes bool         `json:"inVotes"`
+	Origin  RecipeOrigin `json:"origin"`
 
 	// ScaledFrom Servings as written, when the amounts were scaled.
 	ScaledFrom *int `json:"scaledFrom,omitempty"`
@@ -3625,6 +3628,9 @@ type RecipeExport struct {
 	Format  RecipeExportFormat `json:"format"`
 	Recipes []struct {
 		Content RecipeContent `json:"content"`
+
+		// InVotes False for a recipe kept out of the weekly votes; missing means true.
+		InVotes *bool `json:"inVotes,omitempty"`
 	} `json:"recipes"`
 	Version RecipeExportVersion `json:"version"`
 }
@@ -3777,18 +3783,21 @@ type RecipeStep struct {
 
 // RecipeSummary defines model for RecipeSummary.
 type RecipeSummary struct {
-	ActiveMinutes  int       `json:"activeMinutes"`
-	BatchSuitable  bool      `json:"batchSuitable"`
-	CurrentVersion int       `json:"currentVersion"`
-	EveryWeeks     *int      `json:"everyWeeks,omitempty"`
-	Favorite       bool      `json:"favorite"`
-	Id             string    `json:"id"`
-	Servings       int       `json:"servings"`
-	Tags           []string  `json:"tags"`
-	Title          string    `json:"title"`
-	TotalMinutes   int       `json:"totalMinutes"`
-	UnmappedCount  int       `json:"unmappedCount"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	ActiveMinutes  int    `json:"activeMinutes"`
+	BatchSuitable  bool   `json:"batchSuitable"`
+	CurrentVersion int    `json:"currentVersion"`
+	EveryWeeks     *int   `json:"everyWeeks,omitempty"`
+	Favorite       bool   `json:"favorite"`
+	Id             string `json:"id"`
+
+	// InVotes False for a recipe kept out of the weekly votes on purpose.
+	InVotes       bool      `json:"inVotes"`
+	Servings      int       `json:"servings"`
+	Tags          []string  `json:"tags"`
+	Title         string    `json:"title"`
+	TotalMinutes  int       `json:"totalMinutes"`
+	UnmappedCount int       `json:"unmappedCount"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 // RecipeSummaryList defines model for RecipeSummaryList.
@@ -4668,6 +4677,10 @@ type ListRecipesParams struct {
 	// appliance). Incomplete recipes (unmapped lines only) stay.
 	HideExcluded *bool `form:"hideExcluded,omitempty" json:"hideExcluded,omitempty"`
 
+	// InVotes `true`: only recipes the household lets into the weekly votes;
+	// `false`: only recipes kept out of them on purpose (to look up).
+	InVotes *bool `form:"inVotes,omitempty" json:"inVotes,omitempty"`
+
 	// Cursor Opaque cursor from a previous page's `nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -5277,6 +5290,12 @@ type ServerInterface interface {
 	// GetRecipeVersion One version of a recipe, exactly as it was saved.
 	// (GET /households/{householdId}/recipes/{recipeId}/versions/{version})
 	GetRecipeVersion(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId, version int, params GetRecipeVersionParams)
+	// IncludeInVotes Let this recipe into the weekly votes again.
+	// (DELETE /households/{householdId}/recipes/{recipeId}/vote-exclusion)
+	IncludeInVotes(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
+	// ExcludeFromVotes Keep this recipe out of the weekly votes (a recipe to look up).
+	// (PUT /households/{householdId}/recipes/{recipeId}/vote-exclusion)
+	ExcludeFromVotes(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId)
 	// GetRecommendationSettings Weights, mix and data threshold of the archive selection.
 	// (GET /households/{householdId}/recommendations)
 	GetRecommendationSettings(w http.ResponseWriter, r *http.Request, householdId HouseholdId)
@@ -8622,6 +8641,19 @@ func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "inVotes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inVotes", r.URL.Query(), &params.InVotes, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inVotes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inVotes", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -9484,6 +9516,76 @@ func (siw *ServerInterfaceWrapper) GetRecipeVersion(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRecipeVersion(w, r, householdId, recipeId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IncludeInVotes operation middleware
+func (siw *ServerInterfaceWrapper) IncludeInVotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recipeId" -------------
+	var recipeId RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recipeId", r.PathValue("recipeId"), &recipeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recipeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IncludeInVotes(w, r, householdId, recipeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExcludeFromVotes operation middleware
+func (siw *ServerInterfaceWrapper) ExcludeFromVotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "householdId" -------------
+	var householdId HouseholdId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "householdId", r.PathValue("householdId"), &householdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "householdId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recipeId" -------------
+	var recipeId RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recipeId", r.PathValue("recipeId"), &recipeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recipeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExcludeFromVotes(w, r, householdId, recipeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10959,6 +11061,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/favorite", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/recurrence", wrapper.DeleteRecurrence)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/recurrence", wrapper.SetRecurrence)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/vote-exclusion", wrapper.IncludeInVotes)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/households/{householdId}/recipes/{recipeId}/vote-exclusion", wrapper.ExcludeFromVotes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/prices", wrapper.ListPrices)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/households/{householdId}/prices/{priceId}", wrapper.DeletePrice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/households/{householdId}/ingredients/{ingredientId}/prices", wrapper.ListIngredientPrices)
@@ -17045,6 +17149,94 @@ func (response GetRecipeVersiondefaultApplicationProblemPlusJSONResponse) VisitG
 	return err
 }
 
+type IncludeInVotesRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	RecipeId    RecipeId    `json:"recipeId"`
+}
+
+type IncludeInVotesResponseObject interface {
+	VisitIncludeInVotesResponse(w http.ResponseWriter) error
+}
+
+type IncludeInVotes204Response struct {
+}
+
+func (response IncludeInVotes204Response) VisitIncludeInVotesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type IncludeInVotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response IncludeInVotesdefaultApplicationProblemPlusJSONResponse) VisitIncludeInVotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExcludeFromVotesRequestObject struct {
+	HouseholdId HouseholdId `json:"householdId"`
+	RecipeId    RecipeId    `json:"recipeId"`
+}
+
+type ExcludeFromVotesResponseObject interface {
+	VisitExcludeFromVotesResponse(w http.ResponseWriter) error
+}
+
+type ExcludeFromVotes204Response struct {
+}
+
+func (response ExcludeFromVotes204Response) VisitExcludeFromVotesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ExcludeFromVotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExcludeFromVotesdefaultApplicationProblemPlusJSONResponse) VisitExcludeFromVotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRecommendationSettingsRequestObject struct {
 	HouseholdId HouseholdId `json:"householdId"`
 }
@@ -20255,6 +20447,12 @@ type StrictServerInterface interface {
 	// GetRecipeVersion One version of a recipe, exactly as it was saved.
 	// (GET /households/{householdId}/recipes/{recipeId}/versions/{version})
 	GetRecipeVersion(ctx context.Context, request GetRecipeVersionRequestObject) (GetRecipeVersionResponseObject, error)
+	// IncludeInVotes Let this recipe into the weekly votes again.
+	// (DELETE /households/{householdId}/recipes/{recipeId}/vote-exclusion)
+	IncludeInVotes(ctx context.Context, request IncludeInVotesRequestObject) (IncludeInVotesResponseObject, error)
+	// ExcludeFromVotes Keep this recipe out of the weekly votes (a recipe to look up).
+	// (PUT /households/{householdId}/recipes/{recipeId}/vote-exclusion)
+	ExcludeFromVotes(ctx context.Context, request ExcludeFromVotesRequestObject) (ExcludeFromVotesResponseObject, error)
 	// GetRecommendationSettings Weights, mix and data threshold of the archive selection.
 	// (GET /households/{householdId}/recommendations)
 	GetRecommendationSettings(ctx context.Context, request GetRecommendationSettingsRequestObject) (GetRecommendationSettingsResponseObject, error)
@@ -23789,6 +23987,60 @@ func (sh *strictHandler) GetRecipeVersion(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRecipeVersionResponseObject); ok {
 		if err := validResponse.VisitGetRecipeVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IncludeInVotes operation middleware
+func (sh *strictHandler) IncludeInVotes(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId) {
+	var request IncludeInVotesRequestObject
+
+	request.HouseholdId = householdId
+	request.RecipeId = recipeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IncludeInVotes(ctx, request.(IncludeInVotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IncludeInVotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IncludeInVotesResponseObject); ok {
+		if err := validResponse.VisitIncludeInVotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExcludeFromVotes operation middleware
+func (sh *strictHandler) ExcludeFromVotes(w http.ResponseWriter, r *http.Request, householdId HouseholdId, recipeId RecipeId) {
+	var request ExcludeFromVotesRequestObject
+
+	request.HouseholdId = householdId
+	request.RecipeId = recipeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExcludeFromVotes(ctx, request.(ExcludeFromVotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExcludeFromVotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExcludeFromVotesResponseObject); ok {
+		if err := validResponse.VisitExcludeFromVotesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

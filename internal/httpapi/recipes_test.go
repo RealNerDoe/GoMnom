@@ -130,6 +130,36 @@ func TestRecipeLifecycle(t *testing.T) {
 		t.Fatalf("recurrence not shown: %+v", r.EveryWeeks)
 	}
 
+	// Kept out of the votes (a recipe to look up): any member, no version.
+	if r := decodeJSON[Recipe](t, ben.do("GET", base+"/"+dal.Id, nil, nil)); !r.InVotes {
+		t.Fatal("a new recipe is kept out of votes")
+	}
+	if rr := ben.do("PUT", base+"/"+dal.Id+"/vote-exclusion", nil, nil); rr.Code != 204 {
+		t.Fatalf("keep out: %d %s", rr.Code, rr.Body)
+	}
+	kept := decodeJSON[Recipe](t, ben.do("GET", base+"/"+dal.Id, nil, nil))
+	if kept.InVotes || kept.EveryWeeks == nil {
+		t.Fatalf("kept out: %v, rule %v", kept.InVotes, kept.EveryWeeks)
+	}
+	if rr := anna.do("PUT", base+"/"+dal.Id+"/recurrence", map[string]int{"everyWeeks": 2}, nil); rr.Code != 422 {
+		t.Fatalf("recurrence while kept out: %d", rr.Code)
+	}
+	if items := decodeJSON[RecipeSummaryList](t, ben.do("GET", base+"?inVotes=false", nil, nil)).Items; len(items) != 1 || items[0].InVotes {
+		t.Fatalf("inVotes filter: %+v", items)
+	}
+	exp := decodeJSON[RecipeExport](t, ben.do("GET", "/api/v1/households/"+h.ID+"/recipes/export", nil, nil))
+	for _, r := range exp.Recipes {
+		if (r.Content.Title == kept.Content.Title) != (r.InVotes != nil && !*r.InVotes) {
+			t.Fatalf("export mark of %q: %v", r.Content.Title, r.InVotes)
+		}
+	}
+	if rr := anna.do("DELETE", base+"/"+dal.Id+"/vote-exclusion", nil, nil); rr.Code != 204 {
+		t.Fatalf("let in: %d", rr.Code)
+	}
+	if r := decodeJSON[Recipe](t, ben.do("GET", base+"/"+dal.Id, nil, nil)); !r.InVotes || r.CurrentVersion != kept.CurrentVersion {
+		t.Fatalf("let in: %v, version %d", r.InVotes, r.CurrentVersion)
+	}
+
 	// Ingredients used by a recipe cannot be deleted.
 	rr = ben.do("POST", "/api/v1/households/"+h.ID+"/ingredients", map[string]any{"name": map[string]string{"de": "Seitan"}, "dimension": "mass", "category": "chilled"}, nil)
 	seitan := decodeJSON[Ingredient](t, rr)

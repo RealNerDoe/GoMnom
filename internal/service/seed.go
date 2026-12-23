@@ -116,13 +116,20 @@ type ImportResult struct {
 	Remapped int // lines whose ingredient was matched by name
 }
 
+// PortableRecipe is a recipe as exported and imported: its content and
+// whether the household lets it into the weekly votes.
+type PortableRecipe struct {
+	Content recipe.Content
+	InVotes bool
+}
+
 // ImportRecipes adds recipes from an export or another source in one
 // transaction: either all are stored or none. Ingredient IDs unknown here
 // (e.g. another household's own ingredients) are dropped, and unmapped
 // lines are matched by name where the match is unambiguous.
 // formatOK reports whether the caller recognized the export format; it is
 // checked after the tenant check.
-func (s *Service) ImportRecipes(ctx context.Context, a Actor, householdID string, contents []recipe.Content, formatOK bool) (ImportResult, error) {
+func (s *Service) ImportRecipes(ctx context.Context, a Actor, householdID string, recipes []PortableRecipe, formatOK bool) (ImportResult, error) {
 	var res ImportResult
 	now := s.now()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
@@ -132,7 +139,7 @@ func (s *Service) ImportRecipes(ctx context.Context, a Actor, householdID string
 		if !formatOK {
 			return invalid("/format", `must be "gomnom.recipes" with version 1`)
 		}
-		if len(contents) == 0 || len(contents) > MaxImportRecipes {
+		if len(recipes) == 0 || len(recipes) > MaxImportRecipes {
 			return invalid("/recipes", fmt.Sprintf("send 1 to %d recipes", MaxImportRecipes))
 		}
 		ings, err := storage.ListIngredients(ctx, tx, householdID)
@@ -144,8 +151,8 @@ func (s *Service) ImportRecipes(ctx context.Context, a Actor, householdID string
 			known[i.ID] = true
 		}
 		matcher := catalog.NewMatcher(ings)
-		for n := range contents {
-			c := &contents[n]
+		for n := range recipes {
+			c := &recipes[n].Content
 			for k := range c.Ingredients {
 				l := &c.Ingredients[k]
 				if l.IngredientID != "" && !known[l.IngredientID] {
@@ -161,6 +168,12 @@ func (s *Service) ImportRecipes(ctx context.Context, a Actor, householdID string
 			var view RecipeView
 			if err := s.createRecipeTx(ctx, tx, a, householdID, *c, OriginImport, "", now, &view); err != nil {
 				return prefixFields(err, fmt.Sprintf("/recipes/%d/content", n))
+			}
+			if !recipes[n].InVotes {
+				if err := storage.SetInVotes(ctx, tx, view.Recipe.ID, false); err != nil {
+					return err
+				}
+				view.Recipe.InVotes = false
 			}
 			res.Recipes = append(res.Recipes, view.Recipe)
 		}
@@ -183,28 +196,29 @@ func prefixFields(err error, prefix string) error {
 
 // ExportRecipes returns the current version of every recipe in the
 // archive, in title order.
-func (s *Service) ExportRecipes(ctx context.Context, a Actor, householdID string) ([]recipe.Content, error) {
+func (s *Service) ExportRecipes(ctx context.Context, a Actor, householdID string) ([]PortableRecipe, error) {
 	if err := s.access(ctx, s.db.R, a, householdID, household.PermRead, ScopeRecipesRead); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT v.content FROM recipes r
+	rows, err := s.db.R.QueryContext(ctx, `SELECT v.content, r.in_votes FROM recipes r
 		JOIN recipe_versions v ON v.recipe_id = r.id AND v.number = r.current_version
 		WHERE r.household_id = ? AND r.deleted_at IS NULL ORDER BY r.sort_key, r.id`, householdID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []recipe.Content{}
+	out := []PortableRecipe{}
 	for rows.Next() {
 		var raw string
-		if err := rows.Scan(&raw); err != nil {
+		var inVotes int
+		if err := rows.Scan(&raw, &inVotes); err != nil {
 			return nil, err
 		}
 		var c recipe.Content
 		if err := json.Unmarshal([]byte(raw), &c); err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		out = append(out, PortableRecipe{Content: c, InVotes: inVotes == 1})
 	}
 	return out, rows.Err()
 }

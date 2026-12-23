@@ -611,7 +611,13 @@ async function skipAhead(): Promise<void> {
             :key="r.id"
             class="list-row"
           >
-            <span class="list-main">{{ r.title }}</span>
+            <span class="list-main">
+              {{ r.title }}
+              <span
+                v-if="!r.inVotes"
+                class="badge accent"
+              >{{ t('recipes.notInVotes') }}</span>
+            </span>
             <button
               type="button"
               class="secondary"

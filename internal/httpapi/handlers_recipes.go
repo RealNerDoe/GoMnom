@@ -37,7 +37,7 @@ func toAPIRecipe(v service.RecipeView, scaledFrom int) (Recipe, error) {
 	r := v.Recipe
 	out := Recipe{
 		Id: r.ID, CurrentVersion: r.CurrentVersion, Version: v.Version.Number, VersionCreatedAt: v.Version.CreatedAt,
-		Origin: RecipeOrigin(r.Origin), Favorite: r.Favorite, EveryWeeks: r.EveryWeeks, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Origin: RecipeOrigin(r.Origin), Favorite: r.Favorite, EveryWeeks: r.EveryWeeks, InVotes: r.InVotes, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		Content: content, Derived: derived,
 	}
 	if v.Version.Note != "" {
@@ -66,7 +66,7 @@ func toAPIIssues(in []recipe.Issue) []map[string]string {
 func toAPIRecipeSummary(r storage.Recipe) RecipeSummary {
 	return RecipeSummary{
 		Id: r.ID, Title: r.Title, Tags: nonNilStrings(r.Tags), Servings: r.Servings, ActiveMinutes: r.ActiveMinutes, TotalMinutes: r.TotalMinutes,
-		BatchSuitable: r.BatchSuitable, UnmappedCount: r.Unmapped, Favorite: r.Favorite, EveryWeeks: r.EveryWeeks,
+		BatchSuitable: r.BatchSuitable, UnmappedCount: r.Unmapped, Favorite: r.Favorite, EveryWeeks: r.EveryWeeks, InVotes: r.InVotes,
 		CurrentVersion: r.CurrentVersion, UpdatedAt: r.UpdatedAt,
 	}
 }
@@ -124,6 +124,7 @@ func (s *apiServer) ListRecipes(ctx context.Context, req ListRecipesRequestObjec
 	if p.HideExcluded != nil {
 		q.HideExcluded = *p.HideExcluded
 	}
+	q.InVotes = p.InVotes
 	if p.MaxTotalMinutes != nil {
 		q.MaxTotalMinutes = *p.MaxTotalMinutes
 	}
@@ -345,6 +346,28 @@ func (s *apiServer) DeleteRecurrence(ctx context.Context, req DeleteRecurrenceRe
 	return DeleteRecurrence204Response{}, nil
 }
 
+func (s *apiServer) ExcludeFromVotes(ctx context.Context, req ExcludeFromVotesRequestObject) (ExcludeFromVotesResponseObject, error) {
+	p, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Service.SetInVotes(ctx, p.User.ID, req.HouseholdId, req.RecipeId, false); err != nil {
+		return nil, err
+	}
+	return ExcludeFromVotes204Response{}, nil
+}
+
+func (s *apiServer) IncludeInVotes(ctx context.Context, req IncludeInVotesRequestObject) (IncludeInVotesResponseObject, error) {
+	p, err := requireUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Service.SetInVotes(ctx, p.User.ID, req.HouseholdId, req.RecipeId, true); err != nil {
+		return nil, err
+	}
+	return IncludeInVotes204Response{}, nil
+}
+
 func (s *apiServer) AddStarterRecipes(ctx context.Context, req AddStarterRecipesRequestObject) (AddStarterRecipesResponseObject, error) {
 	p, err := requireUser(ctx)
 	if err != nil {
@@ -362,13 +385,13 @@ func (s *apiServer) ImportRecipes(ctx context.Context, req ImportRecipesRequestO
 	if err != nil {
 		return nil, err
 	}
-	contents := make([]recipe.Content, 0, len(req.Body.Recipes))
+	contents := make([]service.PortableRecipe, 0, len(req.Body.Recipes))
 	for _, r := range req.Body.Recipes {
 		c, err := convertJSON[recipe.Content](r.Content)
 		if err != nil {
 			return nil, err
 		}
-		contents = append(contents, c)
+		contents = append(contents, service.PortableRecipe{Content: c, InVotes: r.InVotes == nil || *r.InVotes})
 	}
 	formatOK := req.Body.Format.Valid() && req.Body.Version.Valid()
 	res, err := s.deps.Service.ImportRecipes(ctx, a, req.HouseholdId, contents, formatOK)
@@ -394,14 +417,19 @@ func (s *apiServer) ExportRecipes(ctx context.Context, req ExportRecipesRequestO
 	out := RecipeExport{Format: GomnomRecipes, Version: N1}
 	type item = struct {
 		Content RecipeContent `json:"content"`
+		InVotes *bool         `json:"inVotes,omitempty"`
 	}
 	out.Recipes = make([]item, 0, len(contents))
 	for _, c := range contents {
-		rc, err := convertJSON[RecipeContent](c)
+		rc, err := convertJSON[RecipeContent](c.Content)
 		if err != nil {
 			return nil, err
 		}
-		out.Recipes = append(out.Recipes, item{rc})
+		it := item{Content: rc}
+		if !c.InVotes {
+			it.InVotes = &c.InVotes // only recipes kept out are marked
+		}
+		out.Recipes = append(out.Recipes, it)
 	}
 	return ExportRecipes200JSONResponse(out), nil
 }

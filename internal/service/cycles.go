@@ -505,6 +505,9 @@ func (s *Service) voteBlocked(ctx context.Context, q storage.Querier, householdI
 	}
 	out := []VoteBlocked{}
 	for _, r := range archive {
+		if !r.InVotes {
+			continue // kept out on purpose, not a problem to fix
+		}
 		var content recipe.Content
 		if err := json.Unmarshal(r.Content, &content); err != nil {
 			return 0, nil, err
@@ -649,7 +652,8 @@ func (s *Service) fillFromArchive(ctx context.Context, tx *sql.Tx, c storage.Cyc
 		}
 		last := lastWon[a.ID]
 		// 5.5: a "no" repeat wish in the last weeks excludes the recipe.
-		if proposed[a.ID] || last != "" && last >= recentLimit || data.repeatNo[a.ID] {
+		// Recipes kept out of votes stay out, their recurrence rule too.
+		if proposed[a.ID] || !a.InVotes || last != "" && last >= recentLimit || data.repeatNo[a.ID] {
 			continue
 		}
 		if !eligible(content, recipe.Derive(content, lookup), h.Profile, rules) {

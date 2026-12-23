@@ -23,6 +23,8 @@ const favorites = ref(false)
 const batch = ref(false)
 const maxTime = ref(0)
 const tag = ref('')
+/** '' all recipes, 'in' only those in votes, 'out' only those to look up. */
+const votes = ref<'' | 'in' | 'out'>('')
 const tags = ref<{ tag: string; count: number }[]>([])
 const blockers = ref<VoteBlockers | null>(null)
 // Recipes a rule excludes from votes are hidden unless asked for.
@@ -47,7 +49,7 @@ function shortReasons(b: BlockedRecipe): string {
   return b.reasons.filter((x) => x !== 'unmapped').map((x) => t(`recipes.blocked.short.${x}`)).join(', ')
 }
 
-const filtered = computed(() => q.value.trim() !== '' || favorites.value || batch.value || maxTime.value > 0 || tag.value !== '' ||
+const filtered = computed(() => q.value.trim() !== '' || favorites.value || batch.value || maxTime.value > 0 || tag.value !== '' || votes.value !== '' ||
   (excluded.value.length > 0 && !showExcluded.value))
 
 async function load(append = false): Promise<void> {
@@ -65,6 +67,7 @@ async function load(append = false): Promise<void> {
           batch: batch.value || undefined,
           maxTotalMinutes: maxTime.value || undefined,
           hideExcluded: !showExcluded.value || undefined,
+          inVotes: votes.value ? votes.value === 'in' : undefined,
           tag: tag.value ? [tag.value] : undefined,
           cursor: append ? (next.value ?? undefined) : undefined,
           limit: 30,
@@ -105,7 +108,7 @@ watch(q, () => {
   clearTimeout(timer)
   timer = setTimeout(() => void load(), 250)
 })
-watch([favorites, batch, maxTime, tag, showExcluded], () => void load())
+watch([favorites, batch, maxTime, tag, votes, showExcluded], () => void load())
 watch(
   () => session.current?.id,
   () => {
@@ -322,6 +325,22 @@ async function importFromUrl(): Promise<void> {
           #{{ tg.tag }} ({{ tg.count }})
         </option>
       </select>
+      <select
+        v-model="votes"
+        class="compact"
+        :aria-label="t('recipes.votesFilter')"
+        data-testid="votes-filter"
+      >
+        <option value="">
+          {{ t('recipes.votesAll') }}
+        </option>
+        <option value="in">
+          {{ t('recipes.votesIn') }}
+        </option>
+        <option value="out">
+          {{ t('recipes.votesOut') }}
+        </option>
+      </select>
     </div>
   </section>
 
@@ -378,6 +397,11 @@ async function importFromUrl(): Promise<void> {
             :key="tg"
             class="badge"
           >#{{ tg }}</span>
+          <span
+            v-if="!r.inVotes"
+            class="badge accent"
+            data-testid="not-in-votes"
+          >{{ t('recipes.notInVotes') }}</span>
           <span
             v-if="r.unmappedCount"
             class="badge warn"
